@@ -241,3 +241,7 @@ description = "Publish the GitHub release with the archives, installer and SHA25
 # `--filter` loads that item alone, so another component's required items in a merged
 # .env.schema never block a release.
 run = "varlock run --filter GITHUB_TOKEN -- knope release --verbose"
+
+[tasks.doctor]
+description = "Check whether this machine and its agent shells are ready for this Workbench project"
+run = "workbench project doctor --output text"
