@@ -43,6 +43,7 @@
         "**/*.xcodeproj/**",
         "**/*.xcworkspace/**",
         "**/*.xcassets/**",
+        "**/*.icon/**",
         ".derived-data/**",
         ".store-dev/**",
         "**/*.docc/**"
