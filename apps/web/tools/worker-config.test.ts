@@ -86,13 +86,20 @@ describe("deployConfig", () => {
             durable_objects: { bindings: [{ name: "APNS_SENDER", class_name: "ApnsSender" }] },
             observability: { logs: { invocation_logs: false } },
         });
+        // Durable Object scheduling: the class starts the named image itself and sets its size, so
+        // the entry has no image, instance type or instance cap of its own.
         expect(config.containers).toEqual([
-            expect.objectContaining({
+            {
                 class_name: "ApnsSender",
-                image: "../../../server/Dockerfile",
-                image_build_context: "../../../..",
-                image_vars: { STORE_IMAGE_ROLE: "apns-sender" },
-            }),
+                scheduling_policy: "durable_object",
+                images: {
+                    sender: {
+                        dockerfile: "../../../server/Dockerfile",
+                        build_context: "../../../..",
+                        build_vars: { STORE_IMAGE_ROLE: "apns-sender" },
+                    },
+                },
+            },
         ]);
         expect(config.secrets.required).toEqual([
             "STORE_AUTH_SECRET",
@@ -234,12 +241,12 @@ describe("wrangler.jsonc", () => {
         expect(local.send_email.map((b: { name: string }) => b.name)).toEqual(
             deployed.send_email.map(b => b.name),
         );
-        expect(local.containers[0]).toMatchObject({
-            class_name: "ApnsSender",
-            image_vars: deployed.containers[0]!.image_vars,
-            instance_type: deployed.containers[0]!.instance_type,
-            max_instances: deployed.containers[0]!.max_instances,
-        });
+        // The same entry, with paths relative to each file.
+        const { images: localImages, ...localContainer } = local.containers[0];
+        const { images: deployedImages, ...deployedContainer } = deployed.containers[0]!;
+        expect(localContainer).toEqual(deployedContainer);
+        expect(Object.keys(localImages)).toEqual(Object.keys(deployedImages));
+        expect(localImages.sender.build_vars).toEqual(deployedImages.sender.build_vars);
         expect(local.observability).toEqual(deployed.observability);
     });
 });

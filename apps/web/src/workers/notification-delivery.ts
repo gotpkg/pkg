@@ -1,7 +1,7 @@
-import { getContainer } from "@cloudflare/containers";
 import type { NotificationDelivery, StoreConfig } from "@gotpkg/store-core";
 import { createContainerNotificationDelivery } from "@gotpkg/store-server/apns/container-client";
 
+import { APNS_SENDER_INSTANCE } from "./apns-sender-container";
 import { apnsSenderSecret } from "./apns-sender-secret";
 
 /**
@@ -16,7 +16,7 @@ export async function createNotificationDelivery(
     if (config.private.apns === null) {
         return null;
     }
-    const sender = getContainer(env.APNS_SENDER);
+    const sender = env.APNS_SENDER.getByName(APNS_SENDER_INSTANCE);
     return createContainerNotificationDelivery({
         fetch: request => sender.fetch(request),
         secret: await apnsSenderSecret(config.private.authSecret),

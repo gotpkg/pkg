@@ -48,15 +48,20 @@
     "send_email": [{ "name": "EMAIL" }],
     // Drains the notification outbox and runs the store's maintenance.
     "triggers": { "crons": ["* * * * *"] },
+    // The APNs sender: apps/server's Dockerfile, whose final stage the build argument selects. The
+    // ApnsSender Durable Object starts it (`durable_object` scheduling), with its instance size,
+    // environment and Internet access set in code; the Worker addresses one instance only.
     "containers": [
         {
             "class_name": "ApnsSender",
-            // apps/server's Dockerfile, whose final stage the build argument selects.
-            "image": "../server/Dockerfile",
-            "image_build_context": "../..",
-            "image_vars": { "STORE_IMAGE_ROLE": "apns-sender" },
-            "instance_type": "lite",
-            "max_instances": 1
+            "scheduling_policy": "durable_object",
+            "images": {
+                "sender": {
+                    "dockerfile": "../server/Dockerfile",
+                    "build_context": "../..",
+                    "build_vars": { "STORE_IMAGE_ROLE": "apns-sender" }
+                }
+            }
         }
     ],
     "durable_objects": { "bindings": [{ "name": "APNS_SENDER", "class_name": "ApnsSender" }] },

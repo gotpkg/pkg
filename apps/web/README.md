@@ -131,7 +131,9 @@ During server rendering the pages call the API in process through a fetcher the 
 
 ### Workers
 
-`src/server.ts` is the Worker. Its `fetch` serves `/api/*` and `/dl/*` from `@gotpkg/store-api` and every other path from TanStack Start. Its `scheduled` handler, triggered every minute, drains the notification outbox through the APNs sender and runs the store's maintenance. It exports `ApnsSender`, the Cloudflare Container class that runs the Node APNs sender built from [apps/server/Dockerfile](../server/Dockerfile); the Worker reaches it only through its Durable Object binding.
+`src/server.ts` is the Worker. Its `fetch` serves `/api/*` and `/dl/*` from `@gotpkg/store-api` and every other path from TanStack Start. Its `scheduled` handler, triggered every minute, drains the notification outbox through the APNs sender and runs the store's maintenance. It exports `ApnsSender`, the Durable Object that runs the Node APNs sender built from [apps/server/Dockerfile](../server/Dockerfile) in a Cloudflare Container; the Worker reaches it only through its Durable Object binding, and always the same instance, so the store runs one sender.
+
+The Container uses the `durable_object` scheduling policy. `wrangler.jsonc` names its image (`sender`), and `ApnsSender` starts it through the Durable Object Container API as a `lite` instance with Internet access and the sender's environment. Before forwarding a delivery request it waits for the sender's `/health` to answer, for at most 30 seconds. A sender that does not become ready answers `503`, which the outbox counts as nothing sent and retries on a later run. The Container stops after 5 minutes without requests.
 
 Configuration comes from Worker variables and secrets with the names in [Configuration](#configuration); the origin and relying party never come from the request. D1 holds the database and a private R2 bucket the artifacts, through the API's Workers adapters. `wrangler.jsonc` holds no operator-specific value: `tools/worker-config.ts` writes the deploy configuration for production or for a preview from the environment, and a preview never names a production database, bucket, route or Worker.
 

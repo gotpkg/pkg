@@ -74,13 +74,21 @@ export interface WorkerDeployConfig {
     r2_buckets: Array<{ binding: "R2"; bucket_name: string }>;
     send_email: Array<{ name: "EMAIL"; allowed_sender_addresses: string[] }>;
     triggers: { crons: string[] };
+    /**
+     * Durable Object scheduling: ApnsSender starts the named image and sets the instance size and
+     * environment in code (src/workers/apns-sender.ts). The policy has no instance cap; the Worker
+     * addresses a single instance.
+     */
     containers: Array<{
         class_name: "ApnsSender";
-        image: string;
-        image_build_context: string;
-        image_vars: Record<string, string>;
-        instance_type: "lite";
-        max_instances: number;
+        scheduling_policy: "durable_object";
+        images: {
+            sender: {
+                dockerfile: string;
+                build_context: string;
+                build_vars: Record<string, string>;
+            };
+        };
     }>;
     durable_objects: { bindings: Array<{ name: "APNS_SENDER"; class_name: "ApnsSender" }> };
     migrations: Array<{ tag: string; new_sqlite_classes: string[] }>;
@@ -221,11 +229,14 @@ export function deployConfig(generated: unknown, target: DeployTarget): WorkerDe
         containers: [
             {
                 class_name: "ApnsSender",
-                image: "../../../server/Dockerfile",
-                image_build_context: "../../../..",
-                image_vars: { STORE_IMAGE_ROLE: "apns-sender" },
-                instance_type: "lite",
-                max_instances: 1,
+                scheduling_policy: "durable_object",
+                images: {
+                    sender: {
+                        dockerfile: "../../../server/Dockerfile",
+                        build_context: "../../../..",
+                        build_vars: { STORE_IMAGE_ROLE: "apns-sender" },
+                    },
+                },
             },
         ],
         durable_objects: { bindings: [{ name: "APNS_SENDER", class_name: "ApnsSender" }] },
