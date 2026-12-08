@@ -1,3 +1,4 @@
+import { useHydrated } from "@tanstack/react-router";
 import {
     TextField as AriaTextField,
     type TextFieldProps as AriaTextFieldProps,
@@ -22,18 +23,25 @@ export type TextFieldProps = Omit<AriaTextFieldProps, "children" | "className" |
     className?: string;
 };
 
-/** A labelled React Aria text field whose errors come from the form, not the DOM. */
+/**
+ * A labelled React Aria text field whose errors come from the form, not the DOM. It stays
+ * disabled until the page hydrates: text typed before then never reaches the form's state, so
+ * submitting would send what the server rendered.
+ */
 export function TextField({
     label,
     description,
     errors = [],
     multiline = false,
     className,
+    isDisabled,
     ...props
 }: TextFieldProps) {
+    const hydrated = useHydrated();
     return (
         <AriaTextField
             {...props}
+            isDisabled={isDisabled || !hydrated}
             isInvalid={errors.length > 0}
             validationBehavior="aria"
             className={cx("flex flex-col gap-1.5", className)}

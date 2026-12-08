@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useLocation, useNavigate } from "@tanstack/react-router";
-import { useHydrated } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 
@@ -117,7 +116,6 @@ function PasskeySignIn() {
 }
 
 function SignInLink() {
-    const hydrated = useHydrated();
     const location = useLocation();
     const { redirect: target } = Route.useSearch();
     const [email, setEmail] = useState("");
@@ -160,7 +158,6 @@ function SignInLink() {
                     value={email}
                     onChange={setEmail}
                     isRequired
-                    isDisabled={!hydrated}
                 />
                 <Button
                     type="submit"
@@ -184,7 +181,6 @@ function SignInLink() {
 
 function PasswordSignIn() {
     const finish = useFinish();
-    const hydrated = useHydrated();
     const [step, setStep] = useState<"password" | "code" | "forgot">("password");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -275,7 +271,6 @@ function PasswordSignIn() {
                         value={email}
                         onChange={setEmail}
                         isRequired
-                        isDisabled={!hydrated}
                     />
                 )}
                 {step === "password" ? (
@@ -286,7 +281,6 @@ function PasswordSignIn() {
                         value={password}
                         onChange={setPassword}
                         isRequired
-                        isDisabled={!hydrated}
                     />
                 ) : null}
                 {error === null ? null : <Notice tone="danger">{error}</Notice>}

@@ -1,5 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { AutomationCredentialIssued } from "../../../api/generated";
@@ -40,6 +40,8 @@ function Automation() {
         listAutomationCredentialsOptions({ client: api, ...LIST }),
     );
     const apps = useSuspenseQuery(listAppsOptions({ client: api, ...LIST })).data.items;
+    // A box ticked before hydration would not reach `appIds`, like text in a TextField.
+    const hydrated = useHydrated();
     const [name, setName] = useState("");
     const [days, setDays] = useState("90");
     const [appIds, setAppIds] = useState<string[]>([]);
@@ -110,6 +112,7 @@ function Automation() {
                             <label key={app.id} className="flex items-center gap-2 text-sm">
                                 <input
                                     type="checkbox"
+                                    disabled={!hydrated}
                                     checked={appIds.includes(app.id)}
                                     onChange={event =>
                                         setAppIds(

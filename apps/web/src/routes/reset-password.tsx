@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 
@@ -27,7 +27,6 @@ export const Route = createFileRoute("/reset-password")({
 
 function ResetPassword() {
     const { token, error: linkError } = Route.useSearch();
-    const hydrated = useHydrated();
     const [password, setPassword] = useState("");
     const [repeated, setRepeated] = useState("");
     const [error, setError] = useState<string | null>(null);
@@ -92,7 +91,6 @@ function ResetPassword() {
                         value={password}
                         onChange={setPassword}
                         isRequired
-                        isDisabled={!hydrated}
                     />
                     <TextField
                         label="Repeat the new password"
@@ -101,7 +99,6 @@ function ResetPassword() {
                         value={repeated}
                         onChange={setRepeated}
                         isRequired
-                        isDisabled={!hydrated}
                     />
                     {error === null ? null : <Notice tone="danger">{error}</Notice>}
                     <Button type="submit" className="self-start" isPending={pending}>

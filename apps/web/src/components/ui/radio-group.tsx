@@ -1,6 +1,7 @@
+import { useHydrated } from "@tanstack/react-router";
 import { Label, Radio, RadioGroup as AriaRadioGroup } from "react-aria-components";
 
-/** A labelled set of mutually exclusive options. */
+/** A labelled set of mutually exclusive options, disabled until the page hydrates. */
 export function RadioGroup<T extends string>({
     label,
     value,
@@ -12,9 +13,11 @@ export function RadioGroup<T extends string>({
     onChange: (value: T) => void;
     options: ReadonlyArray<{ value: T; label: string }>;
 }) {
+    const hydrated = useHydrated();
     return (
         <AriaRadioGroup
             value={value}
+            isDisabled={!hydrated}
             onChange={next => onChange(next as T)}
             className="flex flex-col gap-1.5"
         >
