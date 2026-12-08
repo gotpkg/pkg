@@ -17,9 +17,6 @@ public final class StoreRootViewController: UIViewController {
         public let selfUpdate: (any SelfUpdating)?
         /// Opens iOS Settings at pkg's page, for notification permission.
         public let openSystemSettings: @MainActor () -> Void
-        /// Opens a URL in Safari, such as the store's website when iOS cannot open an
-        /// installation request here.
-        public let openInSafari: @MainActor (URL) -> Void
         /// pkg's license and the notices of the third-party software in this build, which the
         /// Account tab's Acknowledgements screen shows.
         public let acknowledgements: @MainActor () -> String
@@ -29,14 +26,12 @@ public final class StoreRootViewController: UIViewController {
             scopeServices: SignedInScope.Services,
             selfUpdate: (any SelfUpdating)?,
             openSystemSettings: @escaping @MainActor () -> Void,
-            openInSafari: @escaping @MainActor (URL) -> Void,
             acknowledgements: @escaping @MainActor () -> String
         ) {
             self.discovery = discovery
             self.scopeServices = scopeServices
             self.selfUpdate = selfUpdate
             self.openSystemSettings = openSystemSettings
-            self.openInSafari = openInSafari
             self.acknowledgements = acknowledgements
         }
     }

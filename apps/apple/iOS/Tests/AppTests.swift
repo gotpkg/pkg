@@ -121,7 +121,6 @@ struct Screen {
                 ),
                 selfUpdate: nil,
                 openSystemSettings: {},
-                openInSafari: { _ in },
                 acknowledgements: Composition.acknowledgements
             )
         )

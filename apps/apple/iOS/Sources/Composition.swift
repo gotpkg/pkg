@@ -72,7 +72,6 @@ final class Composition {
                         UIApplication.shared.open(url)
                     }
                 },
-                openInSafari: { UIApplication.shared.open($0) },
                 acknowledgements: Self.acknowledgements
             )
         )

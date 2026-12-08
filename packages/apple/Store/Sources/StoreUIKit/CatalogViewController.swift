@@ -10,7 +10,6 @@ import UIKit
 /// copy.
 final class CatalogViewController: UITableViewController {
     private let scope: SignedInScope
-    private let dependencies: StoreRootViewController.Dependencies
     private var model: CatalogModel { scope.catalog }
     private var rows: [CatalogApp] = []
     private let statusLabel = Controls.label(
@@ -19,9 +18,8 @@ final class CatalogViewController: UITableViewController {
         identifier: "catalog.status"
     )
 
-    init(scope: SignedInScope, dependencies: StoreRootViewController.Dependencies) {
+    init(scope: SignedInScope) {
         self.scope = scope
-        self.dependencies = dependencies
         super.init(style: .insetGrouped)
         title = scope.connection.storeName
     }
@@ -104,11 +102,7 @@ final class CatalogViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         let app = rows[indexPath.row]
         navigationController?.pushViewController(
-            AppDetailViewController(
-                model: scope.appDetail(app.id, app: app),
-                scope: scope,
-                dependencies: dependencies
-            ),
+            AppDetailViewController(model: scope.appDetail(app.id, app: app)),
             animated: true
         )
     }

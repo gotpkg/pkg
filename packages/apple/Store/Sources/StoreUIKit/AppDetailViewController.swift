@@ -11,8 +11,6 @@ import UIKit
 /// the member's copy, and the way to its build history.
 final class AppDetailViewController: UIViewController {
     private let model: AppDetailModel
-    private let scope: SignedInScope
-    private let dependencies: StoreRootViewController.Dependencies
     private let artwork = UIImageView().configure {
         $0.contentMode = .scaleAspectFit
         $0.layer.cornerRadius = 14
@@ -29,20 +27,9 @@ final class AppDetailViewController: UIViewController {
     )
     private let current: ReleaseViewController
 
-    init(
-        model: AppDetailModel,
-        scope: SignedInScope,
-        dependencies: StoreRootViewController.Dependencies
-    ) {
+    init(model: AppDetailModel) {
         self.model = model
-        self.scope = scope
-        self.dependencies = dependencies
-        current = ReleaseViewController(
-            model: model,
-            artifact: nil,
-            origin: scope.connection.origin,
-            openInSafari: dependencies.openInSafari
-        )
+        current = ReleaseViewController(model: model, artifact: nil)
         super.init(nibName: nil, bundle: nil)
         navigationItem.largeTitleDisplayMode = .never
     }
@@ -108,11 +95,7 @@ final class AppDetailViewController: UIViewController {
 
     private func showHistory() {
         navigationController?.pushViewController(
-            ReleaseHistoryViewController(
-                model: model,
-                origin: scope.connection.origin,
-                openInSafari: dependencies.openInSafari
-            ),
+            ReleaseHistoryViewController(model: model),
             animated: true
         )
     }

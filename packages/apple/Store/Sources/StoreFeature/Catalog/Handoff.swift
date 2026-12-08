@@ -19,7 +19,7 @@ public enum HandoffState: Equatable, Sendable {
 
 /// Why an installation request did not reach iOS. None of them deletes the installed app.
 public enum HandoffFailure: Equatable, Sendable {
-    /// iOS cannot open `itms-services` URLs here; the store's website is the way forward.
+    /// iOS cannot open `itms-services` URLs here; Screen Time may be blocking app installation.
     case handlerUnavailable
     /// The grant expired before pkg could hand it over; requesting again makes a new one.
     case grantExpired

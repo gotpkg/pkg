@@ -15,7 +15,7 @@ final class SignedInViewController: UITabBarController {
         self.scope = scope
         self.dependencies = dependencies
         catalog = UINavigationController(
-            rootViewController: CatalogViewController(scope: scope, dependencies: dependencies)
+            rootViewController: CatalogViewController(scope: scope)
         )
         super.init(nibName: nil, bundle: nil)
         catalog.tabBarItem = UITabBarItem(
@@ -63,11 +63,7 @@ final class SignedInViewController: UITabBarController {
         selectedViewController = catalog
         catalog.popToRootViewController(animated: false)
         catalog.pushViewController(
-            AppDetailViewController(
-                model: scope.appDetail(appID),
-                scope: scope,
-                dependencies: dependencies
-            ),
+            AppDetailViewController(model: scope.appDetail(appID)),
             animated: true
         )
     }

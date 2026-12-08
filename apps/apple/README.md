@@ -117,7 +117,7 @@ For each app, pkg shows its name, description, and current build: version and bu
 
 Recovery, without ever deleting the existing app:
 
-- **No handler.** If iOS cannot open `itms-services` URLs, pkg says so and offers the store's website at the connection's origin.
+- **No handler.** If iOS cannot open the `itms-services` URL, pkg says that this iPhone couldn't open the installation request and that Screen Time's Installing Apps restriction may be blocking app installation.
 - **Expired grant.** If the grant expired before the handoff, or iOS reports that it cannot download the app, the person requests installation again; each request creates a new grant.
 - **Expired profile or withdrawn build.** If the store refuses the grant because the build is no longer available, pkg refreshes the app and shows why.
 - **Unregistered device.** If iOS says it cannot install the app, pkg explains that the build's profile probably does not include this iPhone.

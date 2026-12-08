@@ -87,7 +87,7 @@ public enum StoreCopy {
     public static func handoff(_ failure: HandoffFailure) -> String {
         switch failure {
         case .handlerUnavailable:
-            "This iPhone couldn't open the installation request. Open the store's website in Safari to install."
+            "This iPhone couldn't open the installation request. Installing apps may be turned off in Screen Time."
         case .grantExpired:
             "The installation link expired. Request installation again."
         case .buildUnavailable:

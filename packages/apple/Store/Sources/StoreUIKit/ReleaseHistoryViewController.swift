@@ -7,18 +7,10 @@ import UIKit
 /// Every retained build of an app, newest first.
 final class ReleaseHistoryViewController: UITableViewController {
     private let model: AppDetailModel
-    private let origin: StoreOrigin
-    private let openInSafari: @MainActor (URL) -> Void
     private var rows: [Artifact] = []
 
-    init(
-        model: AppDetailModel,
-        origin: StoreOrigin,
-        openInSafari: @escaping @MainActor (URL) -> Void
-    ) {
+    init(model: AppDetailModel) {
         self.model = model
-        self.origin = origin
-        self.openInSafari = openInSafari
         super.init(style: .insetGrouped)
         title = "Build History"
     }
@@ -87,12 +79,7 @@ final class ReleaseHistoryViewController: UITableViewController {
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         navigationController?.pushViewController(
-            ReleaseViewController(
-                model: model,
-                artifact: rows[indexPath.row],
-                origin: origin,
-                openInSafari: openInSafari
-            ),
+            ReleaseViewController(model: model, artifact: rows[indexPath.row]),
             animated: true
         )
     }

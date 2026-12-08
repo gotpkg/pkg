@@ -12,30 +12,16 @@ import UIKit
 final class ReleaseViewController: UIViewController {
     private let model: AppDetailModel
     private let fixedArtifact: Artifact?
-    private let openInSafari: @MainActor (URL) -> Void
-    private let origin: StoreOrigin
     private let summary = UIHostingController(rootView: AnyView(EmptyView()))
     private let handoffLabel = Controls.label(.footnote, identifier: "release.handoff")
     private lazy var installButton = Controls.button("Install", identifier: "release.install") {
         [weak self] in self?.install()
     }
-    private lazy var websiteButton = Controls.button(
-        "Open the Store's Website",
-        style: .borderless(),
-        identifier: "release.website"
-    ) { [openInSafari, origin] in openInSafari(origin.url) }
     private let stack = UIStackView(axis: .vertical, spacing: Spacing.standard) {}
 
-    init(
-        model: AppDetailModel,
-        artifact: Artifact?,
-        origin: StoreOrigin,
-        openInSafari: @escaping @MainActor (URL) -> Void
-    ) {
+    init(model: AppDetailModel, artifact: Artifact?) {
         self.model = model
         fixedArtifact = artifact
-        self.origin = origin
-        self.openInSafari = openInSafari
         super.init(nibName: nil, bundle: nil)
         if let artifact { title = "\(artifact.version) (\(artifact.build))" }
     }
@@ -61,7 +47,6 @@ final class ReleaseViewController: UIViewController {
             }
             installButton
             handoffLabel
-            websiteButton
         }
         summary.didMove(toParent: self)
         if fixedArtifact == nil {
@@ -88,7 +73,6 @@ final class ReleaseViewController: UIViewController {
             installability == .installable && !Self.isRequesting(model.handoff)
         installButton.configuration?.showsActivityIndicator =
             handoff == .requestingGrant(artifactID: artifact.id)
-        websiteButton.isHidden = true
         handoffLabel.textColor = .secondaryLabel
         switch handoff {
         case .idle, .requestingGrant:
@@ -98,7 +82,6 @@ final class ReleaseViewController: UIViewController {
         case .failed(_, let failure):
             handoffLabel.text = StoreCopy.handoff(failure)
             handoffLabel.textColor = .systemRed
-            websiteButton.isHidden = failure != .handlerUnavailable
         }
     }
 
