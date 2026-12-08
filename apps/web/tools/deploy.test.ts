@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -148,5 +149,15 @@ describe("deploy", () => {
 
         await expect(deploy(run.deployOptions)).rejects.toThrow(/wrangler deploy failed/);
         expect(run.wasRemoved()).toBe(true);
+    });
+
+    test("runs under Node as the mise tasks start it", () => {
+        const run = spawnSync(process.execPath, ["tools/deploy.ts"], {
+            cwd: join(import.meta.dirname, ".."),
+            encoding: "utf8",
+        });
+
+        expect(run.stderr).toContain("usage: node tools/deploy.ts");
+        expect(run.status).toBe(2);
     });
 });

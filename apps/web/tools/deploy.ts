@@ -21,7 +21,7 @@ import {
     resourceNames,
     SECRETS,
     targetFromEnvironment,
-} from "./worker-config";
+} from "./worker-config.ts";
 
 export interface CommandResult {
     status: number;

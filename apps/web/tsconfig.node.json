@@ -1,8 +1,13 @@
 {
     // The Node page handler, the end-to-end suite, the tools, the build configuration and the
-    // Worker modules' unit tests, with Node's globals.
+    // Worker modules' unit tests, with Node's globals. Node runs the tools as TypeScript directly,
+    // so their relative imports name the `.ts` file.
     "extends": "./tsconfig.json",
-    "compilerOptions": { "lib": ["ES2024"], "types": ["node", "vite/client"] },
+    "compilerOptions": {
+        "lib": ["ES2024"],
+        "types": ["node", "vite/client"],
+        "allowImportingTsExtensions": true
+    },
     "include": [
         "src/node",
         "src/workers/*.test.ts",

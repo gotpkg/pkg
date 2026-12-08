@@ -24,7 +24,7 @@ You need:
 - A [Resend](https://resend.com) account with a verified sending domain and an API key, for invitations and sign-in links.
 - An Apple Push Notification service authentication key (a `.p8` file) from the same Apple team, for new-build notifications.
 - A Mac with Xcode 27.2, or the later version pkg pins, to build and sign apps. The server needs neither macOS nor Xcode.
-- For Workers, a Cloudflare account on the Workers Paid plan, which Containers require. For Docker, a Linux host with persistent storage and ports 80 and 443 reachable from the internet.
+- For Workers, a Cloudflare account on the Workers Paid plan, which Containers require, and Docker with Buildx on the machine you deploy from, which builds the notification Container's image. For Docker, a Linux host with persistent storage and ports 80 and 443 reachable from the internet.
 
 ### Configure the store
 
