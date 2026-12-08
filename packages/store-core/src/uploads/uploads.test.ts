@@ -1,12 +1,16 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { testContext } from "../../test/context";
 import { seedMember } from "../../test/members";
 import { asPublisher, bodyOf, sha256Hex } from "../../test/publishing";
+import { uploadParts } from "../db/catalog";
 import type { ArtifactStorage } from "../ports";
 import { fixturePng } from "../testing/fixtures/images";
 import { putUploadArtwork } from "./artwork";
+import { assembleUpload } from "./assemble";
 import { putUploadPart } from "./parts";
+import { findUpload } from "./records";
 import { createUpload, deleteUpload, getUpload } from "./uploads";
 
 const bytes = Uint8Array.from({ length: 2500 }, (_, index) => index % 251);
@@ -142,6 +146,31 @@ describe("putUploadPart", () => {
     });
 });
 
+describe("deleteUpload", () => {
+    it("retries deleting the bytes when storage failed the first time", async () => {
+        const { context, publisher, upload, send } = await staging();
+        await send(1);
+        await send(2);
+        await send(3);
+        await assembleUpload(context, await findUpload(context, upload.id));
+        const remove = context.storage.delete.bind(context.storage);
+        const deletions: string[] = [];
+        context.storage.delete = async key => {
+            deletions.push(key);
+            if (deletions.length === 1) throw new Error("storage is down");
+            return remove(key);
+        };
+        await expect(deleteUpload(context, publisher, upload.id)).rejects.toThrow(
+            "storage is down",
+        );
+        expect((await getUpload(context, publisher, upload.id)).state).toBe("aborted");
+        await deleteUpload(context, publisher, upload.id);
+        expect(context.storage.objects.size).toBe(0);
+        await deleteUpload(context, publisher, upload.id);
+        expect(deletions).toHaveLength(2);
+    });
+});
+
 describe("putUploadArtwork", () => {
     it("keeps a sanitized PNG and refuses other formats", async () => {
         const { context, publisher, upload } = await staging();
@@ -158,5 +187,102 @@ describe("putUploadArtwork", () => {
                 body: bodyOf(gif),
             }),
         ).rejects.toMatchObject({ code: "image.unsupported-type" });
+    });
+});
+
+/** Holds the first storage part write at a gate until released; counts every write. */
+function gateFirstStoragePartWrite(storage: ArtifactStorage) {
+    const original = storage.uploadPart.bind(storage);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>(resolve => (release = resolve));
+    let entered: () => void = () => undefined;
+    const firstWrite = new Promise<void>(resolve => (entered = resolve));
+    const writes: number[] = [];
+    storage.uploadPart = async (key, multipartId, partNumber, body, length) => {
+        writes.push(partNumber);
+        if (writes.length === 1) {
+            entered();
+            await gate;
+        }
+        return original(key, multipartId, partNumber, body, length);
+    };
+    return { writes, firstWrite, release: () => release() };
+}
+
+describe("concurrent part uploads", () => {
+    it("lets one request write a part while another for it is told to retry", async () => {
+        const { context, publisher, upload, send } = await staging();
+        const gated = gateFirstStoragePartWrite(context.storage);
+        const first = send(1);
+        await gated.firstWrite;
+        await expect(send(1)).rejects.toMatchObject({
+            code: "upload.part-in-progress",
+            status: 409,
+            headers: { "Retry-After": "5" },
+        });
+        expect((await getUpload(context, publisher, upload.id)).receivedParts).toEqual([]);
+        gated.release();
+        await expect(first).resolves.toMatchObject({ partNumber: 1 });
+        await expect(send(1)).resolves.toMatchObject({ partNumber: 1 });
+        await send(2);
+        await send(3);
+        expect(gated.writes).toEqual([1, 2, 3]);
+        await assembleUpload(context, await findUpload(context, upload.id));
+        expect(context.storage.objects.get(`artifacts/${upload.id}.ipa`)).toEqual(bytes);
+    });
+
+    it("withdraws the claim of a request that fails, so the part can be sent again", async () => {
+        const { context, publisher, upload, send } = await staging();
+        const original = context.storage.uploadPart.bind(context.storage);
+        context.storage.uploadPart = async () => {
+            throw new Error("storage is unavailable");
+        };
+        await expect(send(1)).rejects.toThrow("storage is unavailable");
+        context.storage.uploadPart = original;
+        await expect(send(1, part(1), sha256Hex(part(2)))).rejects.toMatchObject({
+            code: "upload.part-digest-mismatch",
+        });
+        await expect(send(1)).resolves.toMatchObject({ partNumber: 1 });
+        expect((await getUpload(context, publisher, upload.id)).receivedParts).toEqual([1]);
+    });
+
+    it("takes over a claim left by a request that stopped without finishing", async () => {
+        const { context, upload, send } = await staging();
+        const now = context.clock.now();
+        const claimedAt = (minutesAgo: number) => new Date(now.getTime() - minutesAgo * 60_000);
+        await context.persistence.db.insert(uploadParts).values({
+            uploadId: upload.id,
+            partNumber: 1,
+            size: 1000,
+            sha256: sha256Hex(part(1)),
+            tag: "",
+            receivedAt: claimedAt(14),
+        });
+        await expect(send(1)).rejects.toMatchObject({ code: "upload.part-in-progress" });
+        await context.persistence.db
+            .update(uploadParts)
+            .set({ receivedAt: claimedAt(15) })
+            .where(eq(uploadParts.uploadId, upload.id));
+        await expect(send(1)).resolves.toMatchObject({ partNumber: 1 });
+        const [row] = await context.persistence.db.select().from(uploadParts);
+        expect(row?.tag).not.toBe("");
+    });
+
+    it("makes a part sent again when a stalled request finishes after a takeover", async () => {
+        const { context, publisher, upload, send } = await staging();
+        const gated = gateFirstStoragePartWrite(context.storage);
+        const stalled = send(1);
+        await gated.firstWrite;
+        context.clock.advance(15 * 60_000);
+        await expect(send(1)).resolves.toMatchObject({ partNumber: 1 });
+        gated.release();
+        // Its storage write may have replaced the takeover's, so neither is trusted.
+        await expect(stalled).rejects.toMatchObject({ code: "upload.part-in-progress" });
+        expect((await getUpload(context, publisher, upload.id)).receivedParts).toEqual([]);
+        await send(1);
+        await send(2);
+        await send(3);
+        await assembleUpload(context, await findUpload(context, upload.id));
+        expect(context.storage.objects.get(`artifacts/${upload.id}.ipa`)).toEqual(bytes);
     });
 });

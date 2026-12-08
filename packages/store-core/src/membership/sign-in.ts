@@ -4,15 +4,22 @@ import type { StoreContext } from "../context";
 import { allowList } from "../db/membership";
 import { normalizeEmail } from "./email";
 import type { InvitationPurpose } from "./invitation-email";
-import { deliverInvitation, findInvitation, invitationStatements } from "./invitations";
+import {
+    deliverInvitation,
+    findInvitation,
+    invitationState,
+    invitationStatements,
+} from "./invitations";
 
 /**
- * Emails a fresh invitation for the address a link was for, when that address is still listed
- * and has not joined. Resolves the same way whether or not an email went out.
+ * Emails a fresh invitation for the address an expired link was for, while that address is still
+ * listed and has not joined. A used, superseded or withdrawn link gets nothing: a newer link, or
+ * the administrator's decision, stands. Resolves the same way whether or not an email went out.
  */
 export async function renewInvitation(context: StoreContext, token: string): Promise<void> {
     const found = await findInvitation(context, token);
-    if (!found?.entry || found.entry.state !== "invited" || found.invitation.consumedAt) return;
+    if (!found?.entry) return;
+    if (invitationState(found.invitation, found.entry, context.clock.now()) !== "expired") return;
     await sendInvitation(
         context,
         found.entry.email,

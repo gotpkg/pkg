@@ -284,6 +284,7 @@ CREATE TABLE `uploads` (
 	`created_at` integer NOT NULL,
 	`expires_at` integer NOT NULL,
 	`artifact_id` text,
+	`bytes_discarded_at` integer,
 	CONSTRAINT `fk_uploads_artifact_id_artifacts_id_fk` FOREIGN KEY (`artifact_id`) REFERENCES `artifacts`(`id`),
 	CONSTRAINT "uploads_state" CHECK("state" in ('staged', 'published', 'expired', 'aborted')),
 	CONSTRAINT "uploads_published_has_artifact" CHECK("state" <> 'published' or "artifact_id" is not null)

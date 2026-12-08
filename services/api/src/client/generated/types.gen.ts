@@ -2504,7 +2504,7 @@ export type PutUploadPartErrors = {
      */
     404: Problem;
     /**
-     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     * The part conflicts with its stored or in-progress state; the operation lists the codes. Nothing was changed.
      */
     409: Problem;
     /**

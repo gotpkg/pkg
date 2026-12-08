@@ -1,3 +1,4 @@
+import { uploadParts } from "@gotpkg/store-core/db";
 import {
     fixtureEntitlements,
     fixtureExecutable,
@@ -5,13 +6,16 @@ import {
     buildZip,
     xmlPlist,
 } from "@gotpkg/store-core/testing";
+import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import type { OpenStore } from "../index";
 import type { UploadInfo } from "../publishing";
+import type { TestStore } from "../store";
 
 import {
     APP_TEAM,
+    contentDigest,
     fixtureIpa,
     publication,
     publish,
@@ -295,6 +299,46 @@ export function uploadCases(open: OpenStore): void {
             expect(await refused.json()).toMatchObject({ code: "ipa.limits-exceeded" });
         });
 
+        it("stores a part once while another request for it is told to retry", async () => {
+            const store = await open();
+            const admin = await store.bootstrapAdministrator();
+            const bytes = fixtureIpa();
+            const upload = await json<UploadInfo>(await startUpload(admin.browser, bytes));
+            const { promise: released, resolve: release } = Promise.withResolvers<void>();
+            let started = false;
+            const held = new ReadableStream<Uint8Array>({
+                async pull(controller) {
+                    if (!started) {
+                        started = true;
+                        controller.enqueue(bytes.slice(0, 1));
+                        return;
+                    }
+                    await released;
+                    controller.enqueue(bytes.slice(1));
+                    controller.close();
+                },
+            });
+            const first = admin.browser.request("PUT", `/api/uploads/${upload.id}/parts/1`, {
+                body: held,
+                headers: {
+                    "Content-Type": "application/octet-stream",
+                    "Content-Length": String(bytes.length),
+                    "Content-Digest": await contentDigest(bytes),
+                },
+            });
+            await partClaimed(store, upload.id);
+
+            const second = await putPart(admin.browser, upload.id, 1, bytes);
+            expect(second.status).toBe(409);
+            expect(second.headers.get("Retry-After")).toBe("5");
+            expect(await second.json()).toMatchObject({ code: "upload.part-in-progress" });
+
+            release();
+            expect((await first).status).toBe(200);
+            expect((await putPart(admin.browser, upload.id, 1, bytes)).status).toBe(200);
+            expect((await publication(admin.browser, upload.id)).status).toBe(200);
+        });
+
         it("aborts a staged upload", async () => {
             const store = await open();
             const admin = await store.bootstrapAdministrator();
@@ -308,6 +352,23 @@ export function uploadCases(open: OpenStore): void {
             expect(refused.status).toBe(409);
         });
     });
+}
+
+/**
+ * Waits until a request holds the claim on an upload's part, read from the store's database the
+ * way the server records it, so the next request deterministically finds it in progress.
+ */
+async function partClaimed(store: TestStore, uploadId: string): Promise<void> {
+    const { db } = store.harness.context.persistence;
+    for (let attempt = 0; attempt < 500; attempt++) {
+        const claims = await db
+            .select()
+            .from(uploadParts)
+            .where(and(eq(uploadParts.uploadId, uploadId), eq(uploadParts.tag, "")));
+        if (claims.length > 0) return;
+        await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    throw new Error("No request claimed the part.");
 }
 
 /** The IPA followed by a ZIP comment-free padding entry, to reach a size that needs two parts. */

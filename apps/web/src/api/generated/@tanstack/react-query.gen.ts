@@ -764,9 +764,9 @@ export const getUploadOptions = (options: Options<GetUploadData>) => queryOption
 /**
  * Store one part of an upload.
  *
- * The body is the part's bytes (application/octet-stream) with Content-Length and Content-Digest. Every part but the last has exactly partSize bytes; the last has the rest. Sending identical bytes again succeeds without change; different bytes for a stored part are refused. Bodies stream to private storage without whole-part buffering.
+ * The body is the part's bytes (application/octet-stream) with Content-Length and Content-Digest. Every part but the last has exactly partSize bytes; the last has the rest. Sending identical bytes again succeeds without change; different bytes for a stored part are refused. One request at a time stores a part: while another request for the same part is still streaming it, the part is refused with upload.part-in-progress and a Retry-After header; send it again after that many seconds. A request that stops without finishing holds the part for at most 15 minutes. Bodies stream to private storage without whole-part buffering.
  *
- * Problem codes: upload.not-found (404), request.length-required (411), request.unsupported-media-type (415), upload.part-out-of-range (422), upload.part-length-mismatch (422), upload.part-digest-mismatch (422), upload.part-conflict (409), upload.closed (409), upload.expired (410), request.too-large (413).
+ * Problem codes: upload.not-found (404), request.length-required (411), request.unsupported-media-type (415), upload.part-out-of-range (422), upload.part-length-mismatch (422), upload.part-digest-mismatch (422), upload.part-conflict (409), upload.part-in-progress (409, with Retry-After), upload.closed (409), upload.expired (410), request.too-large (413).
  */
 export const putUploadPartMutation = (options?: Partial<Options<PutUploadPartData>>): UseMutationOptions<PutUploadPartResponse, PutUploadPartError, Options<PutUploadPartData>> => {
     const mutationOptions: UseMutationOptions<PutUploadPartResponse, PutUploadPartError, Options<PutUploadPartData>> = {

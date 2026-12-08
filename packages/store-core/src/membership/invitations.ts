@@ -98,7 +98,11 @@ export async function findInvitation(
     return { invitation, entry: entry ?? null };
 }
 
-function stateOf(invitation: InvitationRow, entry: EntryRow | null, now: Date): InvitationState {
+export function invitationState(
+    invitation: InvitationRow,
+    entry: EntryRow | null,
+    now: Date,
+): InvitationState {
     if (invitation.consumedAt) return "used";
     if (invitation.withdrawnAt || !entry || entry.state === "disabled") return "withdrawn";
     if (invitation.supersededAt) return "superseded";
@@ -115,7 +119,7 @@ export async function inspectInvitation(
     const found = await findInvitation(context, token);
     if (!found) return { state: "not-found", email: null, expiresAt: null };
     return {
-        state: stateOf(found.invitation, found.entry, context.clock.now()),
+        state: invitationState(found.invitation, found.entry, context.clock.now()),
         email: found.invitation.email,
         expiresAt: found.invitation.expiresAt,
     };
@@ -146,7 +150,7 @@ export async function acceptInvitation(
     const found = await findInvitation(context, input.token);
     if (!found) throw refusals["not-found"]();
     const now = context.clock.now();
-    const state = stateOf(found.invitation, found.entry, now);
+    const state = invitationState(found.invitation, found.entry, now);
     if (state !== "valid" || !found.entry)
         throw refusals[state === "valid" ? "withdrawn" : state]();
     const { invitation, entry } = found;

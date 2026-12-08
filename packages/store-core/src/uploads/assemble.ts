@@ -1,10 +1,10 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, ne } from "drizzle-orm";
 
 import type { StoreContext } from "../context";
 import { uploadParts, uploads } from "../db/catalog";
 import { hex } from "../encoding";
 import { StoreError } from "../errors";
-import type { UploadRow } from "./records";
+import { inProgressTag, type UploadRow } from "./records";
 
 /**
  * Joins a staged upload's parts into one private object and verifies its length and digest.
@@ -16,7 +16,7 @@ export async function assembleUpload(context: StoreContext, upload: UploadRow): 
     const parts = await context.persistence.db
         .select()
         .from(uploadParts)
-        .where(eq(uploadParts.uploadId, upload.id))
+        .where(and(eq(uploadParts.uploadId, upload.id), ne(uploadParts.tag, inProgressTag)))
         .orderBy(asc(uploadParts.partNumber));
     const received = new Set(parts.map(part => part.partNumber));
     const missing = Array.from({ length: upload.partCount }, (_, index) => index + 1).filter(

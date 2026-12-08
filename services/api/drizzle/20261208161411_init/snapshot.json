@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "c174834e-005b-472d-ae73-c86610c69873",
+  "id": "d4adca20-e726-453f-95c6-fbcc8b857ee8",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -2234,6 +2234,16 @@
       "table": "uploads",
       "name": "artifact_id",
       "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "uploads",
+      "name": "bytes_discarded_at",
+      "type": "integer",
       "notNull": false,
       "autoincrement": false,
       "default": null,

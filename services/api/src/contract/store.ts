@@ -60,8 +60,16 @@ export class Client {
             headers.set("Content-Type", "application/json");
             body = JSON.stringify(init.json);
         }
+        // A streamed body must say so on Node; workerd ignores the option.
+        const streaming = body instanceof ReadableStream ? { duplex: "half" } : {};
         const response = await this.store.fetch(
-            new Request(new URL(path, STORE_ORIGIN), { method, headers, body, redirect: "manual" }),
+            new Request(new URL(path, STORE_ORIGIN), {
+                method,
+                headers,
+                body,
+                redirect: "manual",
+                ...streaming,
+            } as RequestInit),
         );
         for (const cookie of response.headers.getSetCookie()) {
             const [pair = ""] = cookie.split(";");

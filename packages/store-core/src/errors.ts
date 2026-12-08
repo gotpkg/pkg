@@ -43,6 +43,10 @@ export const storeErrors = {
     "upload.part-length-mismatch": { status: 422, title: "The part has the wrong length" },
     "upload.part-digest-mismatch": { status: 422, title: "The part does not match its digest" },
     "upload.part-conflict": { status: 409, title: "The part was uploaded with other content" },
+    "upload.part-in-progress": {
+        status: 409,
+        title: "Another request is storing this part; retry shortly",
+    },
     "upload.parts-missing": { status: 409, title: "Some parts have not been uploaded" },
     "upload.length-mismatch": { status: 422, title: "The assembled IPA has the wrong length" },
     "upload.digest-mismatch": { status: 422, title: "The assembled IPA does not match its digest" },

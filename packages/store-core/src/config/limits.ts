@@ -11,6 +11,8 @@ export interface StoreLimits {
     /** Every upload part but the last has exactly this size. */
     readonly uploadPartBytes: number;
     readonly uploadLifetimeMs: number;
+    /** How long a request may hold a part it is storing before another request takes it over. */
+    readonly uploadPartClaimStaleMs: number;
     readonly grantLifetimeMs: number;
     readonly invitationLifetimeMs: number;
     readonly signInLinkLifetimeMs: number;
@@ -43,6 +45,7 @@ export const defaultLimits: StoreLimits = {
     ipaMaxBytes: 4 * GiB,
     uploadPartBytes: 64 * MiB,
     uploadLifetimeMs: day,
+    uploadPartClaimStaleMs: 15 * minute,
     grantLifetimeMs: 15 * minute,
     invitationLifetimeMs: 7 * day,
     signInLinkLifetimeMs: 10 * minute,

@@ -1,10 +1,16 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 
 import type { StoreContext } from "../context";
 import { uploadParts, uploads } from "../db/catalog";
 import { StoreError } from "../errors";
 
 export type UploadRow = typeof uploads.$inferSelect;
+
+/**
+ * The tag of a part row whose bytes a request is still writing. Such a claim is not a received
+ * part: listings, assembly and cleanup look only at rows with a storage tag.
+ */
+export const inProgressTag = "";
 export type UploadState = "staged" | "published" | "expired" | "aborted";
 
 export interface Upload {
@@ -54,7 +60,7 @@ export async function presentUpload(context: StoreContext, row: UploadRow): Prom
     const parts = await context.persistence.db
         .select({ partNumber: uploadParts.partNumber })
         .from(uploadParts)
-        .where(eq(uploadParts.uploadId, row.id))
+        .where(and(eq(uploadParts.uploadId, row.id), ne(uploadParts.tag, inProgressTag)))
         .orderBy(asc(uploadParts.partNumber));
     return {
         id: row.id,

@@ -1,12 +1,12 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 
 import type { StoreContext } from "../context";
 import { uploadParts } from "../db/catalog";
 import { base64ToBytes, hex } from "../encoding";
 import { StoreError } from "../errors";
-import type { IncrementalSha256 } from "../ports";
 import { type Publisher, requirePublisher } from "../publishing/publisher";
-import { findStagedUpload, partLength } from "./records";
+import { measure } from "./measure";
+import { findStagedUpload, inProgressTag, partLength, type UploadRow } from "./records";
 import { sha256Pattern } from "./uploads";
 
 export interface UploadPart {
@@ -30,10 +30,14 @@ export function parseContentDigest(header: string | null): string | null {
     return bytes?.length === 32 ? hex(bytes) : null;
 }
 
+type Claim = { readonly kind: "stored" } | { readonly kind: "claimed"; readonly claimedAt: Date };
+
 /**
- * Stores one part. Its bytes stream to private storage while being hashed and counted; a part
- * that misses its declared length or digest is not recorded. Sending a stored part's bytes again
- * succeeds without touching storage; different bytes for a stored part are refused.
+ * Stores one part. A request first claims the part in the database, and only the claimant
+ * streams it to private storage, hashing and counting as it goes; a part that misses its
+ * declared length or digest, or whose write fails, gives its claim up. While another request
+ * holds the claim the part is refused as in progress, until the claim goes stale. Sending a
+ * stored part's bytes again succeeds without touching storage; different bytes are refused.
  */
 export async function putUploadPart(
     context: StoreContext,
@@ -44,6 +48,39 @@ export async function putUploadPart(
 ): Promise<UploadPart> {
     requirePublisher(publisher);
     const upload = await findStagedUpload(context, uploadId);
+    const length = checkPart(upload, partNumber, part);
+    const claim = await claimPart(context, upload, partNumber, part);
+    const stored = { partNumber, size: length, sha256: part.sha256 };
+    if (claim.kind === "stored") {
+        const measured = measure(context, part.body, length);
+        await drain(measured.stream);
+        await measured.verify(part.sha256, partNumber);
+        return stored;
+    }
+    try {
+        const measured = measure(context, part.body, length);
+        const tag = await context.storage.uploadPart(
+            upload.storageKey,
+            upload.multipartId,
+            partNumber,
+            measured.stream,
+            length,
+        );
+        await measured.verify(part.sha256, partNumber);
+        if (!(await finishClaim(context, uploadId, partNumber, claim.claimedAt, tag))) {
+            // Another request took the stale claim over and may have stored the part after this
+            // write, or before it. Storage no longer matches either record, so neither stands.
+            await forgetStoredPart(context, uploadId, partNumber);
+            throw inProgress(partNumber);
+        }
+    } catch (error) {
+        await releaseClaim(context, uploadId, partNumber, claim.claimedAt);
+        throw error;
+    }
+    return stored;
+}
+
+function checkPart(upload: UploadRow, partNumber: number, part: PartBody): number {
     if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > upload.partCount) {
         throw new StoreError(
             "upload.part-out-of-range",
@@ -55,67 +92,116 @@ export async function putUploadPart(
         throw new StoreError(
             "upload.part-length-mismatch",
             `Part ${partNumber} must have exactly ${length} bytes.`,
-            {
-                facts: { expectedLength: length },
-            },
+            { facts: { expectedLength: length } },
         );
     }
-    if (!sha256Pattern.test(part.sha256))
+    if (!sha256Pattern.test(part.sha256)) {
         throw new StoreError("upload.invalid", "The part's digest is not a SHA-256.");
-    const stored = await storedPart(context, uploadId, partNumber);
-    if (stored && stored.sha256 !== part.sha256) throw conflict(partNumber);
-    if (upload.assembledAt && !stored)
-        throw new StoreError("upload.closed", "The upload's parts were already joined.");
-    const hasher = context.sha256.incremental();
-    const counted = { bytes: 0 };
-    const measured = part.body.pipeThrough(measuring(hasher, counted, length));
-    let tag: string | null = null;
-    if (stored) await drain(measured);
-    else
-        tag = await context.storage.uploadPart(
-            upload.storageKey,
-            upload.multipartId,
-            partNumber,
-            measured,
-            length,
-        );
-    if (counted.bytes !== length) {
-        throw new StoreError(
-            "upload.part-length-mismatch",
-            `Part ${partNumber} must have exactly ${length} bytes.`,
-        );
     }
-    if (hex(await hasher.digest()) !== part.sha256) {
-        throw new StoreError(
-            "upload.part-digest-mismatch",
-            `Part ${partNumber} does not match its Content-Digest.`,
-        );
-    }
-    if (tag !== null)
-        await recordPart(context, uploadId, partNumber, { size: length, sha256: part.sha256, tag });
-    return { partNumber, size: length, sha256: part.sha256 };
+    return length;
 }
 
-async function storedPart(context: StoreContext, uploadId: string, partNumber: number) {
-    const [row] = await context.persistence.db
-        .select()
-        .from(uploadParts)
-        .where(and(eq(uploadParts.uploadId, uploadId), eq(uploadParts.partNumber, partNumber)));
-    return row ?? null;
+/** Finds the part stored, or claims it for this request: new, or taken over once stale. */
+async function claimPart(
+    context: StoreContext,
+    upload: UploadRow,
+    partNumber: number,
+    part: PartBody,
+): Promise<Claim> {
+    const { db } = context.persistence;
+    const thisPart = and(
+        eq(uploadParts.uploadId, upload.id),
+        eq(uploadParts.partNumber, partNumber),
+    );
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const [row] = await db.select().from(uploadParts).where(thisPart);
+        if (row && row.tag !== inProgressTag) {
+            if (row.sha256 !== part.sha256) throw conflict(partNumber);
+            return { kind: "stored" };
+        }
+        if (upload.assembledAt) {
+            throw new StoreError("upload.closed", "The upload's parts were already joined.");
+        }
+        const claimedAt = context.clock.now();
+        const claim = {
+            size: part.length,
+            sha256: part.sha256,
+            tag: inProgressTag,
+            receivedAt: claimedAt,
+        };
+        if (!row) {
+            const inserted = await db
+                .insert(uploadParts)
+                .values({ uploadId: upload.id, partNumber, ...claim })
+                .onConflictDoNothing()
+                .returning({ partNumber: uploadParts.partNumber });
+            if (inserted.length > 0) return { kind: "claimed", claimedAt };
+            continue;
+        }
+        const age = claimedAt.getTime() - row.receivedAt.getTime();
+        if (age < context.config.limits.uploadPartClaimStaleMs) throw inProgress(partNumber);
+        const taken = await db
+            .update(uploadParts)
+            .set(claim)
+            .where(
+                and(
+                    thisPart,
+                    eq(uploadParts.tag, inProgressTag),
+                    eq(uploadParts.receivedAt, row.receivedAt),
+                ),
+            )
+            .returning({ partNumber: uploadParts.partNumber });
+        if (taken.length > 0) return { kind: "claimed", claimedAt };
+    }
+    throw inProgress(partNumber);
 }
 
-async function recordPart(
+/** Records the stored part; false when this request's claim was taken over meanwhile. */
+async function finishClaim(
     context: StoreContext,
     uploadId: string,
     partNumber: number,
-    part: { size: number; sha256: string; tag: string },
+    claimedAt: Date,
+    tag: string,
+): Promise<boolean> {
+    const finished = await context.persistence.db
+        .update(uploadParts)
+        .set({ tag, receivedAt: context.clock.now() })
+        .where(heldClaim(uploadId, partNumber, claimedAt))
+        .returning({ partNumber: uploadParts.partNumber });
+    return finished.length > 0;
+}
+
+async function releaseClaim(
+    context: StoreContext,
+    uploadId: string,
+    partNumber: number,
+    claimedAt: Date,
 ): Promise<void> {
     await context.persistence.db
-        .insert(uploadParts)
-        .values({ uploadId, partNumber, ...part, receivedAt: context.clock.now() })
-        .onConflictDoNothing();
-    const recorded = await storedPart(context, uploadId, partNumber);
-    if (recorded?.sha256 !== part.sha256) throw conflict(partNumber);
+        .delete(uploadParts)
+        .where(heldClaim(uploadId, partNumber, claimedAt));
+}
+
+async function forgetStoredPart(context: StoreContext, uploadId: string, partNumber: number) {
+    await context.persistence.db
+        .delete(uploadParts)
+        .where(
+            and(
+                eq(uploadParts.uploadId, uploadId),
+                eq(uploadParts.partNumber, partNumber),
+                ne(uploadParts.tag, inProgressTag),
+            ),
+        );
+}
+
+function heldClaim(uploadId: string, partNumber: number, claimedAt: Date) {
+    return and(
+        eq(uploadParts.uploadId, uploadId),
+        eq(uploadParts.partNumber, partNumber),
+        eq(uploadParts.tag, inProgressTag),
+        eq(uploadParts.receivedAt, claimedAt),
+    );
 }
 
 function conflict(partNumber: number): StoreError {
@@ -125,28 +211,12 @@ function conflict(partNumber: number): StoreError {
     );
 }
 
-/** Passes chunks through while hashing and counting them, failing once past `limit` bytes. */
-function measuring(
-    hasher: IncrementalSha256,
-    counted: { bytes: number },
-    limit: number,
-): TransformStream<Uint8Array, Uint8Array> {
-    return new TransformStream({
-        async transform(chunk, controller) {
-            counted.bytes += chunk.length;
-            if (counted.bytes > limit) {
-                controller.error(
-                    new StoreError(
-                        "upload.part-length-mismatch",
-                        "The part is longer than its Content-Length.",
-                    ),
-                );
-                return;
-            }
-            await hasher.update(chunk);
-            controller.enqueue(chunk);
-        },
-    });
+function inProgress(partNumber: number): StoreError {
+    return new StoreError(
+        "upload.part-in-progress",
+        `Another request is storing part ${partNumber}. Send it again in a few seconds.`,
+        { headers: { "Retry-After": "5" } },
+    );
 }
 
 async function drain(stream: ReadableStream<Uint8Array>): Promise<void> {

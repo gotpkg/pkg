@@ -103,6 +103,8 @@ export const uploads = sqliteTable(
         createdAt: timestamp("created_at").notNull(),
         expiresAt: timestamp("expires_at").notNull(),
         artifactId: text("artifact_id").references(() => artifacts.id),
+        /** When the private bytes of an upload no artifact uses were deleted; retried until set. */
+        bytesDiscardedAt: timestamp("bytes_discarded_at"),
     },
     table => [
         index("uploads_state_expires_idx").on(table.state, table.expiresAt),

@@ -5,6 +5,7 @@ import { seedMember, tokenFromEmail, tokenFromUrl } from "../../test/members";
 import { acceptInvitation, inspectInvitation, invitationUrl } from "./invitations";
 import { getActiveMember } from "./members";
 import { putMember } from "./members";
+import { removeMember } from "./removal";
 import { ensureBootstrapAdministrator, renewInvitation, requestSignInLink } from "./sign-in";
 
 const day = 24 * 60 * 60 * 1000;
@@ -122,6 +123,36 @@ describe("renewInvitation", () => {
         await expect(renewInvitation(context, token)).resolves.toBeUndefined();
         await expect(renewInvitation(context, "unknown")).resolves.toBeUndefined();
         expect(context.email.sent).toEqual([]);
+    });
+
+    it("renews only expired links: never a superseded one, whose newer link keeps working", async () => {
+        const { context, admin, token } = await invited();
+        const newer = await putMember(context, admin, {
+            email: "friend@example.com",
+            delivery: "link",
+        });
+        context.clock.advance(day);
+        await renewInvitation(context, token);
+        expect(context.email.sent).toEqual([]);
+        const newerToken = tokenFromUrl(newer.invitationUrl);
+        expect((await inspectInvitation(context, newerToken)).state).toBe("valid");
+        expect((await acceptInvitation(context, { token: newerToken, name: "Friend" })).email).toBe(
+            "friend@example.com",
+        );
+    });
+
+    it("never renews a withdrawn link, even after the address is invited again", async () => {
+        const { context, admin, token } = await invited();
+        await removeMember(context, admin, "friend@example.com");
+        const again = await putMember(context, admin, {
+            email: "friend@example.com",
+            delivery: "link",
+        });
+        await renewInvitation(context, token);
+        expect(context.email.sent).toEqual([]);
+        expect((await inspectInvitation(context, tokenFromUrl(again.invitationUrl))).state).toBe(
+            "valid",
+        );
     });
 });
 

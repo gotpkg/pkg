@@ -9,6 +9,7 @@ import { commit, guard } from "../persistence/atomic";
 import { type Publisher, publisherActor } from "../publishing/publisher";
 import { newId } from "../tokens";
 import type { UploadRow } from "../uploads/records";
+import { discardUploadBytes } from "../uploads/uploads";
 import type { PublicationInput } from "./publish";
 import { type PublicationReceipt, receiptFor } from "./receipt";
 import type { PublicationAssessment } from "./rules";
@@ -45,8 +46,11 @@ export async function publishExisting(
             .where(eq(uploads.id, upload.id)),
     ]);
     if (!committed) return null;
-    await context.storage.delete(upload.storageKey);
-    if (upload.artworkKey) await context.storage.delete(upload.artworkKey);
+    try {
+        await discardUploadBytes(context, upload);
+    } catch {
+        // The publication stands; maintenance deletes these unused bytes on a later run.
+    }
     return receiptFor(context, existing.id, { published: false, recipients: 0 });
 }
 

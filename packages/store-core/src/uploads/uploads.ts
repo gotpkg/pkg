@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import type { StoreContext } from "../context";
 import { uploads } from "../db/catalog";
@@ -100,7 +100,11 @@ export async function getUpload(
     return presentUpload(context, await findUpload(context, uploadId));
 }
 
-/** Discards a staged upload and its private bytes. A published upload cannot be deleted. */
+/**
+ * Discards a staged upload and its private bytes. A published upload cannot be deleted. Marking
+ * it first stops any publication; deleting the bytes is retried by every later call (and by
+ * maintenance) until storage confirms it.
+ */
 export async function deleteUpload(
     context: StoreContext,
     publisher: Publisher,
@@ -108,20 +112,26 @@ export async function deleteUpload(
 ): Promise<void> {
     requirePublisher(publisher);
     const row = await findUpload(context, uploadId);
-    if (row.state === "published")
+    if (row.state === "published") {
         throw new StoreError("upload.closed", "A published upload cannot be deleted.");
-    if (row.state === "aborted") return;
-    await context.persistence.db
-        .update(uploads)
-        .set({ state: stateOf(row, context.clock.now()) === "expired" ? "expired" : "aborted" })
-        .where(eq(uploads.id, uploadId));
-    await discardUploadBytes(context, row);
+    }
+    if (row.state === "staged") {
+        await context.persistence.db
+            .update(uploads)
+            .set({ state: stateOf(row, context.clock.now()) === "expired" ? "expired" : "aborted" })
+            .where(and(eq(uploads.id, uploadId), eq(uploads.state, "staged")));
+    }
+    if (!row.bytesDiscardedAt) await discardUploadBytes(context, row);
 }
 
-/** Removes an unpublished upload's bytes from storage; never called for a published one. */
+/**
+ * Removes the private bytes of an upload no artifact uses, then records that it did. Never
+ * called for an upload whose storage key an artifact holds.
+ */
 export async function discardUploadBytes(
     context: StoreContext,
     row: {
+        readonly id: string;
         readonly storageKey: string;
         readonly multipartId: string;
         readonly artworkKey: string | null;
@@ -130,4 +140,8 @@ export async function discardUploadBytes(
     await context.storage.abortMultipart(row.storageKey, row.multipartId);
     await context.storage.delete(row.storageKey);
     if (row.artworkKey) await context.storage.delete(row.artworkKey);
+    await context.persistence.db
+        .update(uploads)
+        .set({ bytesDiscardedAt: context.clock.now() })
+        .where(eq(uploads.id, row.id));
 }
