@@ -156,21 +156,16 @@ run = "cargo test --package pkg --test cli reference"
 # The landing page and the Starlight docs under /docs: Astro on Cloudflare Workers, a member of the
 # root pnpm workspace. Its tasks run in site/ and find its CLIs through `_.path`.
 
-[tasks."site:deps"]
-description = "Install the website's npm packages from the workspace's pnpm-lock.yaml"
-# Only the website's packages: the site's workflow needs nothing the store installs.
-run = "pnpm install --frozen-lockfile --filter ./site"
-
 [tasks."site:dev"]
 description = "Serve the website with live reload in workerd on port 4327, on every network interface"
-depends = ["site:deps"]
+depends = ["deps"]
 dir = "{{config_root}}/site"
 # `--ignore-lock` keeps Astro in the foreground: it backgrounds itself when it detects an agent.
 run = "astro dev --host 0.0.0.0 --port 4327 --ignore-lock"
 
 [tasks."site:build"]
 description = "Build the website into site/dist/: every page and the docs search index, prerendered in workerd"
-depends = ["site:deps"]
+depends = ["deps"]
 dir = "{{config_root}}/site"
 # Cached Markdown can reference deleted syntax CSS after an imported theme changes.
 run = "astro build --force"
@@ -218,7 +213,7 @@ run = "node --test 'tests/*.test.ts'"
 
 [tasks."site:e2e:install"]
 description = "Install Playwright's Chromium"
-depends = ["site:deps"]
+depends = ["deps"]
 dir = "{{config_root}}/site"
 # No `--with-deps`: on GitHub's ubuntu-latest it installs only nine font packages the tests do not
 # use, and one slow apt mirror held a run for eight minutes.
@@ -240,6 +235,8 @@ run = ["astro check --tsconfig tsconfig.astro.json", "tsrs"]
 
 [tasks.deps]
 description = "Install every workspace member's npm packages (the website and the store) from pnpm-lock.yaml"
+# The only install: the website's and the store's tasks run side by side in the gate, and a second
+# pnpm install into the same node_modules would pull files out from under them.
 run = "pnpm install --frozen-lockfile"
 
 [tasks."store:generate"]

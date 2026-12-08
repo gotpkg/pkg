@@ -214,11 +214,20 @@ describe("publishUpload", () => {
         const results = await Promise.allSettled(
             uploads.map(id => publishUpload(context, publisher, id, input)),
         );
-        expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+        const won = results.flatMap(result =>
+            result.status === "fulfilled" ? [result.value] : [],
+        );
+        expect(won).toHaveLength(1);
+        const [app] = await context.persistence.db.select().from(apps);
+        expect(app?.currentArtifactId).toBe(won[0]?.artifact.id);
+        // Build 101 publishing after 102 is also older than the newest release; build 102 after
+        // 101 can only have lost the compare-and-set.
         const refused = results.find(result => result.status === "rejected");
-        expect(refused?.status === "rejected" && refused.reason).toMatchObject({
-            code: "publication.current-changed",
-        });
+        const allowed =
+            won[0]?.release.build === "101"
+                ? ["publication.current-changed"]
+                : ["publication.current-changed", "publication.not-newer"];
+        expect(allowed).toContain(refused?.status === "rejected" && refused.reason.code);
     });
 
     it("blocks publication until every part arrived and the whole digest matches", async () => {
