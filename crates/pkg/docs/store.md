@@ -111,7 +111,7 @@ An app whose entitlements use iCloud must carry its iCloud environment; pkg refu
 
 ### Uploading and publishing
 
-pkg uploads the IPA in the parts the store asks for, each with its SHA-256 digest, and retries a part that fails. The upload is keyed by the IPA's digest, so running the same `--ipa` command again resumes it: the store keeps the parts it has. pkg uploads the app's icon as the catalog artwork, converted from the Xcode-optimized PNG in the app to a standard PNG.
+pkg uploads the IPA in the parts the store asks for, each with its SHA-256 digest. It sends a part again, a few times at most and waiting as long as the store asks, when the request got no answer, when the store is overloaded, or when the store is still writing an earlier request for the same part, such as one whose answer was lost. The upload is keyed by the IPA's digest, so running the same `--ipa` command again resumes it: the store keeps the parts it has. pkg uploads the app's icon as the catalog artwork, converted from the Xcode-optimized PNG in the app to a standard PNG.
 
 Publication makes the new build the app's current build only if the current build is still the one pkg saw when it started, or the one `--expect-current <artifact-id>` names (`none` for an app with no current build). Otherwise the store refuses with `CONFLICT`: nothing is published, no notification is queued, the upload stays staged, and the error gives the new current build and the IPA's path. `pkg store publish --ipa <path> --expect-current <artifact-id>` then publishes the same bytes without rebuilding.
 

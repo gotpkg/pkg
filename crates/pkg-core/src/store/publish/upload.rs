@@ -59,7 +59,7 @@ pub(crate) fn send(
             file.seek(SeekFrom::Start(offset)).map_err(|error| unreadable(ipa, &error))?;
             match api.put_upload_part(&upload.id, part, &digest, &mut file, length) {
                 Ok(_) => break,
-                Err(error) if error.transient() && attempt < ATTEMPTS => {
+                Err(error) if part_retryable(&error) && attempt < ATTEMPTS => {
                     let problem = describe(&error);
                     progress(Progress::Store(StoreStep::Retry {
                         part,
@@ -68,7 +68,8 @@ pub(crate) fn send(
                     }));
                     pause(&error, attempt);
                     attempt += 1;
-                    // The part may have arrived before the connection broke.
+                    // The part may have arrived before the connection broke, or while the store
+                    // finished writing an earlier attempt.
                     if let Ok(current) = api.get_upload(&upload.id) {
                         if current.received_parts.contains(&part) {
                             upload = current;
@@ -82,6 +83,16 @@ pub(crate) fn send(
         }
     }
     Ok(upload)
+}
+
+/// Whether sending a part again can succeed: no answer, an overloaded store, or the store still
+/// writing an earlier request for the same part, such as one whose answer was lost. No other
+/// conflict is worth repeating.
+fn part_retryable(error: &ApiError) -> bool {
+    error.transient()
+        || error.problem().is_some_and(|problem| {
+            problem.status == 409 && problem.code == "upload.part-in-progress"
+        })
 }
 
 /// Sends the app icon as the catalog artwork; a refusal is a warning, not a failure.
@@ -230,5 +241,21 @@ mod tests {
         let expected = format!("sha-256=:{}:", STANDARD.encode(Sha256::digest(b"4567")));
         assert_eq!(part_digest(&mut file, 4, 4).unwrap(), expected);
         assert!(part_digest(&mut file, 8, 4).is_err());
+    }
+
+    #[test]
+    fn of_the_conflicts_only_a_part_still_being_written_is_sent_again() {
+        let conflict = |code: &str| {
+            ApiError::Problem(crate::store::http::Problem {
+                status: 409,
+                code: code.into(),
+                detail: String::new(),
+                retry_after: Some(5),
+            })
+        };
+        assert!(part_retryable(&conflict("upload.part-in-progress")));
+        assert!(!part_retryable(&conflict("upload.part-conflict")));
+        assert!(!part_retryable(&conflict("upload.closed")));
+        assert!(part_retryable(&ApiError::Transport("reset".into())));
     }
 }

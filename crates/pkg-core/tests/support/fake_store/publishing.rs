@@ -12,7 +12,9 @@ use sha2::{Digest, Sha256};
 use super::catalog::{compare, newest};
 use super::http::{Request, Response};
 use super::oauth::Caller;
-use super::{Artifact, PART_SIZE, PUBLISHED_AT, State, Upload, no_entitlements};
+use super::{
+    Artifact, PART_IN_PROGRESS_RETRY_AFTER, PART_SIZE, PUBLISHED_AT, State, Upload, no_entitlements,
+};
 
 const MAX_SIZE: u64 = 4 << 30;
 const UPLOAD_EXPIRES_AT: &str = "2026-12-09T10:00:00Z";
@@ -191,6 +193,13 @@ impl State {
             *failures -= 1;
             return Err(Response::problem(503, "server.unavailable", "try again")
                 .with_header("Retry-After", "0"));
+        }
+        if let Some(writing) = self.faults.parts_in_progress.get_mut(&number)
+            && *writing > 0
+        {
+            *writing -= 1;
+            return Err(Response::problem(409, "upload.part-in-progress", "still writing")
+                .with_header("Retry-After", PART_IN_PROGRESS_RETRY_AFTER));
         }
         if u64::try_from(request.body.len()).ok() != Some(length) {
             return Err(Response::problem(422, "upload.part-length-mismatch", "wrong length"));

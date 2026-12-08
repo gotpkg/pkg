@@ -21,6 +21,9 @@ pub(crate) use self::http::{Request, Response};
 
 /// The size of every upload part but the last: small, so a fixture IPA takes several parts.
 pub(crate) const PART_SIZE: u64 = 1024;
+/// The seconds `upload.part-in-progress` asks a client to wait: shorter than the real store's 5,
+/// so tests stay quick and can still tell that pkg waited.
+pub(crate) const PART_IN_PROGRESS_RETRY_AFTER: &str = "1";
 /// When every seeded release was published and its profile expires.
 pub(crate) const PUBLISHED_AT: &str = "2026-11-20T10:00:00Z";
 pub(crate) const PROFILE_EXPIRES_AT: &str = "2027-11-20T10:00:00Z";
@@ -110,6 +113,9 @@ pub(crate) struct Faults {
     pub(crate) refuse_revocation: bool,
     /// Part number → how many more attempts at it get 503.
     pub(crate) failing_parts: HashMap<u64, u32>,
+    /// Part number → how many more attempts at it get 409 `upload.part-in-progress`, as if an
+    /// earlier request for the part were still being written.
+    pub(crate) parts_in_progress: HashMap<u64, u32>,
     /// How many more publications are carried out but their answer lost.
     pub(crate) lost_publications: u32,
     /// A version and build another publisher makes current just before the next publication.

@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use pkg_core::store::{
     ExpectedCurrent, PublishReceipt, PublishRequest, PublishSource, SecretStore, StoreAppsRequest,
@@ -24,7 +25,7 @@ use pkg_core::{Client, Error, ErrorKind, Mode, Progress, Recovery, Settings, Sto
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-use fake_store::{FakeStore, SignIn, Tokens};
+use fake_store::{FakeStore, PART_IN_PROGRESS_RETRY_AFTER, SignIn, Tokens};
 use ipa_fixture::IpaFixture;
 
 const ADMIN: &str = "mark@example.com";
@@ -300,6 +301,21 @@ fn a_part_that_fails_once_is_sent_again() {
     let receipt = harness.publish(&harness.ipa("1800000000"), None, &mut steps).unwrap();
     assert_eq!(receipt.outcome.as_deref(), Some("published"));
     assert_eq!(harness.part_puts(2), 2);
+    assert!(steps.iter().any(|step| step.starts_with("Retry { part: 2, attempt: 1")), "{steps:?}");
+}
+
+#[test]
+fn a_part_the_store_is_still_writing_is_sent_again_after_the_pause_it_asks_for() {
+    let harness = Harness::new();
+    harness.save_login(u64::MAX / 2);
+    harness.store.state().faults.parts_in_progress.insert(2, 1);
+    let started = Instant::now();
+    let mut steps = Vec::new();
+    let receipt = harness.publish(&harness.ipa("1800000000"), None, &mut steps).unwrap();
+    assert_eq!(receipt.outcome.as_deref(), Some("published"));
+    assert_eq!(harness.part_puts(2), 2);
+    let asked = PART_IN_PROGRESS_RETRY_AFTER.parse().unwrap();
+    assert!(started.elapsed() >= Duration::from_secs(asked), "pkg did not wait as asked");
     assert!(steps.iter().any(|step| step.starts_with("Retry { part: 2, attempt: 1")), "{steps:?}");
 }
 
