@@ -28,3 +28,4 @@ Proposals are kept after they close. When a later proposal replaces an earlier o
 - [0005 — Package Manager Shims](0005-package-manager-shims.md).
 - [0006 — Shareable Homepage Routing](0006-social-preview-routing.md).
 - [0007 — Local Package State](0007-local-package-state.md).
+- [0008 — Personal App Store](0008-personal-app-store.md).
