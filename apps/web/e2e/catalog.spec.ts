@@ -1,6 +1,6 @@
 import { request as playwrightRequest } from "@playwright/test";
 
-import { expect, test } from "./support/fixtures";
+import { expect, openHydrated, test } from "./support/fixtures";
 import { publishFixture } from "./support/publish";
 import { STORE_SETTINGS } from "./support/stores";
 
@@ -92,7 +92,7 @@ test("an administrator who chose against a stale current build is told and sees 
     page,
     request,
 }) => {
-    await page.goto(`/apps/${appId}`);
+    await openHydrated(page, `/apps/${appId}`);
     const history = page.getByRole("region", { name: "Build history" });
     const older = history.getByRole("listitem").filter({ hasText: "1.0 (100)" });
     await older.locator("summary").first().click();
@@ -116,7 +116,7 @@ test("an administrator who chose against a stale current build is told and sees 
 });
 
 test("withdrawing a build stops new installations of it", async ({ page }) => {
-    await page.goto(`/apps/${appId}`);
+    await openHydrated(page, `/apps/${appId}`);
     const history = page.getByRole("region", { name: "Build history" });
     const newer = history.getByRole("listitem").filter({ hasText: "1.1 (101)" });
     await newer.locator("summary").first().click();

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { test as base, type Page } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
 
 import { type Harness } from "./stores";
 
@@ -55,7 +55,17 @@ export const test = base.extend<{ consoleErrors: string[]; harness: Harness }>({
     ],
 });
 
-export { expect } from "@playwright/test";
+export { expect };
+
+/**
+ * Opens a signed-in page and waits until it has hydrated, which the header's "Sign out" button
+ * shows by becoming enabled. Before that a toggled `<details>` can be put back as the server
+ * rendered it, so a test that opens one must wait.
+ */
+export async function openHydrated(page: Page, path: string): Promise<void> {
+    await page.goto(path);
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeEnabled();
+}
 
 /** Gives the page Chromium's virtual platform authenticator, which holds its passkeys. */
 export async function withVirtualAuthenticator(page: Page): Promise<void> {
