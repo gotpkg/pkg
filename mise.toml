@@ -443,10 +443,16 @@ confirm = "Deploy the store to production?"
 run = "varlock run --path ../.. --filter 'CLOUDFLARE_*,STORE_*' -- node tools/deploy.ts --environment production"
 
 [tasks."store:recover"]
-description = "Operator recovery for a Workers store: revoke an account's credentials and email it a sign-in link (`-- [--email <address>] [--dry-run]`)"
+description = "Operator recovery for the production Workers store: revoke an account's credentials and email it a sign-in link (`-- [--email <address>] [--dry-run]`)"
 dir = "{{config_root}}/services/api"
 confirm = "Recover an account on the production store?"
-run = "varlock run --path ../.. --filter 'CLOUDFLARE_*,STORE_*' -- node tools/recover-account.ts ../../apps/web/wrangler.jsonc"
+run = "varlock run --path ../.. --filter 'CLOUDFLARE_*,STORE_*' -- node tools/recover-account.ts --environment production"
+
+[tasks."store:recover:preview"]
+description = "Operator recovery for the Workers store's preview: its own D1 database and R2 bucket (`-- [--email <address>] [--dry-run]`)"
+dir = "{{config_root}}/services/api"
+confirm = "Recover an account on the store preview?"
+run = "varlock run --path ../.. --filter 'CLOUDFLARE_*,STORE_*' -- node tools/recover-account.ts --environment preview"
 
 [tasks."store:image"]
 description = "Build the store's Docker image and the Cloudflare Container's APNs sender image for this machine: `mise run store:image -- <tag>`"

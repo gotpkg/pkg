@@ -185,12 +185,14 @@ Restoring the same store at the same domain keeps members, passkeys, pkg connect
 
 If every administrator loses access, the operator recovery task resets one account. It needs the deployment's own credentials and has no web route.
 
-On Workers, from the checkout you deploy with:
+On Workers, from the checkout you deploy with and with the same configuration loaded:
 
 ```sh
 mise run store:recover -- --email alex@example.com --dry-run
 mise run store:recover -- --email alex@example.com
 ```
+
+`mise run store:recover:preview` does the same for the preview deployment. Both find the deployment's database and bucket by the name you deploy under (`STORE_WORKER_NAME`, `pkg-store` by default) and stop if that database does not exist.
 
 On Docker, in the directory holding `compose.yaml`:
 

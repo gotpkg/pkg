@@ -136,9 +136,12 @@ pkg ignores a notification whose `origin` is not its active connection's canonic
 When every administrator has lost access, the operator runs the recovery tool with deployment or database credentials. There is no HTTP route for it.
 
 ```sh
-mise run store:recover -- [--email <address>] [--dry-run]            # Workers: the remote D1 database
+mise run store:recover -- [--email <address>] [--dry-run]                   # Workers production
+mise run store:recover:preview -- [--email <address>] [--dry-run]           # Workers preview
 docker compose exec store pkg-store-recover [--email <address>] [--dry-run]  # Node
 ```
+
+On Workers, `tools/recover-account.ts --environment production|preview` runs the command in a local workerd bound to the deployment's remote D1 database and R2 bucket. It names them as the deploy does (`STORE_WORKER_NAME`, default `pkg-store`, with `-preview` appended for the preview), finds the database's id through `wrangler d1 list`, and stops if the account has no such database. It needs Cloudflare credentials for that database and the deployment's `STORE_*` configuration, which Varlock supplies.
 
 `--email` defaults to `STORE_ADMIN_EMAIL` and must name an active account. The tool deletes the account's passkeys, password and TOTP authenticator, revokes its sessions, OAuth tokens, update credentials and grants, and emails a sign-in link to the account's own address, which the operator configured. It prints a JSON audit receipt and records it in the database. `--dry-run` reports what it would revoke and changes and sends nothing.
 
