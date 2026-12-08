@@ -309,7 +309,7 @@ A fresh operator can configure, deploy, sign pkg for their devices, publish it, 
 - A macOS/Android store client, a federated catalog, public signup, paid app commerce, per-app membership, or rewriting the desktop package manager in TypeScript.
 - Installed-version tracking for apps without the SDK, guaranteed rollback of app data, and automated CloudKit environment migration.
 - SDK use by apps signed by a team other than pkg's, a login inside SDK apps, SDK background checks or push notifications delivered to SDK apps, forced updates, and a macOS SDK.
-- In-app beta feedback and its triage tools, recorded under future directions for a later proposal.
+- In-app beta feedback, importing TestFlight feedback, and the shared feedback inbox, recorded under future directions for a later proposal.
 - Adopting the SDK in Boxie and Mark's other app repositories; each is a change in that app's own repository.
 - Replacing the public `gotpkg.dev` site or adopting the templates' unmerged Effect stack.
 
@@ -331,12 +331,13 @@ Template sample choices are baseline implementation guidance, not new pkg polici
 
 A separate proposal could add other platform clients, per-app audiences, a per-app login so apps signed by other teams can use the SDK, SDK-delivered push notifications, or a device-enrollment profile that tells the operator a member's device identifier so the store can say in advance whether a build covers that member's iPhone. None is needed to deliver the private registered-device workflow here.
 
-A later proposal could add beta feedback to the SDK, in the manner of TestFlight. It would cover four parts:
+A later proposal could add beta feedback to the SDK, in the manner of TestFlight, and one inbox for feedback from every source. It would cover five parts:
 
 - **Submitting.** When a tester takes a screenshot in an SDK-enabled app, the SDK offers to send feedback, with the screenshot, the tester's markup and comment, and the app's version, build, and iOS version. The tester can also start feedback from a control the app provides. Feedback goes to the operator's pkg service, authorized by a narrowly widened form of the shared update credential.
 - **Reading.** The operator reads feedback in the website's admin pages and through `pkg store feedback` commands that list, show, mark as read, and archive it, with the same text and JSON contract as the other commands.
 - **Closing the loop.** A publisher can mark feedback as fixed in a build, for example when publishing it. When that build is published, the store tells the tester through pkg's notifications. The SDK can also tell them in the app once they launch a build that contains the fix.
-- **Questions to settle.** Screenshots can contain personal data, so consent, retention, attachment size limits, and deletion need decisions. Credential scope and feedback from apps without the SDK do too.
+- **One inbox with TestFlight.** Apps distributed through TestFlight keep TestFlight's own feedback flow. The store imports their [screenshot](https://developer.apple.com/documentation/appstoreconnectapi/beta-feedback-screenshot-submissions) and [crash](https://developer.apple.com/documentation/appstoreconnectapi/beta-feedback-crash-submissions) feedback, with crash logs, through the App Store Connect API. It learns about new feedback from App Store Connect [webhooks](https://developer.apple.com/help/app-store-connect/manage-your-team/manage-webhooks/), which allow up to ten per app, and from periodic polling, because developers report webhooks that never arrive for some external-tester feedback. It copies screenshots into its own storage and removes duplicates by submission ID. Each item records its source, app, build, and tester, and appears in the same website and CLI inbox as SDK feedback, including apps never published through pkg. Read and archived states belong to the store, since Apple's API offers only list, read, and delete; the store never deletes from App Store Connect unless asked. TestFlight testers have no pkg account, so telling them about a fix needs its own decision, such as the build's "What to Test" notes or an email the tester agreed to.
+- **Questions to settle.** Screenshots can contain personal data, so consent, retention, attachment size limits, and deletion need decisions. Credential scope, feedback from apps without the SDK, and where the App Store Connect API key (an Admin, App Manager, or Developer role) is stored and how it is scoped do too.
 
 None of this is needed to deliver the private registered-device workflow here.
 
