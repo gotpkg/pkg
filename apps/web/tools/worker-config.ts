@@ -57,7 +57,7 @@ export interface WorkerDeployConfig {
     compatibility_flags: string[];
     no_bundle?: boolean;
     rules?: Array<{ type: string; globs: string[]; fallthrough?: boolean }>;
-    assets: { directory: string };
+    assets: { binding: string; directory: string };
     workers_dev: boolean;
     preview_urls: false;
     routes: Array<{ pattern: string; custom_domain: true }>;
@@ -99,6 +99,9 @@ export interface WorkerDeployConfig {
 const MIGRATIONS_DIR = "../../../../services/api/drizzle";
 const MODULE_NAME = /^[\w-]+\.m?js$/;
 const ASSETS_DIRECTORY = "../client";
+// Astro's Cloudflare runtime serves static files, and answers paths no page matches, through
+// `env.ASSETS`; without the binding every such request throws.
+const ASSETS_BINDING = "ASSETS";
 
 export function resourceNames(environment: DeployEnvironment, baseName: string) {
     const name = environment === "preview" ? `${baseName}-preview` : baseName;
@@ -140,7 +143,7 @@ function buildOutput(generated: unknown) {
         compatibility_flags: strings(compatibility_flags, "compatibility_flags"),
         ...(typeof no_bundle === "boolean" ? { no_bundle } : {}),
         ...(rules === undefined ? {} : { rules: ruleList(rules) }),
-        assets: { directory: ASSETS_DIRECTORY },
+        assets: { binding: ASSETS_BINDING, directory: ASSETS_DIRECTORY },
     };
 }
 

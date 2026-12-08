@@ -66,11 +66,18 @@ test("the header's photo or initials open the account settings", async () => {
         "aria-current",
         "page",
     );
-    // A member who is not an administrator sees no administration, and its pages are not found.
+    // A member who is not an administrator sees no administration, and its pages are not found,
+    // like a path no page has.
     await expect(settings.getByRole("heading", { name: "Administration" })).toHaveCount(0);
-    for (const path of ["/settings/members", "/settings/apps", "/settings/automation"]) {
+    for (const path of [
+        "/settings/members",
+        "/settings/apps",
+        "/settings/automation",
+        "/get-pkg",
+    ]) {
         const response = await page.goto(path);
         expect(response?.status(), path).toBe(404);
+        await expect(page.getByRole("heading", { name: "This page isn’t here" })).toBeVisible();
     }
 });
 

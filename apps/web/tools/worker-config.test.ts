@@ -13,7 +13,7 @@ const generated = {
     compatibility_flags: ["nodejs_compat"],
     no_bundle: true,
     rules: [{ type: "ESModule", globs: ["**/*.js", "**/*.mjs"] }],
-    assets: { directory: "../client" },
+    assets: { binding: "ASSETS", directory: "../client" },
     vars: { STORE_ORIGIN: "", STORE_NAME: "" },
 };
 
@@ -67,7 +67,8 @@ describe("deployConfig", () => {
             compatibility_date: "2026-11-01",
             compatibility_flags: ["nodejs_compat"],
             no_bundle: true,
-            assets: { directory: "../client" },
+            // Astro's runtime reads unmatched paths and static files through this binding.
+            assets: { binding: "ASSETS", directory: "../client" },
             workers_dev: false,
             preview_urls: false,
             routes: [{ pattern: "store.example.com", custom_domain: true }],
