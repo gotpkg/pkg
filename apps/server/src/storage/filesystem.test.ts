@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { streamOf } from "../testing/bounded-streams";
-import { describeArtifactStorage } from "./artifact-storage-cases";
+import { describeArtifactStorage, heldStream } from "./artifact-storage-cases";
 import { filesystemStorage } from "./filesystem";
 
 const roots: string[] = [];
@@ -44,6 +44,21 @@ describe("filesystem artifact storage", () => {
         await storage.uploadPart("b.ipa", dropped, 1, streamOf(new Uint8Array(4)), 4);
         await storage.abortMultipart("b.ipa", dropped);
 
+        expect(await readdir(join(root, "multipart"))).toEqual([]);
+        expect(await readdir(join(root, "tmp"))).toEqual([]);
+    });
+
+    it("never recreates an aborted multipart write's directory for a part still streaming", async () => {
+        const root = await freshRoot();
+        const storage = filesystemStorage(root);
+        const id = await storage.createMultipart("a.ipa");
+        const held = heldStream(new Uint8Array(1024));
+        const writing = storage.uploadPart("a.ipa", id, 1, held.stream, 1024);
+        await held.started;
+        await storage.abortMultipart("a.ipa", id);
+        held.release();
+
+        await expect(writing).rejects.toThrow(/NoSuchUpload/);
         expect(await readdir(join(root, "multipart"))).toEqual([]);
         expect(await readdir(join(root, "tmp"))).toEqual([]);
     });

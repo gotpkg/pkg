@@ -36,8 +36,11 @@ export function filesystemStorage(root: string): ArtifactStorage {
         staging: join(root, "tmp"),
     };
 
-    const writeAtomically = (target: string, fill: (file: FileHandle) => Promise<void>) =>
-        writeFileAtomically(directories.staging, target, fill);
+    const writeAtomically = (
+        target: string,
+        fill: (file: FileHandle) => Promise<void>,
+        parent: TargetParent = "create",
+    ) => writeFileAtomically(directories.staging, target, fill, parent);
 
     // Errors carry S3's codes (NoSuchUpload, InvalidPart), as the other backends report them.
     async function multipartDirectory(key: string, multipartId: string): Promise<string> {
@@ -62,12 +65,18 @@ export function filesystemStorage(root: string): ArtifactStorage {
         async uploadPart(key, multipartId, partNumber, body, length) {
             const directory = await multipartDirectory(key, multipartId);
             const tag = randomUUID();
-            await writeAtomically(partPath(directory, { partNumber, tag }), async file => {
-                if ((await writeStream(file, body, length)) !== length) {
-                    throw new Error("The part is shorter than its declared length.");
-                }
-            });
-            await removeReplacedParts(directory, partNumber, tag);
+            // The part lands only in a multipart directory that still exists: an abort while it
+            // streamed must not be undone by recreating the directory around it.
+            await writeAtomically(
+                partPath(directory, { partNumber, tag }),
+                async file => {
+                    if ((await writeStream(file, body, length)) !== length) {
+                        throw new Error("The part is shorter than its declared length.");
+                    }
+                },
+                "existing",
+            ).catch(abortedAsNoSuchUpload);
+            await removeReplacedParts(directory, partNumber, tag).catch(abortedAsNoSuchUpload);
             return tag;
         },
 
@@ -160,11 +169,15 @@ async function removeReplacedParts(directory: string, partNumber: number, kept: 
     await Promise.all(replaced.map(name => rm(join(directory, name), { force: true })));
 }
 
+/** Whether a write creates the target's directory, or requires it to exist already. */
+type TargetParent = "create" | "existing";
+
 /** Writes and syncs a new file in `staging`, then renames it over `target`. */
 async function writeFileAtomically(
     staging: string,
     target: string,
     fill: (file: FileHandle) => Promise<void>,
+    parent: TargetParent,
 ): Promise<void> {
     await mkdir(staging, { recursive: true });
     const temporary = join(staging, randomUUID());
@@ -176,7 +189,7 @@ async function writeFileAtomically(
         } finally {
             await file.close();
         }
-        await mkdir(dirname(target), { recursive: true });
+        if (parent === "create") await mkdir(dirname(target), { recursive: true });
         await rename(temporary, target);
     } catch (error) {
         await rm(temporary, { force: true });
@@ -193,6 +206,15 @@ async function syncDirectory(directory: string): Promise<void> {
     } finally {
         await handle.close();
     }
+}
+
+/** A part whose multipart directory vanished was aborted meanwhile, as S3 and R2 report it. */
+function abortedAsNoSuchUpload(error: unknown): never {
+    const code = error instanceof Error && "code" in error ? error.code : undefined;
+    if (code === "ENOENT" || code === "ENOTDIR") {
+        throw new Error("NoSuchUpload: the multipart upload was aborted.", { cause: error });
+    }
+    throw error;
 }
 
 function missingAs<T>(fallback: T) {

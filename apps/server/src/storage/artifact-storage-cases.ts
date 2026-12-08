@@ -156,6 +156,21 @@ export function describeArtifactStorage(name: string, create: () => Promise<Arti
             expect(await storage.head(key)).toBeNull();
         });
 
+        it("fails a part still streaming when its multipart write is aborted", async () => {
+            const id = await storage.createMultipart(key);
+            const held = heldStream(patternBytes(0, PART));
+            const writing = storage.uploadPart(key, id, 1, held.stream, PART);
+            await held.started;
+            await storage.abortMultipart(key, id);
+            held.release();
+
+            await expect(writing).rejects.toThrow(/NoSuchUpload/);
+            await expect(
+                storage.uploadPart(key, id, 1, streamOf(text("again")), 5),
+            ).rejects.toThrow(/NoSuchUpload/);
+            expect(await storage.head(key)).toBeNull();
+        });
+
         it("streams a large part in and the object out without holding either whole", async () => {
             const id = await storage.createMultipart(key);
             const source = measuredSource(LARGE);
@@ -169,4 +184,29 @@ export function describeArtifactStorage(name: string, create: () => Promise<Arti
             expect(download.peak).toBeLessThan(MEMORY_BOUND);
         }, 30_000);
     });
+}
+
+/**
+ * A stream that sends its first chunk at once and the rest only after `release()`, so a test
+ * can act while a backend is in the middle of reading it. `started` settles on the first read.
+ */
+export function heldStream(bytes: Uint8Array) {
+    const { promise: started, resolve: begin } = Promise.withResolvers<void>();
+    const { promise: released, resolve: release } = Promise.withResolvers<void>();
+    const firstChunk = Math.min(64 * 1024, bytes.length - 1);
+    let sent = false;
+    const stream = new ReadableStream<Uint8Array>({
+        async pull(controller) {
+            if (!sent) {
+                sent = true;
+                controller.enqueue(bytes.slice(0, firstChunk));
+                begin();
+                return;
+            }
+            await released;
+            controller.enqueue(bytes.slice(firstChunk));
+            controller.close();
+        },
+    });
+    return { stream, started, release: () => release() };
 }

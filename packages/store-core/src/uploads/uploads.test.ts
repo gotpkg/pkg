@@ -1,12 +1,15 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import { testContext } from "../../test/context";
+import { type TestContext, testContext } from "../../test/context";
 import { seedMember } from "../../test/members";
-import { asPublisher, bodyOf, sha256Hex } from "../../test/publishing";
+import { asPublisher, bodyOf, boxie, sha256Hex, stageIpa } from "../../test/publishing";
+import type { StoreContext } from "../context";
 import { uploadParts } from "../db/catalog";
 import type { ArtifactStorage } from "../ports";
+import { publishUpload } from "../publication/publish";
 import { fixturePng } from "../testing/fixtures/images";
+import { buildFixtureIpa } from "../testing/fixtures/ipa";
 import { putUploadArtwork } from "./artwork";
 import { assembleUpload } from "./assemble";
 import { putUploadPart } from "./parts";
@@ -168,6 +171,69 @@ describe("deleteUpload", () => {
         expect(context.storage.objects.size).toBe(0);
         await deleteUpload(context, publisher, upload.id);
         expect(deletions).toHaveLength(2);
+    });
+});
+
+/**
+ * The context as one request sees it while another works: its next read returns, and only then
+ * does `between` run, before the request's own next statement.
+ */
+function interleavedAfterNextRead(
+    context: TestContext,
+    between: () => Promise<unknown>,
+): StoreContext {
+    let armed = true;
+    const db = new Proxy(context.persistence.db, {
+        get(target, property, receiver) {
+            const value: unknown = Reflect.get(target, property, receiver);
+            if (property !== "select" || !armed || typeof value !== "function") return value;
+            armed = false;
+            return (...args: unknown[]) => delayedResult(value.apply(target, args), between);
+        },
+    });
+    return { ...context, persistence: { db, atomic: units => context.persistence.atomic(units) } };
+}
+
+/** A query builder whose result arrives only after `between` finished. */
+function delayedResult<T>(builder: T, between: () => Promise<unknown>): T {
+    if (builder === null || typeof builder !== "object") return builder;
+    return new Proxy(builder, {
+        get(target, property, receiver) {
+            const value: unknown = Reflect.get(target, property, receiver);
+            if (typeof value !== "function") return value;
+            if (property === "then") {
+                return (resolve: (rows: unknown) => void, reject: (error: unknown) => void) =>
+                    (value as (onRows: (rows: unknown) => unknown) => Promise<unknown>)
+                        .call(target, async (rows: unknown) => {
+                            await between();
+                            return rows;
+                        })
+                        .then(resolve, reject);
+            }
+            return (...args: unknown[]) => delayedResult(value.apply(target, args), between);
+        },
+    });
+}
+
+describe("deleteUpload against a publication", () => {
+    it("refuses and keeps the bytes when the publication commits between its read and write", async () => {
+        const context = await testContext({ uploadPartBytes: 4096 });
+        const publisher = asPublisher(
+            await seedMember(context, "admin@example.com", "administrator"),
+        );
+        const uploadId = await stageIpa(context, publisher, buildFixtureIpa(boxie));
+        const raced = interleavedAfterNextRead(context, () =>
+            publishUpload(context, publisher, uploadId, {
+                notes: "",
+                expectedCurrentArtifactId: null,
+                allowCompatibilityChanges: false,
+            }),
+        );
+        await expect(deleteUpload(raced, publisher, uploadId)).rejects.toMatchObject({
+            code: "upload.closed",
+        });
+        expect((await getUpload(context, publisher, uploadId)).state).toBe("published");
+        expect(context.storage.objects.has(`artifacts/${uploadId}.ipa`)).toBe(true);
     });
 });
 

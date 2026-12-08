@@ -102,8 +102,8 @@ export async function getUpload(
 
 /**
  * Discards a staged upload and its private bytes. A published upload cannot be deleted. Marking
- * it first stops any publication; deleting the bytes is retried by every later call (and by
- * maintenance) until storage confirms it.
+ * it first stops any publication (which commits only while the upload is staged); deleting the
+ * bytes is retried by every later call (and by maintenance) until storage confirms it.
  */
 export async function deleteUpload(
     context: StoreContext,
@@ -111,15 +111,18 @@ export async function deleteUpload(
     uploadId: string,
 ): Promise<void> {
     requirePublisher(publisher);
-    const row = await findUpload(context, uploadId);
-    if (row.state === "published") {
-        throw new StoreError("upload.closed", "A published upload cannot be deleted.");
-    }
+    let row = await findUpload(context, uploadId);
     if (row.state === "staged") {
-        await context.persistence.db
+        const marked = await context.persistence.db
             .update(uploads)
             .set({ state: stateOf(row, context.clock.now()) === "expired" ? "expired" : "aborted" })
-            .where(and(eq(uploads.id, uploadId), eq(uploads.state, "staged")));
+            .where(and(eq(uploads.id, uploadId), eq(uploads.state, "staged")))
+            .returning({ id: uploads.id });
+        // Another request moved it first: a publication, or another deletion or expiry.
+        if (marked.length === 0) row = await findUpload(context, uploadId);
+    }
+    if (row.state === "published") {
+        throw new StoreError("upload.closed", "A published upload cannot be deleted.");
     }
     if (!row.bytesDiscardedAt) await discardUploadBytes(context, row);
 }
