@@ -1,0 +1,37 @@
+{
+    "$schema": "node_modules/oxlint/configuration_schema.json",
+    "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "react", "jsx-a11y", "vitest"],
+    "categories": { "correctness": "error" },
+    "env": { "builtin": true },
+    "ignorePatterns": [
+        "src/routeTree.gen.ts",
+        "src/api/generated/**",
+        "worker-configuration.d.ts",
+        "dist/**",
+        ".wrangler/**",
+        "test-results/**",
+        "playwright-report/**"
+    ],
+    "options": {
+        // Type-aware rules run through oxlint-tsgolint; type errors themselves are tsrs's job.
+        "typeAware": true
+    },
+    "rules": {
+        "typescript/no-floating-promises": "error",
+        "typescript/no-explicit-any": "error",
+        "no-unused-vars": "error",
+        "prefer-const": "error",
+        "react/rules-of-hooks": "error",
+        "react/exhaustive-deps": "error",
+        // Vitest's `expect(value, message)` names the case that failed in a loop.
+        "vitest/valid-expect": ["error", { "maxArgs": 2 }]
+    },
+    "overrides": [
+        {
+            // Playwright's fixture callback `use` is not a React hook, and a fixture that needs no
+            // other fixture still destructures its first argument (`async ({}, use) => …`).
+            "files": ["e2e/**"],
+            "rules": { "react/rules-of-hooks": "off", "no-empty-pattern": "off" }
+        }
+    ]
+}

@@ -1,0 +1,48 @@
+// The Node store for the end-to-end suite, as Playwright's `webServer`: apps/server's harness
+// (`startStoreServer`) on a fresh SQLite database and artifact directory, serving the Node build's
+// pages (dist/node/server/server.js) and sending email to the suite's mail sink. Run with Node from
+// apps/web/ after `vite build --mode node`.
+//
+// apps/server and the API are TypeScript sources written for a bundler, so Vite's module loader
+// runs them here, as the server's own build would bundle them.
+
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { createServer } from "vite";
+
+const { E2E_NODE_PORT: port, E2E_NODE_MAILBOX: mailbox } = process.env;
+if (port === undefined || mailbox === undefined) {
+    throw new Error("Set E2E_NODE_PORT and E2E_NODE_MAILBOX");
+}
+
+const loader = await createServer({
+    configFile: false,
+    appType: "custom",
+    logLevel: "error",
+    server: { middlewareMode: true, hmr: false, ws: false },
+});
+const { startStoreServer } = await loader.ssrLoadModule("@gotpkg/store-server");
+const { sinkEmailSender } = await loader.ssrLoadModule("/e2e/support/sink-email-sender.ts");
+const { handlePage } = await import(pathToFileURL("dist/node/server/server.js").href);
+
+const dataDir = mkdtempSync(join(tmpdir(), "pkg-store-e2e-"));
+const store = await startStoreServer({
+    env: { ...process.env, STORE_STORAGE: "filesystem", STORE_DATA_DIR: dataDir, PORT: port },
+    hostname: "127.0.0.1",
+    migrations: "../../services/api/drizzle",
+    pages: handlePage,
+    email: sinkEmailSender(mailbox),
+});
+console.log(`Node store listening at ${store.url}`);
+
+async function stop() {
+    await store.stop();
+    await loader.close();
+    rmSync(dataDir, { recursive: true, force: true });
+    process.exit(0);
+}
+process.on("SIGINT", () => void stop());
+process.on("SIGTERM", () => void stop());

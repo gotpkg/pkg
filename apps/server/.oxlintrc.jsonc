@@ -1,0 +1,17 @@
+{
+    "$schema": "node_modules/oxlint/configuration_schema.json",
+    "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "vitest"],
+    "categories": { "correctness": "error" },
+    "env": { "builtin": true, "node": true },
+    "ignorePatterns": ["dist/**"],
+    "options": {
+        // Type-aware rules run through oxlint-tsgolint; type errors themselves are tsrs's job.
+        "typeAware": true
+    },
+    "rules": {
+        "typescript/no-floating-promises": "error",
+        "typescript/no-explicit-any": "error",
+        "no-unused-vars": "error",
+        "prefer-const": "error"
+    }
+}

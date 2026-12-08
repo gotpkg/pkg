@@ -1,0 +1,9 @@
+{
+    "$schema": "node_modules/oxfmt/configuration_schema.json",
+    // Oxfmt owns TypeScript and JavaScript; dprint owns Markdown, JSON, YAML and TOML.
+    "ignorePatterns": ["**/*.md", "**/*.json", "**/*.jsonc", "src/db/auth-schema.ts"],
+    "printWidth": 100,
+    "tabWidth": 4,
+    "arrowParens": "avoid",
+    "sortImports": true
+}

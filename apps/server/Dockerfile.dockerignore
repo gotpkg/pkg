@@ -1,0 +1,16 @@
+# BuildKit reads this for apps/server/Dockerfile (context: the repository root): only what the
+# images are built from, never node_modules, build output, Rust targets or local data.
+*
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+!pnpm-workspace.yaml
+!pnpm-lock.yaml
+!site/package.json
+!packages/store-core/
+!services/api/
+!apps/web/
+!apps/server/
+**/node_modules
+**/dist
+**/.wrangler
+**/.env*

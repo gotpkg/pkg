@@ -1,0 +1,5 @@
+# Both builds, Wrangler's local state and Playwright's output.
+/dist/
+/.wrangler/
+/test-results/
+/playwright-report/

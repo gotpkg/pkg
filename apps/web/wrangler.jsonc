@@ -1,0 +1,65 @@
+{
+    "$schema": "node_modules/wrangler/config-schema.json",
+    // The store's one Worker: every page, the API at /api, downloads at /dl, the scheduled outbox
+    // drain, and the APNs sender Container. Nothing here names an operator: the deploy
+    // configuration (tools/worker-config.ts) adds the account, route, database id and public
+    // variables from the environment, for production or a preview.
+    "name": "pkg-store",
+    "compatibility_date": "2026-11-01",
+    "compatibility_flags": ["nodejs_compat"],
+    // The Cloudflare Vite plugin builds this entry into dist/ and writes the deployable config
+    // there; deploy that build, not this file.
+    "main": "src/server.ts",
+    // Invocation logs record each request's URL, and /dl URLs carry download capabilities.
+    "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+    "workers_dev": false,
+    "preview_urls": false,
+    // Public configuration. Empty values fail the store's configuration check with the name of
+    // each missing variable; deployments and local runs supply real ones.
+    "vars": {
+        "STORE_ORIGIN": "",
+        "STORE_NAME": "",
+        "STORE_PKG_TEAM_ID": "",
+        "STORE_PKG_BUNDLE_ID": "",
+        "STORE_STORAGE": "r2"
+    },
+    "secrets": {
+        "required": [
+            "STORE_AUTH_SECRET",
+            "STORE_ADMIN_EMAIL",
+            "STORE_RESEND_API_KEY",
+            "STORE_EMAIL_FROM",
+            "STORE_APNS_KEY_ID",
+            "STORE_APNS_TEAM_ID",
+            "STORE_APNS_PRIVATE_KEY"
+        ]
+    },
+    "d1_databases": [
+        {
+            "binding": "D1",
+            "database_name": "pkg-store",
+            "migrations_dir": "../../services/api/drizzle",
+            "migrations_pattern": "../../services/api/drizzle/*/migration.sql"
+        }
+    ],
+    // Private: no public bucket access and no r2.dev URL; only this Worker reads it.
+    "r2_buckets": [{ "binding": "R2", "bucket_name": "pkg-store" }],
+    // Drains the notification outbox and runs the store's maintenance.
+    "triggers": { "crons": ["* * * * *"] },
+    "containers": [
+        {
+            "class_name": "ApnsSender",
+            // apps/server's Dockerfile, whose final stage the build argument selects.
+            "image": "../server/Dockerfile",
+            "image_build_context": "../..",
+            "image_vars": { "STORE_IMAGE_ROLE": "apns-sender" },
+            "instance_type": "lite",
+            "max_instances": 1
+        }
+    ],
+    "durable_objects": { "bindings": [{ "name": "APNS_SENDER", "class_name": "ApnsSender" }] },
+    "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ApnsSender"] }],
+    // Local runs (`vite dev`, `vite preview`, the end-to-end suite) need no Docker daemon; they
+    // never start the APNs sender.
+    "dev": { "enable_containers": false }
+}

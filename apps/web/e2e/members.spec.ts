@@ -1,0 +1,160 @@
+import type { Browser, Page } from "@playwright/test";
+
+import { expect, test } from "./support/fixtures";
+import { linkIn, mailCount, waitForMail } from "./support/mail";
+import { ADMIN_EMAIL } from "./support/stores";
+import { totpCode } from "./support/totp";
+
+// The allow list from the administrator's side, and a new member joining from an invitation link,
+// enrolling an authenticator app and a password, and signing in each way.
+
+test.describe.configure({ mode: "serial" });
+
+const MEMBER = "noah@example.test";
+const PASSWORD = "a long enough password";
+let totpSecret = "";
+
+test.use({
+    storageState: async ({}, use, testInfo) => use(testInfo.project.metadata.adminState as string),
+});
+
+async function memberPage(browser: Browser): Promise<Page> {
+    const context = await browser.newContext({ storageState: undefined });
+    return context.newPage();
+}
+
+test("an administrator adds an address and gets an invitation link to copy", async ({ page }) => {
+    await page.goto("/admin/members");
+    const form = page.getByRole("form", { name: "Add an address" });
+    await form.getByLabel("Email address").fill(`  ${MEMBER.toUpperCase()} `);
+    await form.getByText("Give me a link to copy").click();
+    await form.getByRole("button", { name: "Add" }).click();
+
+    const notice = page.getByRole("status").filter({ hasText: "Invitation link for" });
+    await expect(notice).toContainText(`Invitation link for ${MEMBER}`);
+    await expect(notice.locator("code")).toContainText("/join#token=");
+    const row = page.getByRole("listitem").filter({ hasText: MEMBER });
+    await expect(row).toContainText("Invited");
+    await expect(row).toContainText("Member");
+});
+
+test("a new member joins from the link with a password and an authenticator app", async ({
+    page,
+    browser,
+}) => {
+    await page.goto("/admin/members");
+    const row = page.getByRole("listitem").filter({ hasText: MEMBER });
+    await row.getByRole("button", { name: "Copy a new link" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Create link" }).click();
+    const link = (await page.getByRole("status").locator("code").textContent())!;
+
+    const member = await memberPage(browser);
+    await member.goto(link);
+    await member.getByLabel("Your name").fill("Noah Example");
+    await member.getByRole("button", { name: "Join" }).click();
+
+    await member.getByRole("button", { name: "Use a password and an authenticator app" }).click();
+    await member.getByRole("button", { name: "Set up an authenticator app" }).click();
+    await expect(
+        member.getByRole("img", { name: "QR code for your authenticator app" }),
+    ).toBeVisible();
+    totpSecret = (await member.locator("code").first().textContent())!.replace(/\s/g, "");
+    await member.getByLabel("Code from the app").fill(totpCode(totpSecret));
+    await member.getByRole("button", { name: "Confirm" }).click();
+
+    await expect(
+        member.getByText("Your authenticator app is set up. Now choose a password."),
+    ).toBeVisible();
+    await member.getByLabel("New password", { exact: true }).fill(PASSWORD);
+    await member.getByLabel("Repeat the new password").fill(PASSWORD);
+    await member.getByRole("button", { name: "Add password" }).click();
+    await expect(member.getByText(/Your password is ready/)).toBeVisible();
+    await member.getByRole("button", { name: "Go to the apps" }).click();
+
+    // A member sees no administration and the profile shows their initials.
+    await expect(member.getByRole("heading", { name: "Apps", exact: true })).toBeVisible();
+    await expect(member.getByRole("link", { name: "Administration" })).toHaveCount(0);
+    await expect(member.getByRole("img", { name: "Noah Example" })).toHaveText("NE");
+    await member.goto("/admin/members");
+    await expect(member.getByRole("heading", { name: "Not found" })).toBeVisible();
+    await member.context().close();
+});
+
+test("a password sign-in always asks for the authenticator code", async ({ browser }) => {
+    const member = await memberPage(browser);
+    await member.goto("/sign-in");
+    const form = member.getByRole("region", { name: "Sign in with a password" });
+    await form.getByLabel("Your email address").fill(MEMBER);
+    await form.getByLabel("Password", { exact: true }).fill("not the password at all");
+    await form.getByRole("button", { name: "Sign in" }).click();
+    await expect(form.getByRole("alert")).toBeVisible();
+    await expect(form.getByLabel("Authentication code")).toHaveCount(0);
+
+    await form.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await form.getByRole("button", { name: "Sign in" }).click();
+    await expect(form.getByLabel("Authentication code")).toBeVisible();
+    // No session yet: the catalog still redirects.
+    expect((await member.request.get("/api/me")).status()).toBe(401);
+
+    await form.getByLabel("Authentication code").fill(totpCode(totpSecret));
+    await form.getByRole("button", { name: "Verify code" }).click();
+    await expect(member.getByRole("heading", { name: "Apps", exact: true })).toBeVisible();
+    await member.context().close();
+});
+
+test("a member signs in with an emailed link", async ({ browser, harness, baseURL }) => {
+    const member = await memberPage(browser);
+    await member.goto("/sign-in?redirect=%2Finstallations");
+    const before = await mailCount(harness, MEMBER);
+    const form = member.getByRole("region", { name: "Email me a sign-in link" });
+    await form.getByLabel("Email address").fill(MEMBER);
+    await form.getByRole("button", { name: "Email me a link" }).click();
+    await expect(form.getByRole("status")).toContainText("a sign-in link is on its way");
+
+    const message = await waitForMail(harness, MEMBER, before);
+    await member.goto(linkIn(message, baseURL!));
+    await expect(member).toHaveURL("/installations");
+    await expect(member.getByRole("heading", { name: "Installations" })).toBeVisible();
+    await member.context().close();
+});
+
+test("roles change, the last administrator stays, and removal ends the member's sessions", async ({
+    page,
+    browser,
+}) => {
+    await page.goto("/admin/members");
+    const self = page.getByRole("listitem").filter({ hasText: ADMIN_EMAIL });
+    await self.getByRole("button", { name: "Remove" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+    await expect(self.getByRole("alert")).toHaveText(
+        "This is the store's last administrator. Make someone else an administrator first.",
+    );
+
+    const row = page.getByRole("listitem").filter({ hasText: MEMBER });
+    await expect(row).toContainText("Active");
+    await row.getByRole("button", { name: "Make administrator" }).click();
+    await expect(row).toContainText("Administrator");
+    await row.getByRole("button", { name: "Make member" }).click();
+    await expect(row.getByText("Member", { exact: true })).toBeVisible();
+
+    // A signed-in member is signed out by removal.
+    const member = await memberPage(browser);
+    await member.goto("/sign-in");
+    const form = member.getByRole("region", { name: "Sign in with a password" });
+    await form.getByLabel("Your email address").fill(MEMBER);
+    await form.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await form.getByRole("button", { name: "Sign in" }).click();
+    await form.getByLabel("Authentication code").fill(totpCode(totpSecret));
+    await form.getByRole("button", { name: "Verify code" }).click();
+    await expect(member.getByRole("heading", { name: "Apps", exact: true })).toBeVisible();
+
+    await row.getByRole("button", { name: "Remove" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("The account is disabled");
+    await dialog.getByRole("button", { name: "Remove" }).click();
+    await expect(row).toContainText("Disabled");
+
+    await member.reload();
+    await expect(member).toHaveURL(/\/sign-in\?redirect=/);
+    await member.context().close();
+});

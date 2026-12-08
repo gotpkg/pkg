@@ -37,6 +37,23 @@ url = "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_
 url_api = "https://api.github.com/repos/rhysd/actionlint/releases/assets/384924919"
 provenance = "github-attestations"
 
+[[tools."aqua:tuist/tuist"]]
+version = "4.219.0"
+backend = "aqua:tuist/tuist"
+specifiers = ["4.219.0"]
+
+[tools."aqua:tuist/tuist"."platforms.macos-arm64"]
+checksum = "sha256:03f5e69390ebb81443da3ef05237c259a0bdca1585b3a9294937bd82adae0d7e"
+checksum_source = "mise-versions"
+url = "https://github.com/tuist/tuist/releases/download/4.219.0/tuist.zip"
+url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/844230986"
+
+[tools."aqua:tuist/tuist"."platforms.macos-x64"]
+checksum = "sha256:03f5e69390ebb81443da3ef05237c259a0bdca1585b3a9294937bd82adae0d7e"
+checksum_source = "mise-versions"
+url = "https://github.com/tuist/tuist/releases/download/4.219.0/tuist.zip"
+url_api = "https://api.github.com/repos/tuist/tuist/releases/assets/844230986"
+
 [[tools.dprint]]
 version = "0.64.3"
 backend = "aqua:dprint/dprint"
@@ -245,10 +262,46 @@ url = "https://github.com/markmals/workbench/releases/download/v3.2.0/workbench-
 url_api = "https://api.github.com/repos/markmals/workbench/releases/assets/833081449"
 provenance = "github-attestations"
 
+[[tools."github:oasdiff/oasdiff"]]
+version = "1.41.0"
+backend = "github:oasdiff/oasdiff"
+specifiers = ["1.41.0"]
+
+[tools."github:oasdiff/oasdiff"."platforms.linux-arm64"]
+checksum = "sha256:8d4b8ddd467440885675db918e229ab8db330111c6428eb864e7eb766a7f4071"
+checksum_source = "mise-versions"
+url = "https://github.com/oasdiff/oasdiff/releases/download/v1.41.0/oasdiff_1.41.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/oasdiff/oasdiff/releases/assets/792292247"
+
+[tools."github:oasdiff/oasdiff"."platforms.linux-x64"]
+checksum = "sha256:96365453163118e6503eb71742643d9ee67f91aedbaadd1a1ce9c6213e3b71c7"
+checksum_source = "mise-versions"
+url = "https://github.com/oasdiff/oasdiff/releases/download/v1.41.0/oasdiff_1.41.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/oasdiff/oasdiff/releases/assets/792292246"
+
+[tools."github:oasdiff/oasdiff"."platforms.macos-arm64"]
+checksum = "sha256:0452671a98a290ab7c5e49b274fdc77b34c5cdb595b4305cfdb64ae011f7f1ee"
+checksum_source = "mise-versions"
+url = "https://github.com/oasdiff/oasdiff/releases/download/v1.41.0/oasdiff_1.41.0_darwin_all.tar.gz"
+url_api = "https://api.github.com/repos/oasdiff/oasdiff/releases/assets/792292325"
+
+[tools."github:oasdiff/oasdiff"."platforms.macos-x64"]
+checksum = "sha256:0452671a98a290ab7c5e49b274fdc77b34c5cdb595b4305cfdb64ae011f7f1ee"
+checksum_source = "mise-versions"
+url = "https://github.com/oasdiff/oasdiff/releases/download/v1.41.0/oasdiff_1.41.0_darwin_all.tar.gz"
+url_api = "https://api.github.com/repos/oasdiff/oasdiff/releases/assets/792292325"
+
+[tools."github:oasdiff/oasdiff"."platforms.windows-x64"]
+checksum = "sha256:dcacaa482ba2e5a783c7e5c7682a96e1d0d65180a897fc66f13e66dc814a7a83"
+checksum_source = "mise-versions"
+url = "https://github.com/oasdiff/oasdiff/releases/download/v1.41.0/oasdiff_1.41.0_windows_amd64.tar.gz"
+url_api = "https://api.github.com/repos/oasdiff/oasdiff/releases/assets/792292251"
+
 [[tools.hk]]
 version = "2.8.1"
 backend = "packslip:github.com/jdx/hk"
 specifiers = ["2.8.1"]
+unsupported_platforms = ["macos-x64"]
 
 [tools.hk."platforms.linux-arm64"]
 checksum = "sha256:50d7b26988ce8aff77697188a2e1e9d01162de203e7b9ace7ec0d42365c4ea61"

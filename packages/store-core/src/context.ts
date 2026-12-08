@@ -1,0 +1,35 @@
+import type { StoreConfig } from "./config/config";
+import type {
+    ArtifactStorage,
+    AuthRevocation,
+    Clock,
+    EmailSender,
+    NotificationDelivery,
+    Persistence,
+    RandomSource,
+    Sha256,
+} from "./ports";
+
+/** Everything an operation may touch, supplied by the runtime harness. */
+export interface StoreContext {
+    readonly config: StoreConfig;
+    readonly persistence: Persistence;
+    readonly storage: ArtifactStorage;
+    readonly clock: Clock;
+    readonly sha256: Sha256;
+    readonly random: RandomSource;
+    readonly email: EmailSender;
+    /** Null when the store has no APNs configuration. */
+    readonly notifications: NotificationDelivery | null;
+    readonly authRevocation: AuthRevocation;
+}
+
+export type Role = "member" | "administrator";
+
+/** A signed-in member whose allow-list entry is active. */
+export interface ActiveMember {
+    readonly memberId: string;
+    readonly email: string;
+    readonly name: string;
+    readonly role: Role;
+}

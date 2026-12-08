@@ -1,0 +1,17 @@
+{
+    // The Node page handler, the end-to-end suite, the tools, the build configuration and the
+    // Worker modules' unit tests, with Node's globals.
+    "extends": "./tsconfig.json",
+    "compilerOptions": { "lib": ["ES2024"], "types": ["node", "vite/client"] },
+    "include": [
+        "src/node",
+        "src/workers/*.test.ts",
+        "e2e",
+        "tools",
+        "vite.config.ts",
+        "vitest.config.ts",
+        "playwright.config.ts",
+        "openapi-ts.config.ts"
+    ],
+    "exclude": ["dist"]
+}

@@ -29,6 +29,10 @@ rust = { version = "1.100.0", components = "rustfmt,clippy" }
 # The website and installer Worker share Node. pnpm matches `packageManager` in site/package.json.
 node = "26.13.1"
 pnpm = "12.21.0"
+# The store's OpenAPI compatibility check (`store:openapi:breaking`).
+"github:oasdiff/oasdiff" = "1.41.0"
+# Generates the pkg iOS app's Xcode project. Xcode itself is checked by `ios:xcode`.
+"aqua:tuist/tuist" = { version = "4.219.0", os = ["macos"] }
 
 [hooks]
 postinstall = 'ln -sfn "$(mise where github:markmals/workbench)" "{{config_root}}/.workbench"'
@@ -40,11 +44,24 @@ _.path = ["{{config_root}}/site/node_modules/.bin"]
 ASTRO_TELEMETRY_DISABLED = "1"
 WRANGLER_SEND_METRICS = "false"
 
+[vars]
+apple_tools = "xcrun swift run --quiet --package-path apps/apple/Tools apple-tools"
+# The Xcode every Apple task builds and tests with: 27.2 (27B52), which builds for iOS 15 through 27
+# and runs simulators for iOS 17 and later. Raising it is a reviewed change.
+xcode_build = "27B52"
+# The exact iOS simulator runtime builds the app and the SDK are tested on. Raising one is a
+# reviewed change. 24A434 is iOS 27.0 and 24B8117 the newest public 27.x Xcode 27.2 runs; the SDK
+# adds the first and newest public iOS 17, 18 and 26 releases: 17.0 (21A328), 17.5 (21F79),
+# 18.0 (22A3351), 18.6 (22G86), 26.0 (23A343) and 26.5 (23F77).
+ios_app_runtimes = "24A434 24B8117"
+ios_sdk_runtimes = "21A328 24B8117"
+ios_sdk_runtimes_all = "21A328 21F79 22A3351 22G86 23A343 23F77 24A434 24B8117"
+
 # ── The task interface every Workbench project implements ────────────────────
 
 [tasks.setup]
-description = "Idempotent first-run bootstrap: crates, the website's npm packages and test browser, this machine's Beads replica, git hooks"
-depends = ["site:deps", "site:e2e:install"]
+description = "Idempotent first-run bootstrap: crates, every npm package and the test browsers, the Xcode workspace on macOS, this machine's Beads replica, git hooks"
+depends = ["deps", "site:e2e:install", "store:e2e:install"]
 run = [
     # Downloads every crate Cargo.lock names, failing if the lockfile is out of date.
     "cargo fetch --locked",
@@ -59,14 +76,16 @@ run = [
     "bd config set dolt.auto-push false",
     # hk owns every git hook (see hk.pkl). Never run `bd hooks install`.
     "hk install --mise",
+    # The pkg iOS app's Xcode workspace, generated from apps/apple/Project.swift.
+    "if [ \"$(uname)\" = Darwin ]; then mise run ios:generate; fi",
 ]
 
 [tasks.check]
-description = "The single blocking gate: tests, rustdoc, the website's build, browser tests and Worker tests, every hk check, records"
+description = "The single blocking gate: Rust tests and rustdoc, the website's and the store's builds and tests, browser tests on both store runtimes, generated files and API compatibility, the Apple tests on macOS, every hk check, records"
 alias = "c"
 # The dependencies run in parallel and the gate passes when every one of them does. Cargo holds a
 # lock on the build directory, so `test`, `doc` and Clippy (inside `hk:check`) still take turns.
-depends = ["test", "doc", "site:check", "hk:check", "validate"]
+depends = ["test", "doc", "site:check", "store:check", "ios:check", "hk:check", "validate"]
 
 [tasks."hk:check"]
 description = "Every hk check over all files: whitespace, workflows, dprint, rustfmt, Clippy over every target with warnings as errors, and the website's Oxfmt, Oxlint, ESLint and type checks"
@@ -77,7 +96,7 @@ run = "hk check --all"
 
 [tasks.fmt]
 alias = "f"
-description = "Format in place with hk's fixers (dprint, rustfmt, Oxfmt, Oxlint, ESLint); accepts file paths, all files when none"
+description = "Format in place with hk's fixers (dprint, rustfmt, Oxfmt, Oxlint, ESLint, swift-format); accepts file paths, all files when none"
 usage = 'arg "[files]" help="Files to format" var=#true'
 run = "hk fix ${usage_files:---all}"
 
@@ -134,13 +153,13 @@ env = { PKG_UPDATE_REFERENCE = "1" }
 run = "cargo test --package pkg --test cli reference"
 
 # ── The website (site/) ──────────────────────────────────────────────────────
-# The landing page and the Starlight docs under /docs: Astro on Cloudflare Workers, its own pnpm
-# project. Its tasks run in site/ and find its CLIs through `_.path`.
+# The landing page and the Starlight docs under /docs: Astro on Cloudflare Workers, a member of the
+# root pnpm workspace. Its tasks run in site/ and find its CLIs through `_.path`.
 
 [tasks."site:deps"]
-description = "Install the website's npm packages from site/pnpm-lock.yaml"
-dir = "{{config_root}}/site"
-run = "pnpm install --frozen-lockfile"
+description = "Install the website's npm packages from the workspace's pnpm-lock.yaml"
+# Only the website's packages: the site's workflow needs nothing the store installs.
+run = "pnpm install --frozen-lockfile --filter ./site"
 
 [tasks."site:dev"]
 description = "Serve the website with live reload in workerd on port 4327, on every network interface"
@@ -214,6 +233,328 @@ description = "Type-check the website: astro check for .astro files, tsrs for .t
 dir = "{{config_root}}/site"
 # `astro check` also generates site/.astro/types.d.ts, which site/tsconfig.json includes.
 run = ["astro check --tsconfig tsconfig.astro.json", "tsrs"]
+
+# ── The personal app store: TypeScript (packages/store-core, services/api, apps/server, apps/web) ─
+# Members of the root pnpm workspace. Each task runs in its package and calls the package's own CLIs
+# through `pnpm exec`, so the website's copies on `_.path` never stand in for them.
+
+[tasks.deps]
+description = "Install every workspace member's npm packages (the website and the store) from pnpm-lock.yaml"
+run = "pnpm install --frozen-lockfile"
+
+[tasks."store:generate"]
+alias = "g"
+description = "Regenerate everything derived from services/api/openapi.json: the API's routes and Worker types, the canonical document, and the TypeScript, web, Rust and Swift clients"
+depends = ["deps"]
+run = [
+    { task = "store:generate:api" },
+    { task = "store:generate:clients" },
+]
+
+[tasks."store:generate:api"]
+description = "Regenerate the API's routes from openapi.json, its Worker types, the canonical document and the contract suite's client"
+dir = "{{config_root}}/services/api"
+# In order: routes from openapi.json, Env types from wrangler.jsonc, then the canonical document
+# (which needs both), then the client generated from it.
+run = [
+    "pnpm exec openapi-ts",
+    "pnpm exec wrangler types",
+    "node tools/export-openapi.ts openapi.canonical.json",
+    "pnpm exec openapi-ts -f openapi-ts.client.config.ts",
+]
+
+[tasks."store:generate:clients"]
+description = "Regenerate the clients other components generate from services/api/openapi.canonical.json"
+run = [
+    "cd apps/web && pnpm exec openapi-ts && pnpm exec wrangler types --strict-vars false",
+    "cargo xtask store-client",
+    "{{vars.apple_tools}} openapi --input services/api/openapi.canonical.json --config packages/apple/Store/openapi-generator-config.yaml --output packages/apple/Store/Sources/StoreOpenAPI",
+]
+
+[tasks."store:generate:check"]
+description = "Fail when a generated route, Worker type, canonical document, client or migration differs from what is committed"
+depends = ["deps"]
+dir = "{{config_root}}/services/api"
+# drizzle/ is stale when its migrations disagree (`drizzle-kit check`), or when store-core's schema
+# has a change no migration holds yet: a generate into a copy then writes one.
+run = '''
+fresh="$(mktemp -d)"
+trap 'rm -rf "$fresh"' EXIT
+pnpm exec openapi-ts --silent --output "$fresh/server"
+node tools/export-openapi.ts "$fresh/openapi.canonical.json"
+pnpm exec openapi-ts --silent -f openapi-ts.client.config.ts --input "$fresh/openapi.canonical.json" --output "$fresh/client"
+(cd ../../apps/web && pnpm exec openapi-ts --silent --input "$fresh/openapi.canonical.json" --output "$fresh/web")
+cp -R drizzle "$fresh/drizzle"
+pnpm exec drizzle-kit generate --dialect sqlite --schema ../../packages/store-core/src/db/index.ts --out "$fresh/drizzle" --name unmigrated >/dev/null
+stale=""
+diff -r "$fresh/server" src/api/generated >/dev/null || stale="$stale services/api/src/api/generated/"
+diff "$fresh/openapi.canonical.json" openapi.canonical.json >/dev/null || stale="$stale services/api/openapi.canonical.json"
+diff -r "$fresh/client" src/client/generated >/dev/null || stale="$stale services/api/src/client/generated/"
+diff -r "$fresh/web" ../../apps/web/src/api/generated >/dev/null || stale="$stale apps/web/src/api/generated/"
+pnpm exec wrangler types --check >/dev/null 2>&1 || stale="$stale services/api/worker-configuration.d.ts"
+(cd ../../apps/web && pnpm exec wrangler types --strict-vars false --check >/dev/null 2>&1) || stale="$stale apps/web/worker-configuration.d.ts"
+diff -r "$fresh/drizzle" drizzle >/dev/null || stale="$stale services/api/drizzle/"
+pnpm exec drizzle-kit check >/dev/null || stale="$stale services/api/drizzle/"
+(cd ../.. && cargo xtask store-client --check >/dev/null 2>&1) || stale="$stale crates/pkg-core/src/store/api.rs"
+if [ -n "$stale" ]; then
+    echo "store:generate:check: stale:$stale. Run mise run store:generate (or store:db:generate) and commit the result." >&2
+    exit 1
+fi
+'''
+
+[tasks."store:db:generate"]
+description = "Write the next migration for changes to store-core's Drizzle schema into services/api/drizzle/"
+usage = 'arg "<name>" help="What the migration does, in snake_case, such as add_tags"'
+dir = "{{config_root}}/services/api"
+run = 'pnpm exec drizzle-kit generate --name "$usage_name"'
+
+[tasks."store:auth:schema"]
+description = "Regenerate Better Auth's Drizzle schema into packages/store-core/src/db/auth-schema.ts after changing a Better Auth plugin"
+dir = "{{config_root}}/services/api"
+run = [
+    "pnpm exec auth generate --config tools/auth-schema.config.ts --output ../../packages/store-core/src/db/auth-schema.ts --yes",
+    "node tools/auth-schema.ts ../../packages/store-core/src/db/auth-schema.ts",
+]
+
+[tasks."store:openapi:breaking"]
+description = "Fail when services/api/openapi.canonical.json would break a client of the given commit's (default origin/main)"
+usage = 'arg "[base]" help="The commit to compare against" default="origin/main"'
+# Installed pkg clients and SDK apps outlive server upgrades, so the API never breaks on the wire
+# or in generated code. oasdiff-levels.txt raises what oasdiff permits by default but this policy
+# does not.
+dir = "{{config_root}}/services/api"
+run = '''
+before="$(mktemp)"
+trap 'rm -f "$before"' EXIT
+if ! git show "$usage_base:./openapi.canonical.json" > "$before" 2>/dev/null; then
+    echo "store:openapi:breaking: $usage_base has no services/api/openapi.canonical.json; nothing to compare."
+    exit 0
+fi
+oasdiff changelog "$before" openapi.canonical.json --flatten-allof --stability-level draft
+oasdiff breaking "$before" openapi.canonical.json --fail-on WARN --flatten-allof --stability-level draft --severity-levels oasdiff-levels.txt
+'''
+
+[tasks."store:check"]
+description = "The store's part of the gate: every store test, generated files, API compatibility with origin/main, the Workers build, and Playwright on both runtimes"
+depends = [
+    "store:test",
+    "store:generate:check",
+    "store:openapi:breaking",
+    "store:build:workers",
+    "store:e2e",
+]
+
+[tasks."store:test"]
+description = "Every store test: the core, the API's contract suite in workerd, the Node server's suite (SQLite, filesystem, S3) and the web app's unit tests"
+depends = ["store:test:core", "store:test:api", "store:test:server", "store:test:web"]
+
+[tasks."store:test:core"]
+description = "Test store-core's domain rules on Node"
+depends = ["deps"]
+dir = "{{config_root}}/packages/store-core"
+run = "pnpm exec vitest run"
+
+[tasks."store:test:api"]
+description = "Run the API's contract suite in workerd against local D1 and R2, and its tools on Node"
+depends = ["deps"]
+dir = "{{config_root}}/services/api"
+run = "pnpm exec vitest run"
+
+[tasks."store:test:server"]
+description = "Run the Node server's tests and the API's contract suite on SQLite with filesystem storage, and on S3 against RustFS in Docker"
+depends = ["deps"]
+dir = "{{config_root}}/apps/server"
+run = "pnpm exec vitest run"
+
+[tasks."store:typecheck"]
+description = "Type-check the store's TypeScript packages with tsrs"
+depends = ["deps"]
+run = [
+    "cd packages/store-core && pnpm exec tsrs -p tsconfig.json && pnpm exec tsrs -p tsconfig.test.json",
+    "cd services/api && pnpm exec tsrs -p tsconfig.json",
+    "cd apps/server && pnpm exec tsrs -p tsconfig.json",
+    "cd apps/web && pnpm exec tsrs -p tsconfig.json && pnpm exec tsrs -p tsconfig.worker.json && pnpm exec tsrs -p tsconfig.node.json",
+]
+
+[tasks."store:test:web"]
+description = "Run the web app's unit and component tests"
+depends = ["deps"]
+dir = "{{config_root}}/apps/web"
+run = "pnpm exec vitest run"
+
+[tasks."store:e2e"]
+description = "Run Playwright against the built web app on both runtimes: workerd with local D1 and R2, and the Node server with SQLite and a directory"
+depends = ["store:build:node", "store:e2e:install"]
+dir = "{{config_root}}/apps/web"
+run = "pnpm exec playwright test"
+
+[tasks."store:e2e:install"]
+description = "Install the Chromium the web app's Playwright suite drives"
+depends = ["deps"]
+dir = "{{config_root}}/apps/web"
+run = "pnpm exec playwright install chromium"
+
+[tasks."store:build:workers"]
+description = "Build the Workers deployment: pages, API, downloads, the scheduled drain and the APNs Container class, into apps/web/dist/"
+depends = ["deps"]
+dir = "{{config_root}}/apps/web"
+run = "pnpm exec vite build"
+
+[tasks."store:build:node"]
+description = "Build the Node deployment: the web app's Node build, then the server bundle into apps/server/dist/"
+depends = ["deps"]
+run = [
+    "pnpm --dir apps/web exec vite build --mode node",
+    "pnpm --dir apps/server exec rolldown --config rolldown.config.ts",
+]
+
+[tasks."store:dev"]
+description = "Serve the store in workerd with live reload and a local D1 database and R2 bucket, at http://localhost:8790 (mail is printed to the terminal)"
+depends = ["deps"]
+dir = "{{config_root}}/apps/web"
+# Development values only; a localhost origin needs no email provider.
+env = { STORE_ORIGIN = "http://localhost:8790", STORE_NAME = "Development Store", STORE_PKG_TEAM_ID = "ABCDE12345", STORE_PKG_BUNDLE_ID = "dev.gotpkg.store", STORE_AUTH_SECRET = "local-development-secret-not-a-secret-0123", STORE_ADMIN_EMAIL = "admin@example.com" }
+run = [
+    "pnpm exec wrangler d1 migrations apply pkg-store --local",
+    "pnpm exec vite dev --port 8790 --strictPort",
+]
+
+[tasks."store:dev:node"]
+description = "Build and run the Node deployment at http://localhost:8791 with SQLite and artifacts in .store-dev/ (mail is printed to the terminal)"
+depends = ["store:build:node"]
+env = { STORE_ORIGIN = "http://localhost:8791", PORT = "8791", STORE_DATA_DIR = "{{config_root}}/.store-dev", STORE_STORAGE = "filesystem", STORE_NAME = "Development Store", STORE_PKG_TEAM_ID = "ABCDE12345", STORE_PKG_BUNDLE_ID = "dev.gotpkg.store", STORE_AUTH_SECRET = "local-development-secret-not-a-secret-0123", STORE_ADMIN_EMAIL = "admin@example.com" }
+run = "node apps/server/dist/store/main.js"
+
+[tasks."store:deploy:check"]
+description = "Validate the production Worker upload, its resources and secrets list without deploying (needs the public STORE_* variables and CLOUDFLARE_ACCOUNT_ID)"
+depends = ["store:build:workers"]
+dir = "{{config_root}}/apps/web"
+run = "varlock run --path ../.. --filter 'CLOUDFLARE_ACCOUNT_ID,STORE_*' -- node tools/deploy.ts --environment production --dry-run"
+
+[tasks."store:deploy:preview"]
+description = "Deploy the built store to its isolated preview: its own D1 database, R2 bucket and workers.dev origin"
+depends = ["store:build:workers"]
+dir = "{{config_root}}/apps/web"
+confirm = "Deploy the store preview?"
+run = "varlock run --path ../.. --filter 'CLOUDFLARE_*,STORE_*' -- node tools/deploy.ts --environment preview"
+
+[tasks."store:deploy"]
+description = "Migrate the production D1 database, then deploy the store Worker, its secrets and APNs Container, and check its origin"
+depends = ["store:build:workers"]
+dir = "{{config_root}}/apps/web"
+confirm = "Deploy the store to production?"
+run = "varlock run --path ../.. --filter 'CLOUDFLARE_*,STORE_*' -- node tools/deploy.ts --environment production"
+
+[tasks."store:recover"]
+description = "Operator recovery for a Workers store: revoke an account's credentials and email it a sign-in link (`-- [--email <address>] [--dry-run]`)"
+dir = "{{config_root}}/services/api"
+confirm = "Recover an account on the production store?"
+run = "varlock run --path ../.. --filter 'CLOUDFLARE_*,STORE_*' -- node tools/recover-account.ts ../../apps/web/wrangler.jsonc"
+
+[tasks."store:image"]
+description = "Build the store's Docker image and the Cloudflare Container's APNs sender image for this machine: `mise run store:image -- <tag>`"
+usage = 'arg "[tag]" help="The image tag" default="dev"'
+run = [
+    'docker build -f apps/server/Dockerfile --target store -t "ghcr.io/gotpkg/pkg-store:$usage_tag" .',
+    'docker build -f apps/server/Dockerfile --target apns-sender -t "ghcr.io/gotpkg/pkg-store-apns:$usage_tag" .',
+]
+
+# ── The personal app store: Apple (apps/apple, packages/apple) ──────────────
+# Xcode 27.2 comes from the machine's mise configuration (the mise-xcode plugin) or
+# /Applications/Xcode_27.2.app; `ios:xcode` refuses any other build. Every simulator test runs on
+# an exact iOS runtime build: `apple-tools simulator --runtime-build <build>` creates or boots a
+# simulator on that build and refuses one whose runtime reports any other.
+
+[tasks."ios:check"]
+description = "The Apple part of the gate, on macOS: the SDK, Store package and app tests on their pinned simulators, the tools' tests, unsigned device builds and the generated Swift client"
+# Elsewhere, such as CI's Linux job, it says so and passes: no CI job runs the Apple checks yet.
+run = '''
+if [ "$(uname)" != Darwin ]; then
+    echo "ios:check: skipped on $(uname): the Apple checks need macOS and Xcode."
+    exit 0
+fi
+mise run ios:test && mise run ios:build && mise run ios:openapi:check
+'''
+
+[tasks."ios:openapi:check"]
+description = "Fail when the Swift client in packages/apple/Store/Sources/StoreOpenAPI differs from a fresh generation from the canonical document"
+run = '''
+fresh="$(mktemp -d)"
+trap 'rm -rf "$fresh"' EXIT
+{{vars.apple_tools}} openapi --input services/api/openapi.canonical.json --config packages/apple/Store/openapi-generator-config.yaml --output "$fresh"
+diff -r "$fresh" packages/apple/Store/Sources/StoreOpenAPI >/dev/null || {
+    echo "ios:openapi:check: packages/apple/Store/Sources/StoreOpenAPI is stale. Run mise run store:generate and commit the result." >&2
+    exit 1
+}
+'''
+
+[tasks."ios:xcode"]
+description = "Fail unless the selected Xcode is the pinned one (Xcode 27.2, build 27B52)"
+# mise selects Xcode on this machine (the mise-xcode plugin in the global configuration) and CI
+# selects /Applications/Xcode_27.2.app; either way the build must be the pinned one.
+run = '''
+actual="$(xcodebuild -version | awk '/Build version/ { print $3 }')"
+if [ "$actual" != "{{vars.xcode_build}}" ]; then
+    echo "ios:xcode: Xcode build $actual is selected; the Apple tasks need Xcode 27.2 ({{vars.xcode_build}})." >&2
+    exit 1
+fi
+'''
+
+[tasks."ios:generate"]
+description = "Generate the Xcode workspace from apps/apple/Project.swift and Workspace.swift"
+depends = ["ios:xcode"]
+run = "tuist generate --no-open --path apps/apple"
+
+[tasks."ios:test"]
+description = "Every Apple test: the SDK, the Store package and the app on their pinned simulators, and the tools"
+depends = ["ios:test:sdk", "ios:test:app", "ios:test:tools"]
+
+[tasks."ios:test:sdk"]
+description = "Run PkgAppUpdates' tests on the iOS 17.0 and newest pinned iOS 27.x simulators"
+depends = ["ios:xcode"]
+run = "packages/apple/PkgAppUpdates/scripts/test-on-simulators.sh {{vars.ios_sdk_runtimes}}"
+
+[tasks."ios:test:sdk:all"]
+description = "Run PkgAppUpdates' tests on every pinned runtime: the first and newest iOS 17, 18, 26 and 27 releases (release and weekly workflows)"
+depends = ["ios:xcode"]
+run = "packages/apple/PkgAppUpdates/scripts/test-on-simulators.sh {{vars.ios_sdk_runtimes_all}}"
+
+[tasks."ios:runtimes"]
+description = "Install the pinned iOS simulator runtimes this machine lacks; runtimes Apple serves only to signed-in developers name Xcode's Components settings instead"
+run = '''
+missing=""
+for build in {{vars.ios_sdk_runtimes_all}}; do
+    xcrun simctl list runtimes --json | jq -e --arg build "$build" '.runtimes[] | select(.buildversion == $build and .isAvailable)' >/dev/null && continue
+    xcodebuild -downloadPlatform iOS -buildVersion "$build" || missing="$missing $build"
+done
+if [ -n "$missing" ]; then
+    echo "ios:runtimes: install these iOS simulator runtimes from Xcode > Settings > Components (they need an Apple ID):$missing" >&2
+    exit 1
+fi
+'''
+
+[tasks."ios:test:app"]
+description = "Run the Store package's and the pkg app's tests on the iOS 27.0 and newest pinned 27.x simulators"
+depends = ["ios:generate"]
+wait_for = ["ios:test:sdk"]
+run = '''
+for build in {{vars.ios_app_runtimes}}; do
+    udid="$({{vars.apple_tools}} simulator --runtime-build "$build")"
+    (cd packages/apple/Store && xcodebuild test -quiet -scheme Store-Package -destination "id=$udid" -derivedDataPath ../../../.derived-data/store)
+    xcodebuild test -quiet -workspace apps/apple/Pkg.xcworkspace -scheme Pkg -destination "id=$udid" -derivedDataPath .derived-data/app
+done
+'''
+
+[tasks."ios:test:tools"]
+description = "Test apple-tools, the simulator and OpenAPI helpers the Apple tasks run"
+depends = ["ios:xcode"]
+run = "xcrun swift test --package-path apps/apple/Tools"
+
+[tasks."ios:build"]
+description = "Build pkg and both sample apps for devices, unsigned, as a release would"
+depends = ["ios:generate"]
+wait_for = ["ios:test:app"]
+run = "for scheme in Pkg UpdatesSample PlainSample; do xcodebuild build -quiet -workspace apps/apple/Pkg.xcworkspace -scheme \"$scheme\" -configuration Release -destination generic/platform=iOS -derivedDataPath .derived-data/device CODE_SIGNING_ALLOWED=NO || exit 1; done"
 
 # ── Releases ─────────────────────────────────────────────────────────────────
 

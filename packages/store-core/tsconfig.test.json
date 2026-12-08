@@ -1,0 +1,9 @@
+{
+    // The tests and their Node-only support (SQLite, schema generation) in test/.
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "types": ["node"]
+    },
+    "include": ["src", "test", "vitest.config.ts"],
+    "exclude": []
+}
