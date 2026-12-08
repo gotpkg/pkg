@@ -5,7 +5,7 @@ import { publishFixture } from "./support/publish";
 import { STORE_SETTINGS } from "./support/stores";
 
 // Before sign-in only the sign-in, join and password-reset pages render, and nothing private
-// leaks through a page, a redirect or the API.
+// leaks through a page, a redirect or the API (README "Before sign-in").
 
 const APP_NAME = "Secret Garden";
 let appId: string;
@@ -27,7 +27,13 @@ test.beforeAll(async ({ baseURL }, testInfo) => {
 test("a private page redirects a visitor to sign-in without rendering anything private", async ({
     request,
 }) => {
-    for (const path of ["/", `/apps/${appId}`, "/profile", "/admin/members", "/get-pkg"]) {
+    for (const path of [
+        "/",
+        "/settings",
+        "/settings/installations",
+        "/settings/members",
+        `/settings/apps/${appId}`,
+    ]) {
         const response = await request.get(path, { maxRedirects: 0 });
 
         expect(response.status(), path).toBe(307);
@@ -39,7 +45,18 @@ test("a private page redirects a visitor to sign-in without rendering anything p
     }
 });
 
-test("the sign-in page shows no catalog and is protected like every page", async ({ request }) => {
+test("a form posted without a session goes to sign-in as a GET", async ({ request }) => {
+    const response = await request.post("/settings", { form: { name: "x" }, maxRedirects: 0 });
+
+    expect(response.status()).toBe(303);
+    expect(response.headers().location).toBe(
+        `/sign-in?redirect=${encodeURIComponent("/settings")}`,
+    );
+});
+
+test("the sign-in page shows nothing private and is protected like every page", async ({
+    request,
+}) => {
     const response = await request.get("/sign-in");
 
     expect(response.status()).toBe(200);
@@ -52,7 +69,34 @@ test("the sign-in page shows no catalog and is protected like every page", async
     });
 });
 
-test("the API refuses catalog data, artwork and downloads without a credential", async ({
+test.describe("signed in", () => {
+    test.use({
+        storageState: async ({}, use, testInfo) =>
+            use(testInfo.project.metadata.adminState as string),
+    });
+
+    test("a form posted from another origin is refused", async ({ request, baseURL }) => {
+        const response = await request.post("/settings", {
+            form: { intent: "name", name: "Mallory" },
+            headers: { origin: "https://elsewhere.example" },
+            maxRedirects: 0,
+        });
+
+        expect(response.status()).toBe(403);
+        const me = await (await request.get("/api/me")).json();
+        expect(me.name).not.toBe("Mallory");
+        expect(new URL(baseURL!).origin).not.toBe("https://elsewhere.example");
+    });
+
+    test("the home page lists no apps for members", async ({ page }) => {
+        await page.goto("/");
+
+        await expect(page.getByRole("heading", { name: /^Get pkg/, level: 1 })).toBeVisible();
+        await expect(page.getByText(APP_NAME)).toHaveCount(0);
+    });
+});
+
+test("the API refuses app data, artwork and downloads without a credential", async ({
     request,
 }) => {
     for (const path of [

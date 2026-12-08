@@ -364,23 +364,24 @@ dir = "{{config_root}}/apps/server"
 run = "pnpm exec vitest run"
 
 [tasks."store:typecheck"]
-description = "Type-check the store's TypeScript packages with tsrs"
+description = "Type-check the store's TypeScript packages with tsrs, and the website's .astro files with astro check"
 depends = ["deps"]
 run = [
     "cd packages/store-core && pnpm exec tsrs -p tsconfig.json && pnpm exec tsrs -p tsconfig.test.json",
     "cd services/api && pnpm exec tsrs -p tsconfig.json",
     "cd apps/server && pnpm exec tsrs -p tsconfig.json",
-    "cd apps/web && pnpm exec tsrs -p tsconfig.json && pnpm exec tsrs -p tsconfig.worker.json && pnpm exec tsrs -p tsconfig.node.json",
+    # `astro check` also generates apps/web/.astro/types.d.ts, which the tsconfigs include.
+    "cd apps/web && pnpm exec astro check --tsconfig tsconfig.astro.json && pnpm exec tsrs -p tsconfig.json && pnpm exec tsrs -p tsconfig.worker.json && pnpm exec tsrs -p tsconfig.node.json",
 ]
 
 [tasks."store:test:web"]
-description = "Run the web app's unit and component tests"
+description = "Run the website's unit tests"
 depends = ["deps"]
 dir = "{{config_root}}/apps/web"
 run = "pnpm exec vitest run"
 
 [tasks."store:e2e"]
-description = "Run Playwright against the built web app on both runtimes: workerd with local D1 and R2, and the Node server with SQLite and a directory"
+description = "Run Playwright against the built website on both runtimes: workerd with local D1 and R2, and the Node server with SQLite and a directory"
 depends = ["store:build:node", "store:e2e:install"]
 dir = "{{config_root}}/apps/web"
 run = "pnpm exec playwright test"
@@ -395,13 +396,13 @@ run = "pnpm exec playwright install chromium"
 description = "Build the Workers deployment: pages, API, downloads, the scheduled drain and the APNs Container class, into apps/web/dist/"
 depends = ["deps"]
 dir = "{{config_root}}/apps/web"
-run = "pnpm exec vite build"
+run = "pnpm exec astro build"
 
 [tasks."store:build:node"]
-description = "Build the Node deployment: the web app's Node build, then the server bundle into apps/server/dist/"
+description = "Build the Node deployment: the website's Node build, then the server bundle into apps/server/dist/"
 depends = ["deps"]
 run = [
-    "pnpm --dir apps/web exec vite build --mode node",
+    "cd apps/web && STORE_WEB_BUILD=node pnpm exec astro build",
     "pnpm --dir apps/server exec rolldown --config rolldown.config.ts",
 ]
 
@@ -413,7 +414,7 @@ dir = "{{config_root}}/apps/web"
 env = { STORE_ORIGIN = "http://localhost:8790", STORE_NAME = "Development Store", STORE_PKG_TEAM_ID = "ABCDE12345", STORE_PKG_BUNDLE_ID = "dev.gotpkg.store", STORE_AUTH_SECRET = "local-development-secret-not-a-secret-0123", STORE_ADMIN_EMAIL = "admin@example.com" }
 run = [
     "pnpm exec wrangler d1 migrations apply pkg-store --local",
-    "pnpm exec vite dev --port 8790 --strictPort",
+    "STORE_WEB_BUILD=dev pnpm exec astro dev --port 8790 --ignore-lock",
 ]
 
 [tasks."store:dev:node"]

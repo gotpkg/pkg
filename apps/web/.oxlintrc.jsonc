@@ -4,10 +4,10 @@
     "categories": { "correctness": "error" },
     "env": { "builtin": true },
     "ignorePatterns": [
-        "src/routeTree.gen.ts",
         "src/api/generated/**",
         "worker-configuration.d.ts",
         "dist/**",
+        ".astro/**",
         ".wrangler/**",
         "test-results/**",
         "playwright-report/**"

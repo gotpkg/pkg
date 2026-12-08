@@ -105,7 +105,7 @@ Publishing never registers a device or uses one of your Apple device slots; you 
 
 ### Withdraw a build or choose the current one
 
-Administrators withdraw builds and choose the current build on the app's page on the store's website. A withdrawn build is no longer offered, its unexpired download links stop working, and apps with the update SDK learn that the build they run was withdrawn. Copies already installed stay.
+Administrators withdraw builds and choose the current build in the website's account settings, under Apps. A withdrawn build is no longer offered, its unexpired download links stop working, and apps with the update SDK learn that the build they run was withdrawn. Copies already installed stay.
 
 Choosing a different current build succeeds only if the current build is still the one you saw; if someone changed it in the meantime, the store refuses and shows the new state. The store keeps older builds, but an app may not be able to read data that a newer build wrote.
 

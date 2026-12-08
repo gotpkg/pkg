@@ -1,0 +1,288 @@
+---
+import {
+    addPassword,
+    changePassword,
+    getAuthPasskeyListUserPasskeys,
+    getSession,
+    listUserAccounts,
+    postAuthPasskeyDeletePasskey,
+    postAuthTwoFactorDisable,
+    postAuthTwoFactorEnable,
+    postAuthTwoFactorVerifyTotp,
+} from "../../api/generated";
+import ConfirmDialog from "../../components/ConfirmDialog.astro";
+import CredentialError from "../../components/CredentialError.astro";
+import Field from "../../components/Field.astro";
+import LocalTime from "../../components/LocalTime.astro";
+import Notice from "../../components/Notice.astro";
+import QrCode from "../../components/QrCode.astro";
+import SettingsHeading from "../../components/SettingsHeading.astro";
+import AddPasskey from "../../islands/AddPasskey";
+import Settings from "../../layouts/Settings.astro";
+import { newPasswordProblem, PASSWORD_MAX, PASSWORD_MIN } from "../../lib/password-rules";
+import { totpSetupKey } from "../../lib/totp";
+import { afterChange, doneMessage, textField } from "../../server/forms";
+
+const PAGE = "/settings/sign-in";
+const { client } = Astro.locals.api;
+
+/** Which form failed, so its error shows beside it. */
+type Failed = "passkeys" | "authenticator" | "password";
+let failed: { form: Failed; error: unknown } | null = null;
+/** An authenticator secret the store issued, waiting for its first code. */
+let pendingTotp: string | null = null;
+
+if (Astro.request.method === "POST") {
+    const form = await Astro.request.formData();
+    const password = textField(form, "password");
+    switch (textField(form, "intent")) {
+        case "remove-passkey": {
+            const { error } = await postAuthPasskeyDeletePasskey({
+                client,
+                body: { id: textField(form, "passkey") },
+            });
+            if (error === undefined) return afterChange(PAGE, "passkey-removed");
+            failed = { form: "passkeys", error };
+            break;
+        }
+        case "start-totp": {
+            const { data, error } = await postAuthTwoFactorEnable({
+                client,
+                body: password === "" ? {} : { password },
+            });
+            if (data?.totpURI !== undefined) {
+                pendingTotp = data.totpURI;
+            } else {
+                failed = {
+                    form: "authenticator",
+                    error: error ?? { message: "The store didn’t return an authenticator secret." },
+                };
+            }
+            break;
+        }
+        case "confirm-totp": {
+            const { error } = await postAuthTwoFactorVerifyTotp({
+                client,
+                body: { code: textField(form, "code").trim() },
+            });
+            if (error === undefined) return afterChange(PAGE, "authenticator-set-up");
+            // The page shows the same secret again so the member can retry the code.
+            pendingTotp = textField(form, "uri");
+            failed = { form: "authenticator", error };
+            break;
+        }
+        case "remove-totp": {
+            const { error } = await postAuthTwoFactorDisable({
+                client,
+                body: password === "" ? {} : { password },
+            });
+            if (error === undefined) return afterChange(PAGE, "authenticator-removed");
+            failed = { form: "authenticator", error };
+            break;
+        }
+        case "set-password": {
+            const newPassword = textField(form, "new-password");
+            const problem = newPasswordProblem(newPassword, textField(form, "repeated"));
+            const { error } =
+                problem !== null
+                    ? { error: { message: problem } }
+                    : form.has("current-password")
+                      ? await changePassword({
+                            client,
+                            body: {
+                                currentPassword: textField(form, "current-password"),
+                                newPassword,
+                                revokeOtherSessions: true,
+                            },
+                        })
+                      : await addPassword({ client, body: { password: newPassword } });
+            if (error === undefined) return afterChange(PAGE, "password-saved");
+            failed = { form: "password", error };
+            break;
+        }
+    }
+}
+
+const [passkeys, session, accounts] = await Promise.all([
+    getAuthPasskeyListUserPasskeys({ client, throwOnError: true }),
+    getSession({ client, throwOnError: true }),
+    listUserAccounts({ client, throwOnError: true }),
+]);
+const authenticator = session.data?.user.twoFactorEnabled === true;
+const hasPassword = accounts.data.some(account => account.providerId === "credential");
+
+const done = doneMessage(Astro.url, {
+    "passkey-removed": "The passkey was removed.",
+    "authenticator-set-up": "Your authenticator app is set up.",
+    "authenticator-removed": "Your authenticator app was removed. Password sign-in is off.",
+    "password-saved": "Your password was saved. Your other sessions were signed out.",
+});
+const errorFor = (form: Failed) => (failed?.form === form ? failed.error : null);
+---
+
+<Settings title="Sign-in methods">
+    <SettingsHeading title="Sign-in methods">
+        You can always sign in with a link sent to your email address. Changes here need a sign-in
+        from the last 10 minutes.
+    </SettingsHeading>
+    {done === null ? null : <Notice tone="success">{done}</Notice>}
+
+    <section aria-labelledby="passkeys" class="settings-section">
+        <h2 class="section-title" id="passkeys">Passkeys</h2>
+        <p class="muted small max-w-[64ch]">
+            A passkey signs you in with your device’s lock, such as Face ID or Touch ID.
+        </p>
+        <ul aria-labelledby="passkeys" class="box m-0 list-none p-0">
+            {passkeys.data.length === 0 ? (
+                <li class="box-empty">No passkeys yet.</li>
+            ) : (
+                passkeys.data.map(passkey => <li class="box-row">
+                    <div class="mr-auto flex flex-col">
+                        <span class="font-semibold">{passkey.name || "Passkey"}</span>
+                        {passkey.createdAt === undefined ? null : (
+                            <span class="muted small">
+                                Added <LocalTime dateOnly value={passkey.createdAt} />
+                            </span>
+                        )}
+                    </div>
+                    <ConfirmDialog
+                        confirm="Remove passkey"
+                        fields={{ intent: "remove-passkey", passkey: passkey.id }}
+                        id={`remove-passkey-${passkey.id}`}
+                        title="Remove this passkey?"
+                        trigger="Remove"
+                    >
+                        <p>The device or password manager holding it can no longer sign you in.</p>
+                    </ConfirmDialog>
+                </li>)
+            )}
+        </ul>
+        <CredentialError error={errorFor("passkeys")} />
+        <AddPasskey client:load reload returnTo={PAGE} />
+    </section>
+
+    <section aria-labelledby="authenticator" class="settings-section">
+        <h2 class="section-title" id="authenticator">Authenticator app</h2>
+        {pendingTotp !== null ? (
+            <form class="box box-body flex flex-col gap-4" method="post">
+                <input name="intent" type="hidden" value="confirm-totp" />
+                <input name="uri" type="hidden" value={pendingTotp} />
+                <p>
+                    Scan this code with your authenticator app, or enter the setup key by hand. Then
+                    enter the six-digit code the app shows.
+                </p>
+                <QrCode label="QR code for your authenticator app" text={pendingTotp} />
+                <p class="small">
+                    Setup key: <code class="mono">{totpSetupKey(pendingTotp)}</code>
+                </p>
+                <a class="text-link small self-start" href={pendingTotp}>
+                    Open in an authenticator app on this device
+                </a>
+                <Field
+                    autocomplete="one-time-code"
+                    inputClass="input-code"
+                    inputmode="numeric"
+                    label="Code from the app"
+                    name="code"
+                    required
+                />
+                <CredentialError error={errorFor("authenticator")} />
+                <button class="button button-primary self-start" type="submit">Confirm</button>
+            </form>
+        ) : authenticator ? (
+            <div class="box">
+                <div class="box-row">
+                    <p class="mr-auto">
+                        <span class="badge badge-brand">On</span> Password sign-in asks for its code
+                        every time.
+                    </p>
+                    <ConfirmDialog
+                        confirm="Remove authenticator app"
+                        fields={{ intent: "remove-totp" }}
+                        id="remove-totp"
+                        title="Remove your authenticator app?"
+                        trigger="Remove"
+                    >
+                        <p>
+                            Password sign-in stops working until you set up an authenticator app
+                            again. Passkeys and sign-in links keep working.
+                        </p>
+                        {hasPassword ? (
+                            <Field
+                                autocomplete="current-password"
+                                label="Your password"
+                                name="password"
+                                required
+                                type="password"
+                            />
+                        ) : null}
+                    </ConfirmDialog>
+                </div>
+                <CredentialError error={errorFor("authenticator")} />
+            </div>
+        ) : (
+            <form class="flex max-w-sm flex-col gap-3" method="post">
+                <input name="intent" type="hidden" value="start-totp" />
+                <p class="muted small">Needed before you can sign in with a password.</p>
+                {hasPassword ? (
+                    <Field
+                        autocomplete="current-password"
+                        label="Your password"
+                        name="password"
+                        required
+                        type="password"
+                    />
+                ) : null}
+                <CredentialError error={errorFor("authenticator")} />
+                <button class="button button-secondary self-start" type="submit">
+                    Set up an authenticator app
+                </button>
+            </form>
+        )}
+    </section>
+
+    <section aria-labelledby="password" class="settings-section">
+        <h2 class="section-title" id="password">Password</h2>
+        {authenticator ? (
+            <form class="flex max-w-sm flex-col gap-4" method="post">
+                <input name="intent" type="hidden" value="set-password" />
+                {hasPassword ? (
+                    <Field
+                        autocomplete="current-password"
+                        label="Current password"
+                        name="current-password"
+                        required
+                        type="password"
+                    />
+                ) : null}
+                <Field
+                    autocomplete="new-password"
+                    description={`${PASSWORD_MIN} to ${PASSWORD_MAX} characters.`}
+                    label="New password"
+                    maxlength={PASSWORD_MAX}
+                    minlength={PASSWORD_MIN}
+                    name="new-password"
+                    required
+                    type="password"
+                />
+                <Field
+                    autocomplete="new-password"
+                    label="Repeat the new password"
+                    name="repeated"
+                    required
+                    type="password"
+                />
+                <CredentialError error={errorFor("password")} />
+                <button class="button button-secondary self-start" type="submit">
+                    {hasPassword ? "Change password" : "Add password"}
+                </button>
+            </form>
+        ) : (
+            <p class="muted">
+                {hasPassword
+                    ? "Password sign-in is off until you set up an authenticator app."
+                    : "Set up an authenticator app first."}
+            </p>
+        )}
+    </section>
+</Settings>

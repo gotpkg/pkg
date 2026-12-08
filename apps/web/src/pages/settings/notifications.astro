@@ -1,0 +1,50 @@
+---
+import { listNotificationFailures } from "../../api/generated";
+import LocalTime from "../../components/LocalTime.astro";
+import NextPage from "../../components/NextPage.astro";
+import SettingsHeading from "../../components/SettingsHeading.astro";
+import Settings from "../../layouts/Settings.astro";
+import { isAdministrator, signedInMember } from "../../server/member";
+
+if (!isAdministrator(signedInMember(Astro.locals))) {
+    return Astro.rewrite("/404");
+}
+const cursor = Astro.url.searchParams.get("cursor") ?? undefined;
+const { data } = await listNotificationFailures({
+    client: Astro.locals.api.client,
+    query: { limit: 100, ...(cursor === undefined ? {} : { cursor }) },
+    throwOnError: true,
+});
+---
+
+<Settings title="Notifications">
+    <SettingsHeading title="Notifications">
+        New-build notifications APNs refused for good, after retries, or whose device token it no
+        longer accepts. Apple accepting a notification doesn’t prove the iPhone showed it.
+    </SettingsHeading>
+    <ul aria-label="Failed notifications" class="box m-0 list-none p-0">
+        {data.items.length === 0 ? (
+            <li class="box-empty">No failed notifications.</li>
+        ) : (
+            data.items.map(failure => <li class="box-row">
+                <div class="mr-auto flex min-w-0 flex-col gap-0.5">
+                    <span>
+                        <span class="font-semibold">{failure.member.name}</span>{" "}
+                        <span class="muted">{failure.member.email}</span>
+                    </span>
+                    <span class="small">
+                        {failure.state === "token-invalidated"
+                            ? "The device token is no longer valid"
+                            : (failure.lastError ?? "Delivery failed")}
+                        <span class="muted"> ({failure.environment})</span>
+                    </span>
+                </div>
+                <span class="muted small">
+                    {failure.attempts} {failure.attempts === 1 ? "attempt" : "attempts"} ·{" "}
+                    <LocalTime value={failure.updatedAt} />
+                </span>
+            </li>)
+        )}
+    </ul>
+    <NextPage cursor={data.nextCursor} />
+</Settings>

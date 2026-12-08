@@ -1,0 +1,38 @@
+---
+import "../styles/app.css";
+
+/** Every page's document: its title, the store's name, and nothing loaded from another origin. */
+interface Props {
+    title: string;
+}
+
+const { title } = Astro.props;
+const { store } = Astro.locals.page;
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta content="width=device-width, initial-scale=1" name="viewport" />
+        <meta content="#f7f5ed" media="(prefers-color-scheme: light)" name="theme-color" />
+        <meta content="#161619" media="(prefers-color-scheme: dark)" name="theme-color" />
+        <meta content="noindex, nofollow" name="robots" />
+        <link href="/favicon.ico" rel="icon" sizes="16x16 32x32 48x48" />
+        <title>{`${title} · ${store.name}`}</title>
+    </head>
+    <body>
+        <a class="skip-link" href="#main">Skip to content</a>
+        <slot />
+        <script>
+            import { formatTimestamp } from "../lib/format";
+
+            // components/LocalTime.astro renders UTC; the reader's own zone replaces it here.
+            for (const time of document.querySelectorAll<HTMLTimeElement>("time[data-local]")) {
+                time.textContent = formatTimestamp(time.dateTime, {
+                    dateOnly: time.dataset.local === "date",
+                });
+            }
+        </script>
+    </body>
+</html>

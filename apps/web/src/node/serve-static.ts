@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 
 import { contentType, staticAssetPath } from "./static-files";
 
-// Beside the built server.js: dist/node/server/ → dist/node/client/.
+// Beside the built entry.mjs, which bundles this module: dist/node/server/ → dist/node/client/.
 const CLIENT_DIRECTORY = new URL("../client/", import.meta.url);
 
 /** A built static file for GET or HEAD, or undefined when the request is for a page. */

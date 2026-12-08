@@ -1,7 +1,7 @@
 // Deploy the built Worker (dist/server/) to production or to the preview, as one product: its own
 // D1 database (created when missing) migrated first, its own private R2 bucket, the Worker with
 // its secrets and APNs Container, then a check of the canonical origin. Run from apps/web/ after
-// `vite build`, with CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, the public STORE_* variables and
+// `mise run store:build:workers`, with CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, the public STORE_* variables and
 // the secrets in the environment (Varlock supplies them).
 //
 //   node tools/deploy.ts --environment production|preview [--dry-run]

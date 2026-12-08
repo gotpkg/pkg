@@ -1,0 +1,29 @@
+---
+/** A member's photo, or their initials on the brand's yellow when they have none. */
+interface Props {
+    name: string;
+    initials: string;
+    imageUrl: string | null;
+    /** The side in pixels. */
+    size: number;
+    /** Hidden from assistive technology when the surrounding text already names the member. */
+    decorative?: boolean;
+}
+
+const { name, initials, imageUrl, size, decorative = false } = Astro.props;
+const label = decorative ? undefined : name;
+---
+
+<span
+    aria-hidden={decorative ? "true" : undefined}
+    aria-label={imageUrl === null ? label : undefined}
+    class="avatar"
+    role={imageUrl === null && !decorative ? "img" : undefined}
+    style={`width: ${size}px; height: ${size}px; font-size: ${Math.round(size * 0.4)}px`}
+>
+    {imageUrl === null ? (
+        <span aria-hidden="true">{initials}</span>
+    ) : (
+        <img alt={label ?? ""} height={size} src={imageUrl} width={size} />
+    )}
+</span>

@@ -31,7 +31,7 @@ test("a credential's secret shows once, publishing works with it, and revoking i
     page,
     baseURL,
 }) => {
-    await page.goto("/admin/automation");
+    await page.goto("/settings/automation");
     const form = page.getByRole("form", { name: "New credential" });
     await form.getByLabel("Name", { exact: true }).fill("CI publishing");
     await form.getByLabel("Expires after (days)").fill("30");
@@ -60,7 +60,7 @@ test("a credential's secret shows once, publishing works with it, and revoking i
     expect(await page.content()).not.toContain(secret);
 
     await row.getByRole("button", { name: "Revoke" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Revoke" }).click();
     await expect(row).toContainText("Revoked");
     const after = await ci.post("/api/publishing/preflight", { data: preflight });
     expect(after.status()).toBe(401);

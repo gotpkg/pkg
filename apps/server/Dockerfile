@@ -46,8 +46,8 @@ COPY packages/store-core packages/store-core
 COPY services/api services/api
 COPY apps/web apps/web
 COPY apps/server apps/server
-# The web app's Node page handler first: the server's build copies it beside main.js.
-RUN pnpm --filter @gotpkg/store-web exec vite build --mode node
+# The website's Node page handler first: the server's build copies it beside main.js.
+RUN cd apps/web && STORE_WEB_BUILD=node pnpm exec astro build
 RUN pnpm --filter @gotpkg/store-server exec rolldown --config rolldown.config.ts
 
 FROM ${NODE_IMAGE} AS store

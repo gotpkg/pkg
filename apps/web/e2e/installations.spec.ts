@@ -40,7 +40,7 @@ test.beforeAll(async ({ baseURL }, testInfo) => {
 });
 
 test("a launch report shows the build that ran, and the member can delete it", async ({ page }) => {
-    await page.goto("/installations");
+    await page.goto("/settings/installations");
     const report = page.getByRole("listitem").filter({ hasText: APP.name });
     await expect(report).toContainText("1.9 (190) on iOS 26.1");
     await expect(report).toContainText("First seen");
@@ -48,7 +48,10 @@ test("a launch report shows the build that ran, and the member can delete it", a
     // 2.0 (200) is current, so the reported build is older.
     await expect(report).toContainText("Update available");
 
-    await report.getByRole("button", { name: "Delete" }).click();
+    await report.getByRole("button", { name: /^Delete/ }).click();
+    await expect(
+        page.getByRole("status").filter({ hasText: "The launch report was deleted." }),
+    ).toBeVisible();
     await expect(report).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole("heading", { name: "Installations" })).toBeVisible();

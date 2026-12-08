@@ -1,0 +1,286 @@
+---
+import { z } from "zod";
+
+import {
+    listMembers,
+    type Member,
+    putMember,
+    removeMember,
+    updateMember,
+} from "../../api/generated";
+import ConfirmDialog from "../../components/ConfirmDialog.astro";
+import Field from "../../components/Field.astro";
+import LocalTime from "../../components/LocalTime.astro";
+import NextPage from "../../components/NextPage.astro";
+import Notice from "../../components/Notice.astro";
+import SettingsHeading from "../../components/SettingsHeading.astro";
+import CopyButton from "../../islands/CopyButton";
+import Settings from "../../layouts/Settings.astro";
+import { hasProblemCode, problemMessage } from "../../lib/problems";
+import { setFlash, takeFlash } from "../../server/flash";
+import { afterChange, doneMessage, textField } from "../../server/forms";
+import { isAdministrator, signedInMember } from "../../server/member";
+
+const PAGE = "/settings/members";
+const me = signedInMember(Astro.locals);
+if (!isAdministrator(me)) {
+    return Astro.rewrite("/404");
+}
+const { client } = Astro.locals.api;
+
+const STATES: Record<string, string> = {
+    invited: "Invited",
+    active: "Active",
+    disabled: "Disabled",
+};
+
+/** What an invitation came to, as the page shows it once after redirecting: its link is a secret. */
+const Receipt = z.object({
+    email: z.string(),
+    outcome: z.string(),
+    invitationUrl: z.string().nullable(),
+    emailSent: z.boolean(),
+    emailFailure: z.string().nullable(),
+});
+
+let error: { email: string | null; message: string } | null = null;
+let newAddress = "";
+
+function refusal(failure: unknown): string {
+    return hasProblemCode(failure, "member.last-administrator")
+        ? "This is the store’s last administrator. Make someone else an administrator first."
+        : problemMessage(failure);
+}
+
+if (Astro.request.method === "POST") {
+    const form = await Astro.request.formData();
+    const email = textField(form, "email").trim();
+    const intent = textField(form, "intent");
+    if (intent === "add" || intent === "resend" || intent === "new-link") {
+        const delivery =
+            intent === "new-link" || textField(form, "delivery") === "link" ? "link" : "email";
+        const role = textField(form, "role");
+        const { data, error: failure } = await putMember({
+            client,
+            path: { email },
+            body: {
+                delivery,
+                ...(intent === "add" && (role === "member" || role === "administrator")
+                    ? { role }
+                    : {}),
+            },
+        });
+        if (data === undefined) {
+            error = { email: intent === "add" ? null : email, message: problemMessage(failure) };
+            newAddress = intent === "add" ? email : "";
+        } else {
+            setFlash(Astro.cookies, Astro.url, PAGE, "receipt", {
+                email: data.member.email,
+                outcome: data.outcome,
+                invitationUrl: data.invitationUrl,
+                emailSent: data.emailSent,
+                emailFailure: data.emailFailure,
+            } satisfies z.infer<typeof Receipt>);
+            return afterChange(PAGE, "invited");
+        }
+    } else if (intent === "role") {
+        const role = textField(form, "role") === "administrator" ? "administrator" : "member";
+        const { error: failure } = await updateMember({ client, path: { email }, body: { role } });
+        if (failure === undefined) {
+            return afterChange(PAGE, "role-changed");
+        }
+        error = { email, message: refusal(failure) };
+    } else if (intent === "remove") {
+        const { error: failure } = await removeMember({ client, path: { email } });
+        if (failure === undefined) {
+            return email === me.email
+                ? new Response(null, { status: 303, headers: { location: "/sign-in" } })
+                : afterChange(PAGE, "removed");
+        }
+        error = { email, message: refusal(failure) };
+    }
+}
+
+const cursor = Astro.url.searchParams.get("cursor") ?? undefined;
+const { data: members } = await listMembers({
+    client,
+    query: { limit: 100, ...(cursor === undefined ? {} : { cursor }) },
+    throwOnError: true,
+});
+const done = doneMessage(Astro.url, {
+    "role-changed": "The role was changed.",
+    removed: "The address was removed.",
+});
+const receipt =
+    Astro.request.method === "GET"
+        ? (Receipt.safeParse(takeFlash(Astro.cookies, PAGE, "receipt")).data ?? null)
+        : null;
+
+function roleLabel(member: Member): string {
+    return member.role === "administrator" ? "Administrator" : "Member";
+}
+---
+
+<Settings title="Members">
+    <SettingsHeading title="Members">
+        Only addresses on this list can join. Every member can install every app through pkg;
+        administrators also publish, withdraw builds and manage this list.
+    </SettingsHeading>
+    {done === null ? null : <Notice tone="success">{done}</Notice>}
+    {receipt === null ? null : receipt.outcome === "already-active" ? (
+        <Notice>{receipt.email} has already joined; no invitation was sent.</Notice>
+    ) : receipt.invitationUrl !== null ? (
+        <Notice tone="success">
+            <div class="flex flex-col gap-2">
+                <span>
+                    Invitation link for {receipt.email}. It works once, for 7 days, and replaces any
+                    earlier link. Send it privately.
+                </span>
+                <code class="mono">{receipt.invitationUrl}</code>
+                <span
+                    ><CopyButton client:load label="Copy link" text={receipt.invitationUrl}
+                /></span>
+            </div>
+        </Notice>
+    ) : receipt.emailSent ? (
+        <Notice tone="success">Invitation emailed to {receipt.email}.</Notice>
+    ) : (
+        <Notice tone="danger">
+            {receipt.email} is on the list, but the invitation email wasn’t sent
+            {receipt.emailFailure === null ? "." : `: ${receipt.emailFailure}.`} Copy a link
+            instead.
+        </Notice>
+    )}
+
+    <section aria-labelledby="add-member" class="settings-section">
+        <h2 class="section-title" id="add-member">Add an address</h2>
+        <form aria-labelledby="add-member" class="box box-body flex flex-col gap-4" method="post">
+            <input name="intent" type="hidden" value="add" />
+            <Field
+                autocomplete="off"
+                class="max-w-sm"
+                description="Adding an address that’s already listed sends its invitation again."
+                error={error !== null && error.email === null ? error.message : null}
+                label="Email address"
+                name="email"
+                required
+                type="email"
+                value={newAddress === "" ? undefined : newAddress}
+            />
+            <fieldset class="flex flex-col gap-2">
+                <legend class="field-label mb-1">Role</legend>
+                <label class="choice"
+                    ><input checked name="role" type="radio" value="member" /> Member</label
+                >
+                <label class="choice"
+                    ><input name="role" type="radio" value="administrator" /> Administrator</label
+                >
+            </fieldset>
+            <fieldset class="flex flex-col gap-2">
+                <legend class="field-label mb-1">Invitation</legend>
+                <label class="choice"
+                    ><input checked name="delivery" type="radio" value="email" /> Email it</label
+                >
+                <label class="choice"
+                    ><input name="delivery" type="radio" value="link" /> Give me a link to
+                    copy</label
+                >
+            </fieldset>
+            <button class="button button-primary self-start" type="submit">Add</button>
+        </form>
+    </section>
+
+    <section aria-labelledby="allow-list" class="settings-section">
+        <h2 class="section-title" id="allow-list">Addresses</h2>
+        <ul aria-labelledby="allow-list" class="box m-0 list-none p-0">
+            {members.items.map(member => <li class="box-row">
+                <div class="mr-auto flex min-w-0 flex-col gap-1">
+                    <span class="flex flex-wrap items-center gap-2">
+                        <span class="font-semibold">{member.email}</span>
+                        <span class="badge">{STATES[member.state] ?? member.state}</span>
+                        <span
+                            class:list={["badge", member.role === "administrator" && "badge-brand"]}
+                        >
+                            {roleLabel(member)}
+                        </span>
+                    </span>
+                    <span class="muted small">
+                        {member.name ?? "Hasn’t joined yet"}
+                        {member.state === "invited" && member.invitationExpiresAt !== null ? (
+                            <>
+                                {" "}· invitation expires
+                                <LocalTime value={member.invitationExpiresAt} />
+                            </>
+                        ) : null}
+                    </span>
+                    {error !== null && error.email === member.email ? (
+                        <Notice tone="danger">{error.message}</Notice>
+                    ) : null}
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    {member.state === "invited" ? (
+                        <>
+                            <form method="post">
+                                <input name="intent" type="hidden" value="resend" />
+                                <input name="email" type="hidden" value={member.email} />
+                                <button class="button button-secondary" type="submit">
+                                    Resend invitation
+                                </button>
+                            </form>
+                            <ConfirmDialog
+                                confirm="Create link"
+                                fields={{ intent: "new-link", email: member.email }}
+                                id={`new-link-${member.memberId ?? member.email}`}
+                                title={`Create a new invitation link for ${member.email}?`}
+                                trigger="Copy a new link"
+                                triggerClass="button button-secondary"
+                            >
+                                <p>
+                                    The new link replaces the earlier invitation, which stops
+                                    working.
+                                </p>
+                            </ConfirmDialog>
+                        </>
+                    ) : null}
+                    {member.state === "disabled" ? null : (
+                        <form method="post">
+                            <input name="intent" type="hidden" value="role" />
+                            <input name="email" type="hidden" value={member.email} />
+                            <input
+                                name="role"
+                                type="hidden"
+                                value={member.role === "administrator" ? "member" : "administrator"}
+                            />
+                            <button class="button button-secondary" type="submit">
+                                {member.role === "administrator"
+                                    ? "Make member"
+                                    : "Make administrator"}
+                            </button>
+                        </form>
+                    )}
+                    {member.state === "disabled" ? null : (
+                        <ConfirmDialog
+                            confirm="Remove"
+                            fields={{ intent: "remove", email: member.email }}
+                            id={`remove-${member.memberId ?? member.email}`}
+                            title={`Remove ${member.email}?`}
+                            trigger="Remove"
+                        >
+                            {member.state === "invited" ? (
+                                <p>The invitation stops working.</p>
+                            ) : (
+                                <p>
+                                    {member.email === me.email ? "You’ll be signed out. " : ""}The
+                                    account is disabled: its sessions, pkg sign-ins, update
+                                    credentials, installation links and notification subscriptions
+                                    are revoked. Apps already on their devices stay installed.
+                                </p>
+                            )}
+                        </ConfirmDialog>
+                    )}
+                </div>
+            </li>)}
+        </ul>
+        <NextPage cursor={members.nextCursor} />
+    </section>
+</Settings>

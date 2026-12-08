@@ -1,0 +1,24 @@
+---
+import logoDark from "../assets/pkg-logo-dark-mode.svg";
+import logoLight from "../assets/pkg-logo-light-mode.svg";
+import Page from "./Page.astro";
+
+/** A page with one job, such as signing in or joining: the store's name above a single column. */
+interface Props {
+    title: string;
+}
+
+const { title } = Astro.props;
+const { store } = Astro.locals.page;
+---
+
+<Page title={title}>
+    <main class="entry" id="main">
+        <div class="flex flex-col items-center gap-3 pt-6 text-center">
+            <img alt="pkg" class="logo-light" height="48" src={logoLight.src} width="76" />
+            <img alt="pkg" class="logo-dark" height="48" src={logoDark.src} width="76" />
+            <p class="muted small">{store.name}</p>
+        </div>
+        <slot />
+    </main>
+</Page>

@@ -1,5 +1,6 @@
 import { expect, photo, test, withVirtualAuthenticator } from "./support/fixtures";
 import { linkIn, mailCount, waitForMail } from "./support/mail";
+import { accountLink } from "./support/members";
 import { ADMIN_EMAIL, adminStatePath } from "./support/stores";
 
 // A fresh store has no account. The operator's STORE_ADMIN_EMAIL becomes the first administrator
@@ -24,13 +25,13 @@ test("the operator joins a fresh store through a sign-in link, with a name, a ph
     await linkForm.getByLabel("Email address").fill(stranger);
     await linkForm.getByRole("button", { name: "Email me a link" }).click();
     await expect(page.getByRole("status")).toHaveText(
-        `If ${stranger} is on this store's list, a sign-in link is on its way. It works once, for 10 minutes.`,
+        `If ${stranger} is on this store’s list, a sign-in link is on its way. It works once, for 10 minutes.`,
     );
 
     await linkForm.getByLabel("Email address").fill(ADMIN_EMAIL);
     await linkForm.getByRole("button", { name: "Email me a link" }).click();
     await expect(page.getByRole("status")).toHaveText(
-        `If ${ADMIN_EMAIL} is on this store's list, a sign-in link is on its way. It works once, for 10 minutes.`,
+        `If ${ADMIN_EMAIL} is on this store’s list, a sign-in link is on its way. It works once, for 10 minutes.`,
     );
     const invitation = await waitForMail(harness, ADMIN_EMAIL, 0);
     expect(await mailCount(harness, stranger)).toBe(0);
@@ -41,9 +42,10 @@ test("the operator joins a fresh store through a sign-in link, with a name, a ph
     await page.goto(joinLink);
     await expect(page.getByRole("heading", { name: "Join End-to-end Store" })).toBeVisible();
     await expect(page.getByText(`You were invited as ${ADMIN_EMAIL}.`)).toBeVisible();
-    await expect(page.getByText(/Joining does not register a device/)).toBeVisible();
+    await expect(page.getByText(/Joining doesn’t register a device/)).toBeVisible();
 
     await page.getByLabel("Your name").fill("Ada Admin");
+    await expect(page.getByRole("button", { name: "Choose a photo" })).toBeEnabled();
     await page.locator('input[type="file"]').setInputFiles({
         name: "ada.png",
         mimeType: "image/png",
@@ -58,28 +60,30 @@ test("the operator joins a fresh store through a sign-in link, with a name, a ph
     await page.getByRole("button", { name: "Join" }).click();
 
     await expect(
-        page.getByRole("heading", { name: "You're in. How will you sign in next time?" }),
+        page.getByRole("heading", { name: "You’re in. How will you sign in next time?" }),
     ).toBeVisible();
     await expect(page).toHaveURL("/join");
     await page.getByRole("button", { name: "Create a passkey" }).click();
     await expect(page.getByText("Your passkey is ready.")).toBeVisible();
-    await page.getByRole("button", { name: "Go to the apps" }).click();
-    await expect(page.getByRole("heading", { name: "Apps", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Continue" }).click();
+    await expect(page.getByRole("heading", { name: /^Get pkg/, level: 1 })).toBeVisible();
 
     // The photo, cropped to a square JPEG no larger than 1024 pixels, is the member's image.
-    const avatar = page
-        .getByRole("navigation", { name: "Main" })
-        .getByRole("img", { name: "Ada Admin" });
+    const avatar = accountLink(page, "Ada Admin").locator("img");
     await expect(avatar).toHaveAttribute("src", /\/api\/members\/.+\/image/);
     const image = await page.request.get((await avatar.getAttribute("src"))!);
     expect(image.headers()["content-type"]).toBe("image/jpeg");
-    await expect(page.getByRole("link", { name: "Administration" })).toBeVisible();
+
+    // The account settings list the store's administration for an administrator.
+    await accountLink(page, "Ada Admin").click();
+    const settings = page.getByRole("navigation", { name: "Settings" });
+    await expect(settings.getByRole("heading", { name: "Administration" })).toBeVisible();
 
     // Signing out and back in with the passkey.
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await settings.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL("/sign-in");
     await page.getByRole("button", { name: "Sign in with a passkey" }).click();
-    await expect(page.getByRole("heading", { name: "Apps", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Get pkg/, level: 1 })).toBeVisible();
 
     await page.context().storageState({ path: adminStatePath(harness) });
 });

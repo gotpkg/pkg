@@ -32,14 +32,14 @@ async function authorizationUrl(page: Page, challenge: string, state: string): P
     return `${store.oauth.authorizationEndpoint}?${query}`;
 }
 
-/** Catches the browser's arrival at the client's loopback callback and returns its query. */
-async function catchCallback(page: Page): Promise<() => Promise<URLSearchParams>> {
-    const { promise, resolve } = Promise.withResolvers<URLSearchParams>();
-    await page.route(`${CALLBACK}**`, async route => {
-        resolve(new URL(route.request().url()).searchParams);
-        await route.fulfill({ contentType: "text/html", body: "<title>pkg</title>Signed in." });
-    });
-    return () => promise;
+/**
+ * Catches the browser's arrival at the client's loopback callback and returns its query. The
+ * store's consent page answers with a redirect there, which routing cannot intercept, so the test
+ * watches the request itself; nothing listens on the loopback port.
+ */
+function catchCallback(page: Page): () => Promise<URLSearchParams> {
+    const arrival = page.waitForRequest(request => request.url().startsWith(CALLBACK));
+    return async () => new URL((await arrival).url()).searchParams;
 }
 
 async function expectTokenWorks(page: Page, code: string, verifier: string) {
@@ -77,7 +77,7 @@ test.describe("with a session", () => {
         page,
     }) => {
         const { verifier, challenge } = pkce();
-        const callback = await catchCallback(page);
+        const callback = catchCallback(page);
         await page.goto(await authorizationUrl(page, challenge, "state-1"));
 
         await expect(page).toHaveURL(/\/oauth\/consent\?/);
@@ -116,7 +116,7 @@ test("a sign-in link opened in another browser continues the original authorizat
 
     // Mail opens the link in a browser that has never seen this authorization.
     const other = await (await browser.newContext()).newPage();
-    const callback = await catchCallback(other);
+    const callback = catchCallback(other);
     await other.goto(link);
     await expect(other).toHaveURL(/\/oauth\/consent\?/);
     await other.getByRole("button", { name: "Allow", exact: true }).click();

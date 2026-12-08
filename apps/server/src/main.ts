@@ -4,12 +4,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { type PageHandler, startStoreServer } from "./server";
 
-// The build lays out dist/ as main.js beside drizzle/ (the API's migrations) and web/ (the web
-// app's Node build), as the image copies it.
+// The build lays out dist/ as main.js beside drizzle/ (the API's migrations) and web/ (the
+// website's Node build), as the image copies it.
 const here = dirname(fileURLToPath(import.meta.url));
 
 async function main(): Promise<void> {
-    const pages = await loadPages(join(here, "web", "server", "server.js"));
+    const pages = await loadPages(join(here, "web", "server", "entry.mjs"));
     const server = await startStoreServer({
         env: process.env,
         migrations: join(here, "drizzle"),

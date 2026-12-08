@@ -36,10 +36,10 @@ test("a delivery APNs refused for good is listed for administrators", async ({
 
     await expect(async () => {
         await runScheduledJobs(harness, admin);
-        await page.goto("/admin/notifications");
+        await page.goto("/settings/notifications");
         await expect(
             page
-                .getByRole("row")
+                .getByRole("listitem")
                 .filter({ hasText: "Ada Admin" })
                 .filter({ hasText: SCRIPTED_FAILURE }),
         ).not.toHaveCount(0, { timeout: 1000 });
@@ -57,9 +57,10 @@ test("a member who is not an administrator gets the not-found page", async ({
     const member = await (await browser.newContext()).newPage();
     await join(member, link, "Robin Example");
 
-    await member.goto("/admin/notifications");
-    await expect(member.getByRole("heading", { name: "Not found" })).toBeVisible();
-    await expect(member.getByRole("table")).toHaveCount(0);
+    const response = await member.goto("/settings/notifications");
+    expect(response?.status()).toBe(404);
+    await expect(member.getByRole("heading", { name: "This page isn’t here" })).toBeVisible();
+    await expect(member.getByRole("list", { name: "Failed notifications" })).toHaveCount(0);
     expect((await member.request.get("/api/notifications/failures")).status()).toBe(403);
     await member.context().close();
 });

@@ -1,24 +1,20 @@
 {
     // Three type environments, one per runtime the code runs in. This one is the pages': the
     // browser and the server render share them, so they see the DOM and nothing runtime-specific.
-    // tsconfig.worker.json checks the Worker entry against workerd's types (`wrangler types`), and
-    // tsconfig.node.json the Node entry, the end-to-end suite and the tools against Node's.
+    // tsconfig.astro.json is the same environment for `astro check`, which reports on .astro files
+    // only. tsconfig.worker.json checks the Worker entry against workerd's types (`wrangler
+    // types`), and tsconfig.node.json the Node entry, the end-to-end suite and the tools against
+    // Node's.
+    "extends": "astro/tsconfigs/strict",
     "compilerOptions": {
         "target": "ES2024",
         "lib": ["DOM", "DOM.Iterable", "ES2024"],
-        "module": "ESNext",
-        "moduleResolution": "bundler",
         "jsx": "react-jsx",
-        "types": ["vite/client"],
-        "strict": true,
+        "jsxImportSource": "react",
+        "types": [],
         "noUncheckedIndexedAccess": true,
-        "noImplicitOverride": true,
-        "isolatedModules": true,
-        // The API's source, checked through the workspace package, imports openapi.json.
-        "resolveJsonModule": true,
-        "skipLibCheck": true,
-        "noEmit": true
+        "noImplicitOverride": true
     },
-    "include": ["src"],
-    "exclude": ["src/server.ts", "src/workers", "src/node", "dist"]
+    "include": [".astro/types.d.ts", "src"],
+    "exclude": ["src/server.ts", "src/workers", "src/node", "src/integrations", "dist"]
 }

@@ -18,7 +18,7 @@ pkg also gives one person a private app store for the iPhone apps they build. Sh
 - Get a new machine from nothing to restored: `curl -fsSL https://gotpkg.dev | sh`, then one command that installs mise and applies the person's dotfiles, or prepares a machine that has none.
 - Never surprise the person: say what changed and where, preview any change with `--dry-run`, and refuse rather than do more than was asked.
 - Keep mise the single owner of package installation and of the config, pkg itself included once mise exists, so pkg's package operations add no state, no second source of truth, and nothing to migrate.
-- Share an iOS app with the people whose iPhones are registered to the operator's Apple developer account: publish from the terminal, then let them install and update it from a private website and the pkg iOS app, with an optional Swift package that lets an app offer its own updates.
+- Share an iOS app with the people whose iPhones are registered to the operator's Apple developer account: publish from the terminal, then let them install and update it from the pkg iOS app, which a private website hands them, with an optional Swift package that lets an app offer its own updates.
 
 ## Minimum viable product
 

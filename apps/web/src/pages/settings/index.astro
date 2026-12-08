@@ -1,0 +1,119 @@
+---
+import { deleteMyImage, updateMe } from "../../api/generated";
+import Avatar from "../../components/Avatar.astro";
+import Field from "../../components/Field.astro";
+import Notice from "../../components/Notice.astro";
+import SettingsHeading from "../../components/SettingsHeading.astro";
+import ProfilePhoto from "../../islands/ProfilePhoto";
+import Settings from "../../layouts/Settings.astro";
+import { problemMessage } from "../../lib/problems";
+import { afterChange, doneMessage, textField } from "../../server/forms";
+import { signedInMember } from "../../server/member";
+
+const member = signedInMember(Astro.locals);
+const { client } = Astro.locals.api;
+
+let error: string | null = null;
+let name = member.name;
+if (Astro.request.method === "POST") {
+    const form = await Astro.request.formData();
+    if (textField(form, "intent") === "remove-photo") {
+        const result = await deleteMyImage({ client });
+        if (result.error === undefined) {
+            return afterChange("/settings", "photo-removed");
+        }
+        error = problemMessage(result.error);
+    } else {
+        name = textField(form, "name").trim();
+        const result =
+            name === ""
+                ? { error: { message: "Enter your name." } }
+                : await updateMe({ client, body: { name } });
+        if (result.error === undefined) {
+            return afterChange("/settings", "name-saved");
+        }
+        error = problemMessage(result.error);
+    }
+}
+
+const done = doneMessage(Astro.url, {
+    "name-saved": "Your name was saved.",
+    "photo-saved": "Your photo was saved.",
+    "photo-removed": "Your photo was removed.",
+});
+---
+
+<Settings title="Profile">
+    <SettingsHeading title="Profile" />
+    {done === null ? null : <Notice tone="success">{done}</Notice>}
+    {error === null ? null : <Notice tone="danger">{error}</Notice>}
+
+    <div class="profile">
+        <section aria-labelledby="photo" class="profile-photo">
+            <h2 class="field-label" id="photo">Profile photo</h2>
+            <Avatar
+                imageUrl={member.imageUrl}
+                initials={member.initials}
+                name={member.name}
+                size={168}
+            />
+            <div class="flex flex-wrap items-start gap-2">
+                <ProfilePhoto client:load hasPhoto={member.imageUrl !== null} />
+                {member.imageUrl === null ? null : (
+                    <form method="post">
+                        <input name="intent" type="hidden" value="remove-photo" />
+                        <button class="button button-quiet" type="submit">Remove photo</button>
+                    </form>
+                )}
+            </div>
+            <p class="muted small">
+                Other members see it beside your name. Without one, they see your initials.
+            </p>
+        </section>
+
+        <div class="flex flex-col gap-8">
+            <form class="flex flex-col gap-3" method="post">
+                <input name="intent" type="hidden" value="name" />
+                <Field
+                    autocomplete="name"
+                    description="How other members of the store see you."
+                    label="Name"
+                    name="name"
+                    required
+                    value={name}
+                />
+                <button class="button button-secondary self-start" type="submit">Save name</button>
+            </form>
+            <section aria-labelledby="email" class="flex flex-col gap-1.5">
+                <h2 class="field-label" id="email">Email address</h2>
+                <p class="mono">{member.email}</p>
+                <p class="field-description">Sign-in links from this store go to this address.</p>
+            </section>
+        </div>
+    </div>
+</Settings>
+
+<style>
+    .profile {
+        display: grid;
+        grid-template-columns: minmax(0, 28rem) 200px;
+        grid-template-areas: "details photo";
+        justify-content: space-between;
+        gap: 40px;
+    }
+    .profile > div {
+        grid-area: details;
+    }
+    .profile-photo {
+        grid-area: photo;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+    @media (max-width: 760px) {
+        .profile {
+            grid-template-columns: 1fr;
+            grid-template-areas: "photo" "details";
+        }
+    }
+</style>

@@ -1,0 +1,258 @@
+---
+import {
+    postAuthTwoFactorVerifyTotp,
+    requestPasswordReset,
+    signInEmail,
+    signInWithMagicLink,
+} from "../api/generated";
+import Field from "../components/Field.astro";
+import Notice from "../components/Notice.astro";
+import PasskeySignIn from "../islands/PasskeySignIn";
+import Entry from "../layouts/Entry.astro";
+import { oauthClientName } from "../lib/oauth-clients";
+import { authorizationContinuationPath, isAuthorizationRequest } from "../lib/oauth-continuation";
+import { problemMessage } from "../lib/problems";
+import { safeRedirectPath } from "../lib/redirect-search";
+import { signInOutcome } from "../lib/sign-in-outcome";
+
+type Step = "password" | "code" | "forgot";
+
+const { client } = Astro.locals.api;
+const { store } = Astro.locals.page;
+const query = Astro.url.searchParams;
+const search = Astro.url.search;
+const target = safeRedirectPath(query.get("redirect") ?? "") ?? "/";
+const authorization = isAuthorizationRequest(search);
+// A signed authorization request from Better Auth's OAuth provider arrives in this page's query;
+// each sign-in from the page carries it, so signing in continues the authorization.
+const oauthQuery = authorization ? { oauth_query: search.slice(1) } : {};
+
+if (
+    Astro.request.method === "GET" &&
+    Astro.locals.member !== null &&
+    query.get("reauthenticate") !== "true" &&
+    !authorization
+) {
+    return Astro.redirect(target, 303);
+}
+
+let step: Step = query.get("step") === "forgot" ? "forgot" : "password";
+let email = "";
+let linkSentTo: string | null = null;
+let resetSentTo: string | null = null;
+let linkError: string | null = null;
+let passwordError: string | null = null;
+
+if (Astro.request.method === "POST") {
+    const form = await Astro.request.formData();
+    const intent = form.get("intent");
+    email = String(form.get("email") ?? "").trim();
+    if (intent === "link") {
+        // The link may open in another browser, which continues the authorization request from
+        // its own callback rather than from this page.
+        const { error } = await signInWithMagicLink({
+            client,
+            body: {
+                email,
+                callbackURL: authorizationContinuationPath(search) ?? target,
+                errorCallbackURL: "/sign-in",
+            },
+        });
+        if (error === undefined) {
+            linkSentTo = email;
+        } else {
+            linkError = problemMessage(error);
+        }
+    } else if (intent === "password" || intent === "code") {
+        const outcome = signInOutcome(
+            intent === "password"
+                ? await signInEmail({
+                      client,
+                      body: { email, password: String(form.get("password") ?? ""), ...oauthQuery },
+                  })
+                : await postAuthTwoFactorVerifyTotp({
+                      client,
+                      body: { code: String(form.get("code") ?? "").trim(), ...oauthQuery },
+                  }),
+        );
+        switch (outcome.kind) {
+            case "continue":
+                return Astro.redirect(outcome.url, 303);
+            case "needs-code":
+                step = "code";
+                break;
+            case "signed-in":
+                if (intent === "code") {
+                    return Astro.redirect(target, 303);
+                }
+                // The store always asks for the code after a correct password; a session here
+                // would break that rule, so it is not used.
+                passwordError = "The store didn’t ask for your authentication code. Try again.";
+                break;
+            case "refused":
+                step = intent === "code" ? "code" : "password";
+                passwordError = outcome.message;
+                break;
+        }
+    } else if (intent === "reset") {
+        step = "forgot";
+        const { error } = await requestPasswordReset({
+            client,
+            body: { email, redirectTo: "/reset-password" },
+        });
+        if (error === undefined) {
+            resetSentTo = email;
+        } else {
+            passwordError = problemMessage(error);
+        }
+    }
+}
+
+function withStep(next: Step | null): string {
+    const params = new URLSearchParams(search);
+    if (next === null) {
+        params.delete("step");
+    } else {
+        params.set("step", next);
+    }
+    const rest = params.toString();
+    return rest === "" ? "/sign-in" : `/sign-in?${rest}`;
+}
+---
+
+<Entry title="Sign in">
+    <div class="flex flex-col gap-2 text-center">
+        <h1 class="page-title">Sign in to {store.name}</h1>
+        {authorization ? (
+            <p class="muted">
+                Sign in to connect {oauthClientName(query.get("client_id") ?? "")} to this store.
+            </p>
+        ) : null}
+    </div>
+
+    {query.has("error") ? (
+        <Notice tone="danger">
+            That sign-in link has expired or was already used. Request a new one below.
+        </Notice>
+    ) : null}
+
+    <div class="entry-card">
+        <section aria-labelledby="passkey" class="flex flex-col gap-3">
+            <h2 class="sr-only" id="passkey">Passkey</h2>
+            <PasskeySignIn client:load target={target} />
+        </section>
+
+        <p aria-hidden="true" class="divider">or</p>
+
+        <section aria-labelledby="link" class="flex flex-col gap-3">
+            <h2 class="section-title" id="link">Email me a sign-in link</h2>
+            <form class="flex flex-col gap-3" method="post">
+                <input name="intent" type="hidden" value="link" />
+                <Field
+                    autocomplete="email"
+                    error={linkError}
+                    id="link-email"
+                    label="Email address"
+                    name="email"
+                    required
+                    type="email"
+                    value={linkSentTo === null && linkError !== null ? email : undefined}
+                />
+                <button class="button button-secondary self-start" type="submit">
+                    Email me a link
+                </button>
+            </form>
+            {linkSentTo === null ? null : (
+                <Notice tone="success">
+                    If {linkSentTo} is on this store’s list, a sign-in link is on its way. It works
+                    once, for 10 minutes.
+                </Notice>
+            )}
+        </section>
+
+        <p aria-hidden="true" class="divider">or</p>
+
+        <section aria-labelledby="password" class="flex flex-col gap-3">
+            <h2 class="section-title" id="password">
+                {step === "forgot" ? "Reset your password" : "Sign in with a password"}
+            </h2>
+            <form
+                action={withStep(step === "forgot" ? "forgot" : null)}
+                class="flex flex-col gap-3"
+                method="post"
+            >
+                {step === "code" ? (
+                    <>
+                        <input name="intent" type="hidden" value="code" />
+                        <Field
+                            autocomplete="one-time-code"
+                            autofocus
+                            description="The six-digit code from your authenticator app."
+                            inputClass="input-code"
+                            inputmode="numeric"
+                            label="Authentication code"
+                            name="code"
+                            required
+                        />
+                    </>
+                ) : step === "forgot" ? (
+                    <>
+                        <input name="intent" type="hidden" value="reset" />
+                        <Field
+                            autocomplete="username"
+                            id="password-email"
+                            label="Your email address"
+                            name="email"
+                            required
+                            type="email"
+                            value={email === "" ? undefined : email}
+                        />
+                    </>
+                ) : (
+                    <>
+                        <input name="intent" type="hidden" value="password" />
+                        <Field
+                            autocomplete="username"
+                            id="password-email"
+                            label="Your email address"
+                            name="email"
+                            required
+                            type="email"
+                            value={email === "" ? undefined : email}
+                        />
+                        <Field
+                            autocomplete="current-password"
+                            label="Password"
+                            name="password"
+                            required
+                            type="password"
+                        />
+                    </>
+                )}
+                {passwordError === null ? null : <Notice tone="danger">{passwordError}</Notice>}
+                {resetSentTo === null ? null : (
+                    <Notice tone="success">
+                        If {resetSentTo} belongs to a member with a password, a reset link is on its
+                        way.
+                    </Notice>
+                )}
+                <div class="flex flex-wrap items-center gap-3">
+                    <button class="button button-secondary" type="submit">
+                        {step === "password"
+                            ? "Sign in"
+                            : step === "code"
+                              ? "Verify code"
+                              : "Email me a reset link"}
+                    </button>
+                    {step === "password" ? (
+                        <a class="text-link small" href={withStep("forgot")}>
+                            Forgot your password?
+                        </a>
+                    ) : step === "forgot" ? (
+                        <a class="text-link small" href={withStep(null)}> Back to signing in </a>
+                    ) : null}
+                </div>
+            </form>
+        </section>
+    </div>
+</Entry>

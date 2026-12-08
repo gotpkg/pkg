@@ -34,7 +34,7 @@ local siteGenerated =
 
 /// Build output and test state in the store's TypeScript packages, relative to each package.
 local storeGenerated =
-    List("dist/**", ".wrangler/**", "test-results/**", "playwright-report/**")
+    List("dist/**", ".astro/**", ".wrangler/**", "test-results/**", "playwright-report/**")
 
 /// The TypeScript and CSS the store's packages format with Oxfmt; dprint keeps JSON and Markdown.
 local storeSources = List("**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,css}")
@@ -126,19 +126,27 @@ local linters = new Mapping<String, Step> {
     }
     ["store-web-oxfmt"] = (Builtins.oxfmt) {
         dir = "apps/web"
-        glob = storeSources
+        glob = List("**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,css,astro}")
         exclude = storeGenerated
     }
     ["store-web-oxlint"] = (Builtins.ox_lint) {
         dir = "apps/web"
         exclude = storeGenerated
     }
+    // The site's ESLint on `_.path` is the same version, with the same plugins, as apps/web's.
+    ["store-web-eslint"] = (Builtins.eslint) {
+        dir = "apps/web"
+        glob = List("**/*.astro")
+        exclude = storeGenerated
+        check = "eslint --max-warnings 0 {{files}}"
+        fix = "eslint --max-warnings 0 --fix {{files}}"
+    }
     ["store-typecheck"] {
         glob = List(
             "packages/store-core/**/*.ts",
             "services/api/**/*.ts",
             "apps/server/**/*.ts",
-            "apps/web/**/*.{ts,tsx}",
+            "apps/web/**/*.{ts,tsx,astro}",
             "**/tsconfig*.json"
         )
         check = "mise run store:typecheck"

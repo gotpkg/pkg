@@ -1,8 +1,7 @@
 // The Node store for the end-to-end suite, as Playwright's `webServer`: apps/server's harness
 // (`startStoreServer`) on a fresh SQLite database and artifact directory, serving the Node build's
-// pages (dist/node/server/server.js), sending email to the suite's mail sink and notifications to
-// its scripted APNs. Run with Node from
-// apps/web/ after `vite build --mode node`.
+// pages (dist/node/server/entry.mjs), sending email to the suite's mail sink and notifications to
+// its scripted APNs. Run with Node from apps/web/ after `mise run store:build:node`.
 //
 // apps/server and the API are TypeScript sources written for a bundler, so Vite's module loader
 // runs them here, as the server's own build would bundle them.
@@ -30,7 +29,7 @@ const { sinkEmailSender } = await loader.ssrLoadModule("/e2e/support/sink-email-
 const { scriptedNotificationDelivery } = await loader.ssrLoadModule(
     "/e2e/support/scripted-notification-delivery.ts",
 );
-const { handlePage } = await import(pathToFileURL("dist/node/server/server.js").href);
+const { handlePage } = await import(pathToFileURL("dist/node/server/entry.mjs").href);
 
 const dataDir = mkdtempSync(join(tmpdir(), "pkg-store-e2e-"));
 const store = await startStoreServer({

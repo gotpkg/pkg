@@ -1,0 +1,19 @@
+---
+/** A link to a list's next page, when the API says there is one. */
+interface Props {
+    cursor: string | null | undefined;
+}
+
+const { cursor } = Astro.props;
+const next = new URL(Astro.url);
+next.searchParams.delete("done");
+if (cursor) {
+    next.searchParams.set("cursor", cursor);
+}
+---
+
+{cursor ? (
+    <a class="button button-secondary self-start" href={`${next.pathname}${next.search}`}
+        >Next page</a
+    >
+) : null}

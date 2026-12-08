@@ -70,7 +70,7 @@ Use `pkg-core` through a Git or path dependency for typed package operations wit
 
 ## Personal app store
 
-pkg also runs a private store for iOS apps you build, so the people whose iPhones you have registered can install and update them without a cable, TestFlight or the App Store. You host one store at your own domain, on Cloudflare Workers or as a Docker container; `pkg store publish` builds, signs and uploads an app from your Mac; invited members sign in to the store's website and the pkg iOS app and install from there.
+pkg also runs a private store for iOS apps you build, so the people whose iPhones you have registered can install and update them without a cable, TestFlight or the App Store. You host one store at your own domain, on Cloudflare Workers or as a Docker container; `pkg store publish` builds, signs and uploads an app from your Mac; invited members get the pkg iOS app from the store's website and install your apps from there.
 
 ```sh
 pkg store login https://pkg.example.com   # sign in through your browser
@@ -199,6 +199,6 @@ The `Deploy the store` workflow deploys a store to Cloudflare Workers from `main
 
 ## License
 
-pkg is released under the [MIT License](LICENSE), except for the website's Primaries icons, which Parakeet, Inc. owns and which are used under [Parakeet's license](https://parakeet.co/stock-icons/license/), and the Google Chrome logo in the package demonstration, which is Google's trademark. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists those files and holds the licenses and copyright notices of the third-party software distributed with pkg: the Rust crates in the executable, the npm packages in the store's Docker images and website, the Swift packages in the pkg iOS app, and the fonts on the website.
+pkg is released under the [MIT License](LICENSE), except for the Primaries icons on the website and the store's website, which Parakeet, Inc. owns and which are used under [Parakeet's license](https://parakeet.co/stock-icons/license/), and the Google Chrome logo in the package demonstration, which is Google's trademark. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists those files and holds the licenses and copyright notices of the third-party software distributed with pkg: the Rust crates in the executable, the npm packages in the store's Docker images and website, the Swift packages in the pkg iOS app, and the fonts on the websites.
 
 pkg depends on other projects without including them. [mise](https://mise.jdx.dev), created by Jeff Dickey and released under the MIT License, installs everything pkg manages. Package details come from [Homebrew](https://brew.sh)'s formulae API and Apple's App Store search.

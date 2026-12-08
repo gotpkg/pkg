@@ -1,0 +1,55 @@
+---
+/** What to do when a requested installation does not arrive (README "Getting pkg"). */
+interface Props {
+    app: string;
+}
+
+const { app } = Astro.props;
+---
+
+<section aria-labelledby="installation-help" class="installation-help">
+    <h2 class="section-title" id="installation-help">If {app} doesn’t arrive</h2>
+    <dl>
+        <div>
+            <dt>Nothing happened</dt>
+            <dd>
+                Open this page in Safari on the iPhone you want {app} on. Other browsers and
+                computers can’t install iOS apps.
+            </dd>
+        </div>
+        <div>
+            <dt>The link expired</dt>
+            <dd>Installation links work for a few minutes. Request the installation again.</dd>
+        </div>
+        <div>
+            <dt>iOS says it can’t install the app</dt>
+            <dd>
+                Most likely this build’s provisioning profile doesn’t cover this iPhone. Ask the
+                store’s operator to register the device and publish a new build. A copy already on
+                the iPhone stays as it is.
+            </dd>
+        </div>
+    </dl>
+</section>
+
+<style>
+    .installation-help {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding-bottom: 64px;
+    }
+    dl {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 24px;
+    }
+    dt {
+        font-weight: 600;
+        margin-bottom: 6px;
+    }
+    dd {
+        color: var(--secondary);
+        line-height: 1.5;
+    }
+</style>

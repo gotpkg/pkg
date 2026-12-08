@@ -10,11 +10,16 @@ export async function invitationLink(admin: APIRequestContext, email: string): P
     return (await response.json()).invitationUrl as string;
 }
 
-/** Joins from an invitation link with `name` and skips choosing a sign-in method. */
+/** Joins from an invitation link with `name`, skips choosing a sign-in method, and lands home. */
 export async function join(page: Page, link: string, name: string): Promise<void> {
     await page.goto(link);
     await page.getByLabel("Your name").fill(name);
     await page.getByRole("button", { name: "Join" }).click();
-    await page.getByRole("button", { name: "Skip for now" }).click();
-    await expect(page.getByRole("heading", { name: "Apps", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Continue" }).click();
+    await expect(page.getByRole("heading", { name: /^Get pkg/, level: 1 })).toBeVisible();
+}
+
+/** The header's link to the account settings, named for the member it belongs to. */
+export function accountLink(page: Page, name: string) {
+    return page.getByRole("link", { name: `Account settings for ${name}` });
 }

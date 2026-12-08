@@ -1,30 +1,715 @@
 @import "tailwindcss";
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/500.css";
+@import "@fontsource/barlow/600.css";
+@import "@fontsource/barlow/800-italic.css";
+@import "@fontsource-variable/jetbrains-mono";
 
-/* Design tokens. Components use these names (`bg-surface`, `text-ink-muted`),
-   never raw palette colors, so a theme change happens here. */
-@theme {
-    --color-canvas: oklch(98.5% 0.002 247);
-    --color-surface: oklch(100% 0 0);
-    --color-surface-muted: oklch(96.5% 0.004 247);
-    --color-border: oklch(91% 0.006 247);
-    --color-ink: oklch(21% 0.02 265);
-    --color-ink-muted: oklch(50% 0.02 257);
-    --color-accent: oklch(52% 0.18 263);
-    --color-accent-strong: oklch(45% 0.18 263);
-    --color-danger: oklch(55% 0.2 27);
-    --color-danger-strong: oklch(48% 0.2 27);
-    --color-success: oklch(55% 0.15 150);
+/*
+ * gotpkg.dev's visual language (site/app/styles/theme.css, DESIGN.md) for the store's own website:
+ * paper and charcoal surfaces that follow the system theme, yellow as the brand's one accent,
+ * Barlow for everything, heavy italic Barlow for the few display moments, and JetBrains Mono only
+ * for addresses, codes and identifiers. Pages compose these classes with Tailwind's layout
+ * utilities; colors and type always come from here.
+ */
+
+:root {
+    color-scheme: light dark;
+    --yellow: #fed90a;
+    --ink: #161619;
+    --paper: #f7f5ed;
+    --page-background: light-dark(#f7f5ed, #161619);
+    --page-foreground: light-dark(#161619, #f7f5ed);
+    --surface: light-dark(#fffdf7, #1e1e22);
+    --surface-sunken: light-dark(#efece2, #111114);
+    --secondary: light-dark(#585852, #b8b8b2);
+    --border: light-dark(#d4d1c5, #3a3a3d);
+    --border-strong: light-dark(#bdbbb2, #626264);
+    --link-underline: light-dark(#bab8ae, #777773);
+    --control-hover: light-dark(#e9e6db, #29292e);
+    --primary-background: light-dark(#161619, #f7f5ed);
+    --primary-foreground: light-dark(#ffffff, #161619);
+    --primary-hover: light-dark(#353539, #e4e1d5);
+    --display-underline: light-dark(#fed90a, #50451a);
+    --focus: light-dark(#336ad6, #fed90a);
+    --danger: light-dark(#b3261e, #ff8f85);
+    --danger-surface: light-dark(#fbe9e6, #3a1d1b);
+    --success: light-dark(#2e6b3a, #93d3a2);
+    --success-surface: light-dark(#e6f1e4, #1b3220);
+    --mono: "JetBrains Mono Variable", ui-monospace, monospace;
+    font-family: "Barlow", Arial, sans-serif;
+    color: var(--page-foreground);
+    background: var(--page-background);
+    font-synthesis: none;
+    -webkit-text-size-adjust: 100%;
 }
 
-@media (prefers-color-scheme: dark) {
-    :root {
-        --color-canvas: oklch(17% 0.01 265);
-        --color-surface: oklch(21% 0.012 265);
-        --color-surface-muted: oklch(26% 0.014 265);
-        --color-border: oklch(32% 0.014 265);
-        --color-ink: oklch(96% 0.004 247);
-        --color-ink-muted: oklch(72% 0.014 257);
-        --color-accent: oklch(68% 0.15 263);
-        --color-accent-strong: oklch(74% 0.14 263);
+/* Layered, so Tailwind's utilities in a page's markup win over these defaults. */
+@layer base {
+    * {
+        box-sizing: border-box;
+    }
+    body {
+        margin: 0;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+    }
+    p,
+    h1,
+    h2,
+    h3,
+    dl,
+    dd {
+        margin: 0;
+    }
+    p {
+        line-height: 1.5;
+    }
+    a {
+        color: inherit;
+        text-decoration: none;
+    }
+    button,
+    input,
+    select,
+    textarea {
+        font: inherit;
+        color: inherit;
+    }
+    button,
+    a,
+    label {
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+    }
+    button {
+        cursor: pointer;
+    }
+    img {
+        max-width: 100%;
+        display: block;
+    }
+    code,
+    kbd,
+    pre {
+        font-family: var(--mono);
+        font-size: 0.9em;
+    }
+    :focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 3px;
+    }
+    ::selection {
+        background: var(--yellow);
+        color: var(--ink);
+    }
+}
+
+@layer components {
+    .wrap {
+        width: min(1120px, calc(100% - 64px));
+        margin-inline: auto;
+    }
+    @media (max-width: 760px) {
+        .wrap {
+            width: calc(100% - 40px);
+        }
+    }
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+    }
+    .skip-link {
+        position: fixed;
+        top: 8px;
+        left: 8px;
+        z-index: 20;
+        padding: 12px 20px;
+        border-radius: 6px;
+        background: var(--primary-background);
+        color: var(--primary-foreground);
+        transform: translateY(-200%);
+    }
+    .skip-link:focus {
+        transform: translateY(0);
+    }
+
+    /* Zero specificity, so a contextual rule can resize an icon. */
+    :where(.icon) {
+        display: inline-block;
+        width: 1em;
+        height: 1em;
+        background-color: currentColor;
+        mask-position: center;
+        mask-repeat: no-repeat;
+        mask-size: contain;
+        flex-shrink: 0;
+        vertical-align: -0.125em;
+    }
+
+    /* The pkg logo: the supplied light and reverse artwork, chosen by the system theme. */
+    .logo-dark {
+        display: none;
+    }
+    @media (prefers-color-scheme: dark) {
+        .logo-light {
+            display: none;
+        }
+        .logo-dark {
+            display: block;
+        }
+    }
+
+    /* ── Header ─────────────────────────────────────────────────────────────────────────────── */
+
+    .site-header {
+        min-height: 88px;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+    }
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        min-width: 0;
+    }
+    .brand img {
+        width: 58px;
+        height: auto;
+    }
+    .brand-store {
+        padding-left: 18px;
+        border-left: 1px solid var(--border);
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 1.2;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .account-link {
+        margin-left: auto;
+        border-radius: 999px;
+        display: flex;
+        transition: box-shadow 0.18s ease;
+    }
+    .account-link:hover {
+        box-shadow: 0 0 0 4px var(--control-hover);
+    }
+    .account-link[aria-current="page"] {
+        box-shadow:
+            0 0 0 2px var(--page-background),
+            0 0 0 4px var(--yellow);
+    }
+
+    /* ── Type ───────────────────────────────────────────────────────────────────────────────── */
+
+    /* The heavy italic display face, for the few moments that carry the brand. */
+    .display {
+        font-size: clamp(48px, 8vw, 80px);
+        line-height: 0.95;
+        font-weight: 800;
+        font-style: italic;
+        letter-spacing: -0.035em;
+    }
+    .display em {
+        position: relative;
+        z-index: 0;
+        font-style: inherit;
+    }
+    .display em::after {
+        content: "";
+        position: absolute;
+        bottom: 0.06em;
+        left: 0;
+        width: 100%;
+        height: 0.2em;
+        background: var(--display-underline);
+        z-index: -1;
+        transform: rotate(-2deg);
+    }
+    .page-title {
+        font-size: 28px;
+        line-height: 1.15;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+    }
+    .section-title {
+        font-size: 20px;
+        line-height: 1.25;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+    }
+    .lede {
+        font-size: 18px;
+        line-height: 1.5;
+        color: var(--secondary);
+        max-width: 60ch;
+    }
+    .muted {
+        color: var(--secondary);
+    }
+    .small {
+        font-size: 14px;
+    }
+    .text-link {
+        font-weight: 500;
+        text-decoration: underline;
+        text-decoration-color: var(--link-underline);
+        text-underline-offset: 4px;
+    }
+    .text-link:hover {
+        text-decoration-color: currentColor;
+    }
+    .mono {
+        font-family: var(--mono);
+        font-size: 0.9em;
+        overflow-wrap: anywhere;
+    }
+
+    /* ── Buttons ─────────────────────────────────────────────────────────────────────────────── */
+
+    .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        min-height: 40px;
+        padding: 8px 16px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 1.2;
+        white-space: nowrap;
+        transition:
+            background-color 0.18s ease,
+            border-color 0.18s ease,
+            transform 0.18s ease;
+    }
+    .button:disabled,
+    .button[aria-disabled="true"] {
+        cursor: default;
+        opacity: 0.5;
+    }
+    .button-primary {
+        background: var(--primary-background);
+        color: var(--primary-foreground);
+    }
+    .button-primary:not(:disabled):hover {
+        background: var(--primary-hover);
+    }
+    .button-secondary {
+        background: var(--surface);
+        border-color: var(--border-strong);
+    }
+    .button-secondary:not(:disabled):hover {
+        background: var(--control-hover);
+    }
+    .button-danger {
+        background: var(--surface);
+        border-color: var(--border-strong);
+        color: var(--danger);
+    }
+    .button-danger:not(:disabled):hover {
+        background: var(--danger);
+        border-color: var(--danger);
+        color: var(--surface);
+    }
+    .button-quiet {
+        padding-inline: 10px;
+        color: var(--secondary);
+    }
+    .button-quiet:not(:disabled):hover {
+        background: var(--control-hover);
+        color: var(--page-foreground);
+    }
+    /* The one large call to action on a page, at gotpkg.dev's size. */
+    .button-large {
+        min-height: 53px;
+        padding: 14px 24px;
+        font-size: 16px;
+    }
+    .button-large:not(:disabled):hover {
+        transform: translateY(-2px);
+    }
+
+    /* ── Forms ───────────────────────────────────────────────────────────────────────────────── */
+
+    .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .field-label {
+        font-size: 14px;
+        font-weight: 600;
+    }
+    .field-description {
+        font-size: 14px;
+        color: var(--secondary);
+    }
+    .field-error {
+        font-size: 14px;
+        color: var(--danger);
+    }
+    .input {
+        width: 100%;
+        min-height: 40px;
+        padding: 8px 12px;
+        border: 1px solid var(--border-strong);
+        border-radius: 6px;
+        background: var(--surface);
+        font-size: 16px;
+        line-height: 1.3;
+    }
+    .input:focus-visible {
+        outline-offset: 1px;
+    }
+    .input[aria-invalid="true"] {
+        border-color: var(--danger);
+    }
+    .input:disabled {
+        opacity: 0.6;
+    }
+    .input-code {
+        font-family: var(--mono);
+        letter-spacing: 0.2em;
+        max-width: 12ch;
+    }
+    .choice {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 15px;
+    }
+    .choice input {
+        width: 18px;
+        height: 18px;
+        margin: 0;
+        accent-color: var(--primary-background);
+    }
+    fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        min-width: 0;
+    }
+    legend {
+        padding: 0;
+    }
+
+    /* ── Notices ─────────────────────────────────────────────────────────────────────────────── */
+
+    .notice {
+        padding: 12px 16px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--surface);
+        font-size: 15px;
+        line-height: 1.45;
+    }
+    .notice-success {
+        border-color: color-mix(in srgb, var(--success) 35%, transparent);
+        background: var(--success-surface);
+        color: var(--success);
+    }
+    .notice-danger {
+        border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+        background: var(--danger-surface);
+        color: var(--danger);
+    }
+    .notice-brand {
+        border-color: transparent;
+        background: var(--yellow);
+        color: var(--ink);
+    }
+
+    /* ── Boxes: GitHub-style bordered lists with an optional header row ──────────────────────── */
+
+    .box {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--surface);
+        overflow: hidden;
+    }
+    .box-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        background: var(--surface-sunken);
+        border-bottom: 1px solid var(--border);
+        font-size: 14px;
+        font-weight: 600;
+    }
+    .box-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 16px;
+        padding: 14px 16px;
+    }
+    .box-row + .box-row {
+        border-top: 1px solid var(--border);
+    }
+    .box-body {
+        padding: 16px;
+    }
+    .box-danger {
+        border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+    }
+    .box-empty {
+        padding: 24px 16px;
+        color: var(--secondary);
+        text-align: center;
+    }
+    .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 8px;
+        border: 1px solid var(--border-strong);
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.6;
+        color: var(--secondary);
+        white-space: nowrap;
+    }
+    .badge-brand {
+        border-color: transparent;
+        background: var(--yellow);
+        color: var(--ink);
+    }
+    .badge-danger {
+        border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+        color: var(--danger);
+    }
+    .facts {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 6px 20px;
+        font-size: 14px;
+    }
+    .facts dt {
+        color: var(--secondary);
+    }
+
+    /* ── Avatars ─────────────────────────────────────────────────────────────────────────────── */
+
+    .avatar {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        border-radius: 999px;
+        overflow: hidden;
+        background: var(--yellow);
+        color: var(--ink);
+        font-weight: 600;
+        line-height: 1;
+        user-select: none;
+    }
+    .avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    /* ── Settings: a side list of pages beside the current one ───────────────────────────────── */
+
+    .settings {
+        display: grid;
+        grid-template-columns: 232px minmax(0, 1fr);
+        gap: 48px;
+        align-items: start;
+        padding-block: 24px 64px;
+    }
+    .settings-nav {
+        position: sticky;
+        top: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+    .settings-nav h2 {
+        margin-bottom: 6px;
+        padding-inline: 10px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--secondary);
+    }
+    .settings-nav ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .settings-nav a,
+    .settings-nav button {
+        display: flex;
+        width: 100%;
+        padding: 7px 10px;
+        border: 0;
+        border-radius: 6px;
+        background: none;
+        font-size: 15px;
+        text-align: left;
+    }
+    .settings-nav a:hover,
+    .settings-nav button:hover {
+        background: var(--control-hover);
+    }
+    .settings-nav a[aria-current="page"] {
+        background: var(--control-hover);
+        font-weight: 600;
+    }
+    .settings-nav a[aria-current="page"]::before {
+        content: "";
+        width: 4px;
+        margin: 2px 10px 2px -4px;
+        border-radius: 2px;
+        background: var(--yellow);
+    }
+    .settings-content {
+        display: flex;
+        flex-direction: column;
+        gap: 40px;
+        min-width: 0;
+    }
+    .settings-heading {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--border);
+    }
+    .settings-section {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+    @media (max-width: 860px) {
+        .settings {
+            grid-template-columns: 1fr;
+            gap: 28px;
+        }
+        .settings-nav {
+            position: static;
+            flex-direction: row;
+            flex-wrap: wrap;
+            gap: 16px 28px;
+        }
+    }
+
+    /* ── Single-purpose pages: signing in, joining, consent ─────────────────────────────────── */
+
+    .entry {
+        width: min(440px, calc(100% - 40px));
+        margin: 32px auto 64px;
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+    }
+    .entry-card {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        padding: 28px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--surface);
+    }
+    .divider {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 13px;
+        color: var(--secondary);
+    }
+    .divider::before,
+    .divider::after {
+        content: "";
+        flex: 1;
+        border-top: 1px solid var(--border);
+    }
+
+    /* ── Dialogs ─────────────────────────────────────────────────────────────────────────────── */
+
+    dialog.confirm {
+        width: min(480px, calc(100% - 40px));
+        padding: 24px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--surface);
+        color: var(--page-foreground);
+        box-shadow: 0 24px 60px rgb(0 0 0 / 0.25);
+    }
+    dialog.confirm::backdrop {
+        background: rgb(22 22 25 / 0.45);
+    }
+
+    .site-footer {
+        margin-top: auto;
+        padding-block: 28px;
+        font-size: 13px;
+        color: var(--secondary);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+
+    /* React Aria's dialog panel and the photo crop's sliders. */
+    .confirm-panel {
+        padding: 24px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--surface);
+        color: var(--page-foreground);
+        box-shadow: 0 24px 60px rgb(0 0 0 / 0.25);
+    }
+    .crop-track {
+        position: relative;
+        height: 24px;
+        width: 100%;
+    }
+    .crop-track::before {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        top: 50%;
+        height: 4px;
+        transform: translateY(-50%);
+        border-radius: 999px;
+        background: var(--border);
+    }
+    .crop-thumb {
+        top: 50%;
+        width: 20px;
+        height: 20px;
+        border: 2px solid var(--page-foreground);
+        border-radius: 999px;
+        background: var(--yellow);
+    }
+    .crop-thumb[data-focus-visible] {
+        outline: 3px solid var(--focus);
+        outline-offset: 2px;
     }
 }

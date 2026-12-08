@@ -1,3 +1,4 @@
+import { cf, finalize } from "@astrojs/cloudflare/fetch";
 import { createStoreApp } from "@gotpkg/store-api";
 import { workersStoreContext } from "@gotpkg/store-api/workers";
 import type { StoreConfig, StoreContext } from "@gotpkg/store-core";
@@ -11,8 +12,8 @@ import {
 import { createEmailSender } from "#email-sender";
 import { createNotificationDelivery } from "#notification-delivery";
 
-import type { StoreInfo } from "../pages/page-context";
-import { renderPage } from "../pages/render";
+import type { StoreInfo } from "../runtime/page-context";
+import { renderPage } from "../runtime/render";
 
 const CLIENT_ADDRESS = "cf-connecting-ip";
 
@@ -78,16 +79,20 @@ export async function serve(request: Request, env: Env, ctx: ExecutionContext): 
         return api.fetch(request, undefined, ctx);
     }
     const clientAddress = request.headers.get(CLIENT_ADDRESS);
-    return renderPage(request, {
-        fetchApi: async inner => {
-            // The API's rate limits count the visitor, not the Worker.
-            if (clientAddress !== null) {
-                inner.headers.set(CLIENT_ADDRESS, clientAddress);
-            }
-            return api.fetch(inner, undefined, ctx);
+    return renderPage(
+        request,
+        {
+            fetchApi: async inner => {
+                // The API's rate limits count the visitor, not the Worker.
+                if (clientAddress !== null) {
+                    inner.headers.set(CLIENT_ADDRESS, clientAddress);
+                }
+                return api.fetch(inner, undefined, ctx);
+            },
+            store: storeInfo(context.config),
         },
-        store: storeInfo(context.config),
-    });
+        { before: state => cf(state, env, ctx), finish: finalize },
+    );
 }
 
 /** The cron trigger: deliver queued notifications, then expire and delete what is due. */

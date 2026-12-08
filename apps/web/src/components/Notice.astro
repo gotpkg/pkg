@@ -1,0 +1,19 @@
+---
+/**
+ * A message about the page's state. Success and brand notices are a polite status; a danger
+ * notice is an alert, announced at once.
+ */
+interface Props {
+    tone?: "neutral" | "success" | "danger" | "brand";
+    class?: string;
+}
+
+const { tone = "neutral", class: className } = Astro.props;
+---
+
+<div
+    class:list={["notice", tone !== "neutral" && `notice-${tone}`, className]}
+    role={tone === "danger" ? "alert" : tone === "success" ? "status" : undefined}
+>
+    <slot />
+</div>

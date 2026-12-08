@@ -7,7 +7,7 @@ title: Run a Personal App Store
 
 ## What it does
 
-A personal app store is a private website and service you host at your own domain, such as `https://pkg.example.com`, for the iOS apps you build. People you invite by email sign in, browse your apps, and install them over the air on iPhones registered with your Apple developer account. The pkg iOS app connects to the store, tells members about new builds, and asks iOS to install them. On your Mac, `pkg store publish` builds, signs and uploads each app, as [Publish iOS Apps](publishing-ios-apps.md) explains.
+A personal app store is a private website and service you host at your own domain, such as `https://pkg.example.com`, for the iOS apps you build. People you invite by email sign in to the website, get the pkg iOS app there, and in pkg browse your apps and install them over the air on iPhones registered with your Apple developer account. pkg also tells members about new builds. The website is where members manage their account and where administrators run the store. On your Mac, `pkg store publish` builds, signs and uploads each app, as [Publish iOS Apps](publishing-ios-apps.md) explains.
 
 Two separate permissions decide who can use a build. The store decides who may see and download it: members only, and nobody becomes a member without an invitation. Apple decides which iPhones may install and run it: only devices listed in the build's provisioning profile. A store account never makes an app installable on an iPhone your Apple account has not registered.
 
@@ -95,7 +95,7 @@ Members install pkg from your website. Each operator signs pkg with their own te
 3. Sign in from the Mac with `pkg store login https://pkg.example.com`.
 4. In `apps/apple`, run `pkg store publish --team ABCDE12345 --dry-run` with your team ID, then the same command without `--dry-run`. The directory's `pkg-store.toml` generates the Xcode workspace and archives the `Pkg` scheme; [Publish iOS Apps](publishing-ios-apps.md) explains the rest.
 
-Once a build with that team and bundle identifier is current, the website offers it to every signed-in member.
+Once a build with that team and bundle identifier is current, the website's home page offers it to every signed-in member.
 
 ### Invite members
 
@@ -121,12 +121,12 @@ Send new members these steps, or go through them together.
 1. Open the invitation email within 7 days and follow its link. Enter your name and, if you like, a profile image cropped to a square. You are now signed in on the website.
 2. Optionally add a passkey, or a password with an authenticator app, in your account settings. A link sent to your email address always works for signing in as well.
 3. Send the operator your iPhone's UDID and wait until they tell you a build of pkg covers it. pkg needs iOS 27.0 or later.
-4. On the iPhone, open the store's address in Safari, sign in, and install pkg. iOS asks you to confirm. If iOS says the app needs Developer Mode when you open it, turn it on in Settings > Privacy & Security > Developer Mode; the iPhone restarts and asks you to confirm.
+4. On the iPhone, open the store's address in Safari, sign in, and install pkg from the home page. iOS asks you to confirm. If iOS says the app needs Developer Mode when you open it, turn it on in Settings > Privacy & Security > Developer Mode; the iPhone restarts and asks you to confirm.
 5. Back on the store's website in Safari, follow the link that connects pkg. pkg opens and shows the store's address; check that it is the store you expect and confirm. If the link does not open pkg, type the address into pkg instead.
 6. Sign in when pkg asks. The store's sign-in page opens inside pkg: use your passkey, your password and authenticator code, or an emailed link, then allow pkg to access your account. A link you open from Mail returns you to the same sign-in.
 7. Allow notifications if you want to hear about new builds. pkg works without them.
 
-After that, members choose an app in pkg or on the website and request installation. pkg hands the request to iOS and shows it as requested, because iOS reports nothing back about the installation. An app that embeds the update SDK reports its running build the next time it opens, and the store then shows that the build ran.
+After that, members choose an app in pkg and request installation. pkg hands the request to iOS and shows it as requested, because iOS reports nothing back about the installation. An app that embeds the update SDK reports its running build the next time it opens, and the store then shows that the build ran. Members see those launch reports, and can delete them, in their account settings on the website.
 
 A member who lost the invitation enters their address on the sign-in page and gets a sign-in link, valid for 10 minutes, that accepts the invitation the same way. An expired invitation link offers to send a new one while the address is still on the list.
 
@@ -150,7 +150,7 @@ Sam accepts the invitation and sends Alex their iPhone's UDID. Alex registers it
 ### Supported iOS versions
 
 - pkg supports every public iOS release from 27.0 through the newest 27.x. Betas and release candidates are outside that range. iOS refuses to install pkg on anything older, and the website says so before offering it. iOS 28 and later are not blocked, but they are unsupported until a later pkg release verifies them.
-- The apps you publish keep their own minimum iOS versions. A member whose iPhone cannot run pkg can still install them from the website.
+- The apps you publish keep their own minimum iOS versions, but members install them only through pkg, so a member whose iPhone cannot run iOS 27 cannot install anything from the store. The website tells such an iPhone so.
 - The update SDK has its own range, iOS 17 and later; see [Add In-App Updates](adding-in-app-updates.md).
 
 <!-- device-evidence: Over-the-air installation and in-app updates on iOS 27.0 are verified on a simulator only. -->
@@ -170,7 +170,7 @@ Sam accepts the invitation and sends Alex their iPhone's UDID. Alex registers it
 ### Notifications
 
 - Publishing a new build queues one notification for each member who turned them on. The store retries temporary failures with growing delays, drops subscriptions Apple reports as invalid, for example after pkg is deleted, and lists permanent failures for administrators on the website. A notification can arrive more than once, and Apple accepting it does not mean the iPhone showed it.
-- The receipt from `pkg store publish` reports the notification state. A delivery failure never undoes the publication: members still find the build in pkg and on the website.
+- The receipt from `pkg store publish` reports the notification state. A delivery failure never undoes the publication: members still find the build in pkg.
 - When pkg cannot subscribe an iPhone, it says why. The usual causes are a push key from another team, a key limited to the other push environment, or a `STORE_PKG_BUNDLE_ID` that differs from the bundle identifier you built pkg with. Browsing and installation keep working.
 
 ### Backups and restore

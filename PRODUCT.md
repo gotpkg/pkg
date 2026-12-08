@@ -10,7 +10,7 @@ web, ios
 
 People who want one place to install and manage their apps, system packages, and developer tools. The public website at gotpkg.dev introduces the CLI; its documentation supports daily use.
 
-The personal app store has two other audiences. Its operator, a developer with a paid Apple developer account, publishes their own iOS apps from the terminal. The people they invite, often family and friends whose iPhones the operator has registered, install and update those apps from the store's private website and the pkg iOS app.
+The personal app store has two other audiences. Its operator, a developer with a paid Apple developer account, publishes their own iOS apps from the terminal. The people they invite, often family and friends whose iPhones the operator has registered, get the pkg iOS app from the store's private website and install and update those apps in it.
 
 ## Product Purpose
 
@@ -32,7 +32,7 @@ Current behavior is owned by README.md and crates/pkg/docs/{cli,setup,packages}.
 
 The website uses the local content-website template's Astro, React/Redact, Tailwind and Cloudflare stack. Starlight provides documentation under /docs. Its production domain is gotpkg.dev. The site's Worker replaces the temporary installer Worker only after an explicitly approved deployment and verification.
 
-The store's own website is a separate, authenticated TanStack Start app (`apps/web/`) at each operator's domain; Mark's is pkg.malstrom.me. It shows nothing to visitors who are not signed in beyond its sign-in pages. The pkg iOS app (`apps/apple/`) supports iOS 27.0 through the newest 27.x release. Their behavior is owned by `apps/web/README.md`, `apps/apple/README.md`, `services/api/README.md` and the guides in `guides/`.
+The store's own website (`apps/web/`) is a separate, authenticated Astro site at each operator's domain, built with the same Astro, Redact and Tailwind stack and visual language as gotpkg.dev; Mark's is pkg.malstrom.me. It shows nothing to visitors who are not signed in beyond its sign-in pages. Signed in, it offers pkg and the member's account settings, plus the store's administration for administrators; it lists no apps for members. The pkg iOS app (`apps/apple/`) supports iOS 27.0 through the newest 27.x release. Their behavior is owned by `apps/web/README.md`, `apps/apple/README.md`, `services/api/README.md` and the guides in `guides/`.
 
 ## Brand Commitments
 

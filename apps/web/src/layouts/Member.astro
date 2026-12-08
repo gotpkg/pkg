@@ -1,0 +1,48 @@
+---
+import logoDark from "../assets/pkg-logo-dark-mode.svg";
+import logoLight from "../assets/pkg-logo-light-mode.svg";
+import Avatar from "../components/Avatar.astro";
+import Page from "./Page.astro";
+
+/**
+ * A signed-in page: the store's name beside pkg's logo, which leads home, and the member's photo
+ * or initials, which open their account settings.
+ */
+interface Props {
+    title: string;
+}
+
+const { title } = Astro.props;
+const { store } = Astro.locals.page;
+const member = Astro.locals.member;
+---
+
+<Page title={title}>
+    <header class="site-header wrap">
+        <a class="brand" href="/">
+            <img alt="pkg" class="logo-light" height="36" src={logoLight.src} width="58" />
+            <img alt="pkg" class="logo-dark" height="36" src={logoDark.src} width="58" />
+            <span class="brand-store">{store.name}</span>
+        </a>
+        {member === null ? null : (
+            <a
+                aria-current={Astro.url.pathname === "/settings" ? "page" : undefined}
+                class="account-link"
+                href="/settings"
+                title="Account settings"
+            >
+                <span class="sr-only">Account settings for {member.name}</span>
+                <Avatar
+                    decorative
+                    imageUrl={member.imageUrl}
+                    initials={member.initials}
+                    name={member.name}
+                    size={40}
+                />
+            </a>
+        )}
+    </header>
+    <main class="wrap flex-1" id="main">
+        <slot />
+    </main>
+</Page>
