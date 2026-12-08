@@ -2,7 +2,7 @@
 id: proposal.0008
 title: Personal App Store
 authors: [Mark Malstrom]
-status: awaiting-implementation
+status: returned-for-revisions
 pull-request: https://github.com/gotpkg/pkg/pull/19
 issues: []
 supersedes: []
@@ -22,7 +22,7 @@ Mark's roommate's Tailstore design already describes the useful workflow: archiv
 
 Workers and Docker are both complete deployment choices. Authentication, catalog behavior, and the native app must not depend on which one an operator chooses.
 
-Mark also wants each of his apps to take part in its own updates: notice a newer build while open, offer it in place, request installation, and report the build that is actually running. Kyle Hughes's InternalAppUpdates demonstrates that behavior for statically hosted builds. Other operators may not want to add code to their apps, so the store must remain complete for apps that never embed an SDK.
+Mark also wants each of their apps to take part in its own updates: notice a newer build while open, offer it in place, request installation, and report the build that is actually running. Kyle Hughes's InternalAppUpdates demonstrates that behavior for statically hosted builds. Other operators may not want to add code to their apps, so the store must remain complete for apps that never embed an SDK.
 
 ## Domain grounding
 
@@ -37,6 +37,7 @@ Mark also wants each of his apps to take part in its own updates: notice a newer
 - [APNs requires HTTP/2 and TLS](https://developer.apple.com/documentation/usernotifications/setting-up-a-remote-notification-server). Cloudflare lists [`node:http2` as a nonfunctional stub](https://developers.cloudflare.com/workers/runtime-apis/nodejs/); [workerd issue 4841](https://github.com/cloudflare/workerd/issues/4841) contains mixed production-fetch reports. [Cloudflare Containers](https://developers.cloudflare.com/containers/) run a full Node runtime alongside Workers and require Workers Paid. The human selected a bundled Container for this transport.
 - Apple's [keychain access groups](https://developer.apple.com/documentation/security/sharing-access-to-keychain-items-among-a-collection-of-apps) let apps signed by one development team share keychain items without user interaction. Any app in a group can read every item in it; apps from another team cannot join. A server cannot learn the calling bundle identifier from a shared bearer credential.
 - Apple's [Xcode requirements](https://developer.apple.com/xcode/system-requirements/) list Xcode 27.2, the version installed on this Mac, as building for iOS 15 through 27 and running Simulator and on-device debugging for iOS 17 and later. One toolchain therefore covers every version this proposal supports. Apple's major versions went from 18 to 26, so iOS 17 and later means majors 17, 18, 26, and 27. iOS cannot be downgraded on a device, so a phone already past 27.0 cannot test 27.0.
+- [TanStack Redact](https://tanstack.com/redact/latest/docs/overview) replaces React and React DOM with a smaller runtime that renders synchronously. Its `nano` preset turns off every optional feature, and each island turns back on what it needs; `gotpkg.dev` already builds its Astro islands this way. Under Redact 0.3.1, React Aria Components' collection components (tabs, menus, list boxes, selects, tables) crash on mount, because they render through a portal into React Aria's own document ([TanStack/redact#163](https://github.com/TanStack/redact/issues/163), open).
 
 ### Relevant constraints and principles
 
@@ -71,7 +72,7 @@ One pkg repository ships the CLI, iOS client, web app, service, and container im
 ```text
 Mac or CI -> pkg store publish -> private artifact and catalog -> notification
 Recipient -> authenticated website -> install pkg -> connect and sign in
-pkg or website -> artifact-scoped grant -> iOS installation confirmation
+pkg -> artifact-scoped grant -> iOS installation confirmation
 SDK app -> pkg's shared update credential -> update check -> grant -> launch report
 ```
 
@@ -94,17 +95,17 @@ An app opts into self-updates by embedding the `PkgAppUpdates` Swift package. No
 
 ### Repository and runtime boundaries
 
-Follow the templates' composition layout: `apps/web/` contains the TanStack Start app, `services/api/` contains the Hono/OpenAPI server, `packages/store-core/` contains portable TypeScript domain operations, and `apps/server/` contains the Node harness and reusable Node APNs sender. Workers composition belongs to the web app's Worker entry. `apps/apple/` and `packages/apple/` follow the Apple template's Tuist shell and feature-package layout. The SDK lives in `packages/apple/PkgAppUpdates/`; a repository-root `Package.swift` exposes only its library product so other apps can depend on `github.com/gotpkg/pkg` through Swift Package Manager.
+Follow the templates' composition layout, with an Astro website in place of their TanStack Start app: `apps/web/` contains the website, `services/api/` contains the Hono/OpenAPI server, `packages/store-core/` contains portable TypeScript domain operations, and `apps/server/` contains the Node harness and reusable Node APNs sender. Workers composition belongs to the web app's Worker entry. `apps/apple/` and `packages/apple/` follow the Apple template's Tuist shell and feature-package layout. The SDK lives in `packages/apple/PkgAppUpdates/`; a repository-root `Package.swift` exposes only its library product so other apps can depend on `github.com/gotpkg/pkg` through Swift Package Manager.
 
-Use React, TanStack Router/Start/Query, React Aria, Tailwind, Zod, Hono, Hey API, Drizzle, and Better Auth from the standard stack. Swift uses UIKit/Cider composition with SwiftUI content, Observation, Swift Concurrency, URLSession, and Swift OpenAPI Generator. pkg's deployment target is iOS 27.0, as in the supplied template; [Supported iOS versions](#supported-ios-versions) defines the tested range. Do not add a macOS app merely because the template contains one.
+The website uses Astro, with TanStack Redact in place of React and React DOM, React Aria Components through Redact for headless controls, and Tailwind, as `gotpkg.dev` does, and it shares that site's visual language. The service uses Zod, Hono, Hey API, Drizzle, and Better Auth from the standard stack. Swift uses UIKit/Cider composition with SwiftUI content, Observation, Swift Concurrency, URLSession, and Swift OpenAPI Generator. pkg's deployment target is iOS 27.0, as in the supplied template; [Supported iOS versions](#supported-ios-versions) defines the tested range. Do not add a macOS app merely because the template contains one.
 
 The core owns catalog rules, publication transitions, download grants, permissions, and notification jobs. It takes explicit persistence, artifact-storage, clock, and notification-delivery dependencies. It imports neither `cloudflare:*` nor Node runtime modules and reads no ambient environment. The shared API composes core operations and Better Auth; runtime adapters own D1 versus SQLite, R2 versus filesystem/S3, server startup, and scheduling. Keep application behavior in shared code rather than duplicate Worker and Node routes.
 
-The web server mounts `/api` and `/dl` before handing page requests to TanStack Start. SSR and browser clients use the same contract and origin; native and Rust clients are generated from the canonical OpenAPI document. Stream binary requests at the transport boundary rather than converting them into generated-client byte arrays. Use one root pnpm workspace and lockfile for these TypeScript members and the existing `site/`, preserving the site's resolved dependencies and behavior during the move.
+The web server mounts `/api` and `/dl` before handing page requests to Astro. Astro renders every page on the server and calls the shared API in-process, through the same contract, with the visitor's session; browser code calls it at the same origin. Native and Rust clients are generated from the canonical OpenAPI document. Stream binary requests at the transport boundary rather than converting them into generated-client byte arrays. Use one root pnpm workspace and lockfile for these TypeScript members and the existing `site/`, preserving the site's resolved dependencies and behavior during the move.
 
 Use [Remix `node-fetch-server`](https://github.com/remix-run/remix/tree/main/packages/node-fetch-server) for the Node Request/Response bridge and its file-storage utilities where they meet the streaming contract. [Remix `file-storage-s3`](https://github.com/remix-run/remix/tree/main/packages/file-storage-s3) supports streaming writes, but its inspected `get()` buffers the entire object; it must not serve IPA downloads. Ranged R2 reads use the binding, filesystem reads use lazy streams, and S3 reads use signed streaming GET/HEAD requests. Supplement the package only at the missing range/multipart boundary, using its underlying `aws4fetch` signing rather than implementing SigV4.
 
-[Pitlane packages](https://github.com/pitlane-tools/pitlane/tree/main/packages) are the next source for genuine gaps. Their Remix UI and data-table packages do not replace TanStack or Drizzle. `vite-plugin-fetch-server` is useful only for a standalone development Fetch entry; omit it where TanStack or Cloudflare already owns that entry. Do not introduce a second asset pipeline beside TanStack's. Pin compatible published packages and keep Better Auth's plugins on the same version; upgrading the unrelated template stack is outside this change.
+[Pitlane packages](https://github.com/pitlane-tools/pitlane/tree/main/packages) are the next source for genuine gaps. Their Remix UI and data-table packages do not replace Astro or Drizzle. `vite-plugin-fetch-server` is useful only for a standalone development Fetch entry; omit it where Astro or Cloudflare already owns that entry. Do not introduce a second asset pipeline beside Astro's. Pin compatible published packages and keep Better Auth's plugins on the same version; upgrading the unrelated template stack is outside this change.
 
 ### Private membership and authentication
 
@@ -144,7 +145,7 @@ The CLI uses the same hosted login in the system browser with a registered loopb
 
 ### Catalog, publication, and installation
 
-Members can find apps, inspect descriptions and release notes, see version/build numbers, minimum OS, publication time, artifact size, signing mode, and actual provisioning expiry. They can select the current build or inspect retained build history. Withdrawn and expired artifacts are not offered for new installation. Retaining history does not promise that every older build can safely replace newer app data.
+In pkg, members can find apps, inspect descriptions and release notes, see version/build numbers, minimum OS, publication time, artifact size, signing mode, and actual provisioning expiry. They can select the current build or inspect retained build history. Withdrawn and expired artifacts are not offered for new installation. Retaining history does not promise that every older build can safely replace newer app data. The website has no catalog; [Website](#website) describes what it offers.
 
 An application is identified within the store by signing-team identity and bundle identifier. Version and build are release metadata, not a unique file key. The store refuses a different artifact for an equivalent version/build pair of the same app, including after withdrawal, and refuses a version/build that is not newer than the app's newest published one. `pkg store publish` checks both before upload. Version and build values have one to three numeric components, compared version first, with missing components treated as zero. Normal publication selects the new artifact as current, with the previously observed current artifact ID as a compare-and-set precondition. A concurrent change returns a conflict and leaves the upload staged, with no publication or notification, until the publisher explicitly retries against the new state. Timestamps and lexical version sorting never decide the winner. Publishing bytes already present with identical metadata returns the existing artifact without changing the current selection or sending a duplicate notification. Reusing an idempotency key for different content is a conflict.
 
@@ -160,7 +161,7 @@ Implement GET/HEAD, content length, single byte ranges with 206, and unsatisfiab
 
 The website offers pkg's own operator-signed IPA through this same path after login. After installation, it offers a connection link back to this service; if the app is already present, that link configures it without another install. pkg itself appears in the catalog and can request its own newer build through the same system handoff. There is no public bootstrap exception for its IPA.
 
-The website and native app can request installation and explain what the recipient must do in iOS. They report a handoff or request, never successful installation based on a link opening or server download. For an app that embeds the SDK, including pkg, a later launch report of the requested build lets the store show that the build ran. For any other app, the state remains requested. pkg cannot silently update or remove another app, or guarantee that a same-bundle-ID replacement preserves data across signing or CloudKit changes. For an unsupported browser, unavailable handler, expired profile, or expired grant, present a recovery path without deleting the existing app.
+pkg can request installation of any available build, and the website can request installation of pkg itself; both explain what the recipient must do in iOS. They report a handoff or request, never successful installation based on a link opening or server download. For an app that embeds the SDK, including pkg, a later launch report of the requested build lets the store show that the build ran. For any other app, the state remains requested. pkg cannot silently update or remove another app, or guarantee that a same-bundle-ID replacement preserves data across signing or CloudKit changes. For an unsupported browser, unavailable handler, expired profile, or expired grant, present a recovery path without deleting the existing app.
 
 ### Upgrading copies installed outside the store
 
@@ -170,7 +171,22 @@ Without the SDK, the store cannot see which build a member has. The catalog show
 
 Publishing compares each new artifact with the app's previous current artifact. A change to the iCloud container identifiers, the iCloud environment, the push environment, app groups, keychain access groups, or associated domains is refused unless the publisher explicitly allows it and the release notes explain it. The catalog then tells members what the change affects, for example that data synced in the previous iCloud environment will not appear. For an app that uses iCloud, `pkg-store.toml` must name the iCloud environment, Development or Production, because a copy installed from Xcode with development signing uses Development and the exported build must match it to keep showing synced data. pkg never chooses it.
 
-Administrators can see which registered devices each build's profile covers. The store has no way to link a member to a device, so a member whose iPhone a build does not cover finds out when iOS refuses the installation; the catalog says that this is the likely cause and that the operator must register the device and publish a new build.
+Administrators can see on the website which registered devices each build's profile covers. The store has no way to link a member to a device, so a member whose iPhone a build does not cover finds out when iOS refuses the installation; pkg's catalog says that this is the likely cause and that the operator must register the device and publish a new build.
+
+### Website
+
+The website gets pkg onto a member's iPhone and lets administrators run the store; members browse, inspect, and install apps in pkg. Visitors who are not signed in see only the sign-in, joining, and password-reset pages. OAuth consent for pkg and the command line is also a website page.
+
+After sign-in, the website's home offers pkg's current build and the connection link, as described above. pkg needs iOS 27 or later, so an iPhone that reports an older iOS is told that it cannot use the store instead of being offered pkg. Members whose iPhones cannot run iOS 27 cannot install apps from the store.
+
+One account area, reachable from every signed-in page, holds the member's name and profile image, sign-in methods, launch reports, which they can delete, and signing out. For administrators it also holds:
+
+- membership: the allow list, invitations, roles, and removal;
+- automation credentials for publishing;
+- notification deliveries that failed permanently or whose device token APNs invalidated;
+- each app's builds: withdrawing a build, making an available build current with the compare-and-set precondition described above, the registered devices each build's profile covers, and each member's latest reported build.
+
+The website lists no apps for members and requests installation of no app but pkg. The server renders every page and receives every form, so anything a member types counts even before scripts have loaded. Browser code runs only where a task needs it: passkey ceremonies, cropping a profile image, and copying text. Controls are native HTML unless one needs behavior HTML lacks; such a control uses a React Aria component that works under Redact. While TanStack/redact#163 is open, the website uses none of React Aria's collection components.
 
 ### Build, sign, and publish through pkg
 
@@ -226,13 +242,13 @@ The SDK checks when the app becomes active, when the app asks, and at a configur
 
 Installation is manual by default. When the app or person requests it, the SDK rechecks expiry, OS compatibility, and that the offer is still current. It then asks the server for a fresh grant for exactly that artifact and hands the resulting `itms-services` URL to iOS. The server refuses a grant for an artifact that is no longer current or eligible, and the SDK then refreshes its offer. Grants are created at request time, never during polling. In automatic mode, the SDK asks iOS to prompt at most once per store origin, bundle identifier, and artifact ID, persisted in the app's own defaults. It never prompts while inactive. Dismissal does not cause repeat prompts, and manual retry stays available. Before an automatic handoff, the SDK calls the app's optional preparation handler; if that handler fails or is cancelled, nothing is handed to iOS. A successful handoff means iOS accepted the URL, not that the app was installed.
 
-Unless the app turns reporting off, the SDK sends a launch report the first time each process becomes active and when its build differs from the last report, then at most once a day. The report contains a random installation ID created in the app's own container, plus the team, bundle identifier, version, build, and OS version. The ID is regenerated after reinstallation. Offline reports keep only the newest pending report. The store keeps the latest report per account and installation, with first and last seen times. Members see their own installations; administrators see each member's latest reported build per app. Records unseen for 180 days, and all records of a removed member, are deleted, and members can delete their own. A report shows only that a build ran, not that data was preserved. The SDK also exposes the running build's embedded provisioning expiry when the bundle contains a readable profile. It never forces an update, exits the app, or deletes data.
+Unless the app turns reporting off, the SDK sends a launch report the first time each process becomes active and when its build differs from the last report, then at most once a day. The report contains a random installation ID created in the app's own container, plus the team, bundle identifier, version, build, and OS version. The ID is regenerated after reinstallation. Offline reports keep only the newest pending report. The store keeps the latest report per account and installation, with first and last seen times. Members see their own installations on the website; administrators see each member's latest reported build per app there. Records unseen for 180 days, and all records of a removed member, are deleted, and members can delete their own. A report shows only that a build ran, not that data was preserved. The SDK also exposes the running build's embedded provisioning expiry when the bundle contains a readable profile. It never forces an update, exits the app, or deletes data.
 
 Integration helpers supply actions, availability, and enabled state for SwiftUI and UIKit; the app owns copy and appearance. Injectable loaders, clocks, installation handlers, prompt stores, and credential sources make the lifecycle testable without a device.
 
 ### Supported iOS versions
 
-pkg supports every public iOS release from 27.0.0 through the newest public 27.x release; betas and release candidates are not part of the range. Its deployment target is 27.0, so iOS refuses installation on anything older, and the website and catalog state that requirement before offering pkg. iOS 28 and later are not blocked, but they are unsupported until a later change verifies them.
+pkg supports every public iOS release from 27.0.0 through the newest public 27.x release; betas and release candidates are not part of the range. Its deployment target is 27.0, so iOS refuses installation on anything older. The website states that requirement before offering pkg, and tells an iPhone on an older iOS that it cannot use the store. iOS 28 and later are not blocked, but they are unsupported until a later change verifies them.
 
 The SDK supports every public release from iOS 17.0 through the newest public 27.x release, with a deployment target of 17.0. Apps that adopt it may target any version in that range.
 
@@ -294,7 +310,7 @@ A fresh operator can configure, deploy, sign pkg for their devices, publish it, 
 
 ## Scope
 
-- The Swift iOS client and authenticated web catalog, including private website bootstrap and configurable service connection.
+- The Swift iOS client and the authenticated website for getting pkg and administering the store, including private website bootstrap and configurable service connection.
 - The portable TypeScript core, shared API/authentication, Workers harness, Node/Docker harness, private storage, migrations, and operator setup.
 - Passkeys, magic links, and username/password with mandatory TOTP; the email allow list with invitations, its website and CLI management, secure client sessions, and scoped publishing credentials.
 - Upgrading copies installed outside the store: automatic build numbers, compatibility checks between consecutive builds, and catalog explanations.
@@ -325,7 +341,7 @@ A fresh operator can configure, deploy, sign pkg for their devices, publish it, 
 
 None are recorded in `policies/` or `decisions/`; both contain only their index README. The current vision's native-app exclusion and global mise/no-state language conflict with the requested expansion and are explicitly revised above when this proposal is implemented. Existing desktop safety and command contracts remain binding.
 
-Template sample choices are baseline implementation guidance, not new pkg policies. The human selected the three authentication alternatives, the email allow list with invitations managed on the website and through the CLI, the full CLI publishing path with automatic build numbers, notifications, the Cloudflare Container sender, an optional in-app update SDK for pkg and opted-in apps, pkg's shared sign-in as the SDK's authorization, launch reporting, pkg's support range of iOS 27.0.0 through the newest 27.x, and iOS 17 and later for the SDK. No new policy or decision record is created by this draft.
+Template sample choices are baseline implementation guidance, not new pkg policies. The human selected the three authentication alternatives, the email allow list with invitations managed on the website and through the CLI, the full CLI publishing path with automatic build numbers, notifications, the Cloudflare Container sender, an optional in-app update SDK for pkg and opted-in apps, pkg's shared sign-in as the SDK's authorization, launch reporting, pkg's support range of iOS 27.0.0 through the newest 27.x, and iOS 17 and later for the SDK. During review, the human chose a website limited to getting pkg and administering the store, built with Astro and Redact like `gotpkg.dev`, and iOS 27 or later for members. No new policy or decision record is created by this draft.
 
 ## Future directions
 
@@ -353,6 +369,8 @@ This proposal builds neither, because the feedback product does not exist yet. W
 - A login inside each SDK app: works across Apple teams, but asks people to sign in again in every app and needs a callback URL per app. The human chose pkg's shared sign-in.
 - An update secret compiled into each build: needs no pkg install, but anyone holding the IPA could check for and download private builds.
 - Requiring the SDK for every published app: simplifies installed-state reporting, but operators who do not want to change their apps could not use the store.
+- TanStack Start with React for the website: the first implementation used it. Most pages only read and save data, client-side form state lost text typed before hydration, and the public site already uses Astro with Redact. The human chose Astro and Redact during review.
+- A member catalog on the website as well as in pkg: would let an iPhone that cannot run pkg install apps, but duplicates pkg's catalog. The human chose a website for getting pkg and administration only, and iOS 27 or later for members.
 
 ## Open questions
 
