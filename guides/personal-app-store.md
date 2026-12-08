@@ -1,0 +1,214 @@
+---
+id: guide.personal-app-store
+title: Run a Personal App Store
+---
+
+# Run a Personal App Store
+
+## What it does
+
+A personal app store is a private website and service you host at your own domain, such as `https://pkg.example.com`, for the iOS apps you build. People you invite by email sign in, browse your apps, and install them over the air on iPhones registered with your Apple developer account. The pkg iOS app connects to the store, tells members about new builds, and asks iOS to install them. On your Mac, `pkg store publish` builds, signs and uploads each app, as [Publish iOS Apps](publishing-ios-apps.md) explains.
+
+Two separate permissions decide who can use a build. The store decides who may see and download it: members only, and nobody becomes a member without an invitation. Apple decides which iPhones may install and run it: only devices listed in the build's provisioning profile. A store account never makes an app installable on an iPhone your Apple account has not registered.
+
+The store runs on Cloudflare Workers, with D1, a private R2 bucket and a small Container that sends notifications, or as one Docker container with SQLite and a persistent volume behind an HTTPS proxy. Members, sign-in and the pkg app behave the same on both. The [store service contract](../services/api/README.md) says who may do what and how publication, download links and notifications behave; the [API reference](../services/api/openapi.json) lists every operation; the [website contract](../apps/web/README.md) and the [pkg app contract](../apps/apple/README.md) describe what members see and do.
+
+## How to use it
+
+### Before you start
+
+You need:
+
+- A paid Apple Developer Program membership. Apps install only on iPhones registered in it, at most 100 per product family per membership year, and disabling a device does not give its slot back.
+- A domain for the store, such as `pkg.example.com`, served over publicly trusted HTTPS. Its host name becomes the domain members' passkeys belong to, so pick one you will keep.
+- A [Resend](https://resend.com) account with a verified sending domain and an API key, for invitations and sign-in links.
+- An Apple Push Notification service authentication key (a `.p8` file) from the same Apple team, for new-build notifications.
+- A Mac with Xcode 27.2, or the later version pkg pins, to build and sign apps. The server needs neither macOS nor Xcode.
+- For Workers, a Cloudflare account on the Workers Paid plan, which Containers require. For Docker, a Linux host with persistent storage and ports 80 and 443 reachable from the internet.
+
+### Configure the store
+
+Both deployments read the same settings and report any missing or invalid one by name. The store's origin, its passkey domain and its sign-in callback addresses come only from these settings, never from request headers.
+
+| Setting                                                                                                           | Kind   | What it holds                                                                                                                                                                                                                                  |
+| ----------------------------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STORE_ORIGIN`                                                                                                    | public | The store's HTTPS origin, such as `https://pkg.example.com`. Its host is also the passkey domain and the sign-in issuer.                                                                                                                       |
+| `STORE_NAME`                                                                                                      | public | The name members see on the website, in emails and in pkg.                                                                                                                                                                                     |
+| `STORE_PKG_TEAM_ID`                                                                                               | public | The Apple team ID that signs your build of pkg. In-app updates work only for apps signed by this team.                                                                                                                                         |
+| `STORE_PKG_BUNDLE_ID`                                                                                             | public | The bundle identifier of your build of pkg, which notifications are addressed to. Bundle identifiers are unique across all Apple accounts, so choose one under a domain you control, such as `com.example.pkg`, instead of `dev.gotpkg.store`. |
+| `STORE_STORAGE`                                                                                                   | public | Where builds are kept: `r2` on Workers, `filesystem` or `s3` on Docker.                                                                                                                                                                        |
+| `STORE_AUTH_SECRET`                                                                                               | secret | A random value of at least 32 characters, such as the output of `openssl rand -base64 32`. It signs sessions and encrypts authenticator secrets in the database.                                                                               |
+| `STORE_ADMIN_EMAIL`                                                                                               | secret | The address of the first administrator.                                                                                                                                                                                                        |
+| `STORE_RESEND_API_KEY`, `STORE_EMAIL_FROM`                                                                        | secret | Your Resend API key, and the sender address on your verified domain.                                                                                                                                                                           |
+| `STORE_APNS_KEY_ID`, `STORE_APNS_TEAM_ID`, `STORE_APNS_PRIVATE_KEY`                                               | secret | The push key's ID, the team that owns it, and the full contents of its `.p8` file.                                                                                                                                                             |
+| `STORE_S3_ENDPOINT`, `STORE_S3_BUCKET`, `STORE_S3_REGION`, `STORE_S3_ACCESS_KEY_ID`, `STORE_S3_SECRET_ACCESS_KEY` | secret | Docker with `STORE_STORAGE=s3` only: a private bucket and a key that can read and write it.                                                                                                                                                    |
+| `STORE_DATA_DIR`                                                                                                  | Docker | The directory holding the SQLite database and, with `filesystem` storage, the builds. The image sets `/data`.                                                                                                                                  |
+| `PORT`                                                                                                            | Docker | The port the server listens on inside the container, 3000 by default.                                                                                                                                                                          |
+| `STORE_TRUSTED_PROXIES`                                                                                           | Docker | The addresses of your reverse proxy. The server believes `X-Forwarded-*` headers only from these addresses; left empty, it believes none.                                                                                                      |
+
+Create the push key for the push environment your build of pkg uses, or for both. A development export of pkg uses Apple's development environment and an ad hoc export uses production.
+
+### Deploy on Cloudflare Workers
+
+1. In a checkout of the pkg repository, run `mise run setup` once to install the toolchain.
+2. Add your domain to the Cloudflare account as a zone, if it is not there already. The deployment serves the store on the host of `STORE_ORIGIN` as the Worker's custom domain.
+3. Create a Cloudflare API token for the account that can edit Workers scripts, Workers routes on your domain's zone, D1, R2 and Containers.
+4. Put `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and the settings above in `.env.local` at the root of the checkout, which Git ignores, or in the environment. `STORE_WORKER_NAME` names the Worker, its D1 database and its R2 bucket, `pkg-store` unless you choose another name.
+5. Run `mise run store:deploy:check`. It validates the settings and the Worker upload and deploys nothing.
+6. Run `mise run store:deploy` and confirm. It creates the D1 database and the R2 bucket the first time, applies the database migrations, then deploys the Worker, its assets, its secrets and the notification Container together. The bucket stays private, with no public access and no `r2.dev` address: builds and profile images are served only through the store, which checks membership on every request. The Worker's scheduled handler sends queued notifications through the Container, which accepts requests only from the Worker and sends only to your pkg app.
+7. The deploy finishes by checking `https://pkg.example.com/api/health`, which reports the status `ok` and the version you deployed. The rest of the site shows only its sign-in pages until you sign in.
+
+`mise run store:deploy:preview` deploys a separate preview with its own Worker, database and bucket, named with `-preview`, at `https://<worker>-preview.<your subdomain>.workers.dev`, which must then be its `STORE_ORIGIN`. A preview never uses production's domain, database or bucket.
+
+### Deploy with Docker
+
+The image `ghcr.io/gotpkg/pkg-store` runs on amd64 and arm64 Linux as a non-root user. The example in `apps/server/compose.example.yaml` runs it behind Caddy, which obtains and renews the HTTPS certificate.
+
+1. On the host, copy `apps/server/compose.example.yaml` to `compose.yaml` and `apps/server/store.env.example` to `store.env`, in the same directory.
+2. Fill in `store.env` with the settings above. Use `STORE_STORAGE=filesystem` to keep builds on the volume, or `STORE_STORAGE=s3` with the S3 settings to keep them in a private bucket.
+3. In `compose.yaml`, replace `store.example.com` in the Caddyfile with the host of your `STORE_ORIGIN`, and point that host's DNS at the server. Only Caddy publishes ports, 80 and 443; the store listens on port 3000 inside the compose network.
+4. Replace `latest` in the store's image with the release you run, such as `ghcr.io/gotpkg/pkg-store:0.2.0`. Every pkg release publishes the image under its version.
+5. Leave `STORE_TRUSTED_PROXIES` as the example sets it, to Caddy's pinned address on the compose network. Add no other address: a client that reaches the store directly could then claim any host or protocol.
+6. Run `docker compose up -d`. The server applies database migrations before it accepts requests. Everything it keeps lives in the `store-data` volume mounted at `/data`: the database in `store.sqlite` and, with filesystem storage, the builds under `artifacts/`.
+7. Open `https://pkg.example.com/api/health`. It reports the status `ok` and the version you run.
+
+To upgrade, back up, change the image tag in `compose.yaml`, and run `docker compose up -d` again. Stopping the container lets a publication the store has already acknowledged finish before the server exits.
+
+The Docker deployment is one server. Run exactly one store container per volume, on a local disk: SQLite cannot safely share its database file between servers or over a network file system. If you need more than one server, use the Workers deployment.
+
+### Become the first administrator
+
+The store has no registration page. Only the address in `STORE_ADMIN_EMAIL` can become the first administrator, by proving it receives mail.
+
+1. Open the store's sign-in page, enter that address, and ask for a sign-in link. The email arrives with a link that works once, for 10 minutes.
+2. Open the link, enter your name and, if you like, a profile image. You are signed in as an administrator.
+3. In your account settings, add a passkey, or a password with an authenticator app.
+
+### Sign and publish pkg itself
+
+Members install pkg from your website. Each operator signs pkg with their own team for their own registered iPhones, so there is no public build of pkg that would install on your members' phones.
+
+1. In your Apple developer account, register an explicit App ID for your pkg bundle identifier with the Push Notifications capability, and register the iPhones you will install on, as [Register a member's iPhone](#register-a-members-iphone) describes.
+2. In your checkout, copy `apps/apple/Config/Identity.local.xcconfig.example` to `apps/apple/Config/Identity.local.xcconfig` and set `DEVELOPMENT_TEAM` and `PKG_BUNDLE_ID` to the values of `STORE_PKG_TEAM_ID` and `STORE_PKG_BUNDLE_ID`. The [pkg app contract](../apps/apple/README.md) describes the other settings.
+3. Sign in from the Mac with `pkg store login https://pkg.example.com`.
+4. In `apps/apple`, run `pkg store publish --team ABCDE12345 --dry-run` with your team ID, then the same command without `--dry-run`. The directory's `pkg-store.toml` generates the Xcode workspace and archives the `Pkg` scheme; [Publish iOS Apps](publishing-ios-apps.md) explains the rest.
+
+Once a build with that team and bundle identifier is current, the website offers it to every signed-in member.
+
+### Invite members
+
+Administrators invite people from the website's member list or from the terminal:
+
+```sh
+pkg store members add sam@example.com --dry-run
+pkg store members add sam@example.com
+```
+
+The invitation email says what Sam is joining and that installing apps also needs their iPhone registered with you. Its link works once, only for that address, for 7 days. Adding an address that is already listed sends a new invitation and makes the earlier link unusable. To send the link another way, add `--print-link`. It is the only output that ever shows an invitation link, so give it only to that person. Add `--admin` to make the new member an administrator.
+
+`pkg store members` lists every address with its state (invited, active or disabled) and its role. `pkg store members remove sam@example.com` withdraws a pending invitation, or disables the account and revokes its website sessions, its sign-ins in pkg, its in-app update credentials, its unexpired download links and its notification subscriptions. The last administrator cannot be removed. The [store command reference](../crates/pkg/docs/store.md) shows each command's output and errors.
+
+### Register a member's iPhone
+
+Joining the store registers no device, and the store cannot tell which iPhone belongs to whom. Ask each member for their iPhone's UDID: with the iPhone connected to a Mac, they select it in a Finder window and click the line under its name until the UDID appears. Add it under Devices in your Apple developer account. Then publish new builds of pkg and of the apps that member should get, adding `--allow-provisioning-updates` so Xcode updates the provisioning profile to include the new device. `pkg store publish` never registers a device itself. Administrators can check which devices each build covers with `pkg store info` and the app's bundle identifier, such as `pkg store info com.example.boxie`.
+
+### Help a member get started
+
+Send new members these steps, or go through them together.
+
+1. Open the invitation email within 7 days and follow its link. Enter your name and, if you like, a profile image cropped to a square. You are now signed in on the website.
+2. Optionally add a passkey, or a password with an authenticator app, in your account settings. A link sent to your email address always works for signing in as well.
+3. Send the operator your iPhone's UDID and wait until they tell you a build of pkg covers it. pkg needs iOS 27.0 or later.
+4. On the iPhone, open the store's address in Safari, sign in, and install pkg. iOS asks you to confirm. If iOS says the app needs Developer Mode when you open it, turn it on in Settings > Privacy & Security > Developer Mode; the iPhone restarts and asks you to confirm.
+5. Back on the store's website in Safari, follow the link that connects pkg. pkg opens and shows the store's address; check that it is the store you expect and confirm. If the link does not open pkg, type the address into pkg instead.
+6. Sign in when pkg asks. The store's sign-in page opens inside pkg: use your passkey, your password and authenticator code, or an emailed link, then allow pkg to access your account. A link you open from Mail returns you to the same sign-in.
+7. Allow notifications if you want to hear about new builds. pkg works without them.
+
+After that, members choose an app in pkg or on the website and request installation. pkg hands the request to iOS and shows it as requested, because iOS reports nothing back about the installation. An app that embeds the update SDK reports its running build the next time it opens, and the store then shows that the build ran.
+
+A member who lost the invitation enters their address on the sign-in page and gets a sign-in link, valid for 10 minutes, that accepts the invitation the same way. An expired invitation link offers to send a new one while the address is still on the list.
+
+Email access is an authentication method in this store. Anyone who can read a member's email can request a sign-in link and sign in as them, even after the member adds a passkey or password, so members should protect their email account as carefully as the store. Password sign-in always asks for an authenticator code. Resetting a password signs out every session and leaves the authenticator in place; a member who loses their authenticator signs in with a passkey or an emailed link and sets up a new one.
+
+## Worked example
+
+Alex runs a store for their family at `https://pkg.example.com` on a small Linux server, with `STORE_ADMIN_EMAIL=alex@example.com`. After `docker compose up -d`, Alex requests a sign-in link for that address, joins as the first administrator and adds a passkey. On their Mac:
+
+```sh
+pkg store login https://pkg.example.com
+cd ~/Developer/pkg/apps/apple
+pkg store publish --team ABCDE12345
+pkg store members add sam@example.com
+```
+
+Sam accepts the invitation and sends Alex their iPhone's UDID. Alex registers it, publishes pkg again with `pkg store publish --team ABCDE12345 --allow-provisioning-updates` so its profile includes Sam's iPhone, and publishes Boxie the same way from Boxie's project directory. Sam installs pkg from the website, connects it, signs in with a passkey and allows notifications. The next time Alex publishes Boxie, Sam's iPhone shows a notification; it opens Boxie's new build in pkg, and requesting installation replaces Sam's copy of Boxie and keeps its data.
+
+## Limits and edge cases
+
+### Supported iOS versions
+
+- pkg supports every public iOS release from 27.0 through the newest 27.x. Betas and release candidates are outside that range. iOS refuses to install pkg on anything older, and the website says so before offering it. iOS 28 and later are not blocked, but they are unsupported until a later pkg release verifies them.
+- The apps you publish keep their own minimum iOS versions. A member whose iPhone cannot run pkg can still install them from the website.
+- The update SDK has its own range, iOS 17 and later; see [Add In-App Updates](adding-in-app-updates.md).
+
+<!-- device-evidence: Over-the-air installation and in-app updates on iOS 27.0 are verified on a simulator only. -->
+
+### Profile expiry and re-provisioning
+
+- Every build carries its provisioning profile's expiry date, and the store shows it. Rebuilding can reuse a profile, so a new build may expire on the same day as the previous one.
+- When a profile expires, iOS stops opening that build on every device, and the store stops offering it. Before that happens, renew the profile in your developer account, or let Xcode do it with `--allow-provisioning-updates`, and publish a new build. Members install it over the old copy and keep their data.
+- pkg expires the same way. If its profile runs out, members reinstall pkg from the website once you have published a renewed build.
+
+### Storage
+
+- An IPA can be up to 4 GiB. Uploads travel in parts and resume after an interruption; an upload that never finishes is deleted after 24 hours.
+- The store keeps every build it publishes. Withdrawing a build stops new installations without freeing its space, so storage grows with each release.
+- When storage runs out, publication fails before anything becomes visible, and nothing half-published appears in the catalog. On Docker the database shares the volume with the builds, so a full volume also stops sign-ins and installation requests. Grow the volume or bucket before it fills.
+
+### Notifications
+
+- Publishing a new build queues one notification for each member who turned them on. The store retries temporary failures with growing delays, drops subscriptions Apple reports as invalid, for example after pkg is deleted, and lists permanent failures for administrators on the website. A notification can arrive more than once, and Apple accepting it does not mean the iPhone showed it.
+- The receipt from `pkg store publish` reports the notification state. A delivery failure never undoes the publication: members still find the build in pkg and on the website.
+- When pkg cannot subscribe an iPhone, it says why. The usual causes are a push key from another team, a key limited to the other push environment, or a `STORE_PKG_BUNDLE_ID` that differs from the bundle identifier you built pkg with. Browsing and installation keep working.
+
+### Backups and restore
+
+A complete backup has three parts.
+
+1. The database: D1 on Workers, whose Time Travel restores it to any minute of the last 30 days (export it as well if you need older copies), or `store.sqlite` on Docker. Stop the store container before copying that file, or copy the whole volume while it is stopped; a copy of a database that is being written can be unusable.
+2. The stored files, builds and profile images: the R2 bucket, the S3 bucket or the volume's `artifacts` directory. Copy them after the database. Stored files never change once written, so the later copy contains every file the database refers to.
+3. The configuration, kept apart from the data: `STORE_AUTH_SECRET`, the push key, the Resend key, and `store.env` or the Worker's settings. A database restored without its original `STORE_AUTH_SECRET` signs everyone out and can no longer check authenticator codes.
+
+Restoring the same store at the same domain keeps members, passkeys, pkg connections and in-app update credentials working. Moving to a new domain changes more. Passkeys belong to the old domain, so members sign in with an emailed link or their password and add new passkeys. Every pkg app reconnects to the new address, and every Mac runs `pkg store login` with it. Apps that pin the old address in the update SDK need a new build.
+
+### Locked-out administrators
+
+If every administrator loses access, the operator recovery task resets one account. It needs the deployment's own credentials and has no web route.
+
+On Workers, from the checkout you deploy with:
+
+```sh
+mise run store:recover -- --email alex@example.com --dry-run
+mise run store:recover -- --email alex@example.com
+```
+
+On Docker, in the directory holding `compose.yaml`:
+
+```sh
+docker compose exec store pkg-store-recover --email alex@example.com --dry-run
+docker compose exec store pkg-store-recover --email alex@example.com
+```
+
+Without `--email`, it resets the account for `STORE_ADMIN_EMAIL`. The address must belong to an active account. The task deletes the account's passkeys, password and authenticator, revokes its sessions, pkg sign-ins, in-app update credentials and download links, and emails a new sign-in link to the account's own address. The dry run lists what it would revoke and sends nothing. Each run prints an audit receipt and records it in the database. Recovery ends in that mailbox, so keep it secure and reachable.
+
+### Removing access and shutting down
+
+- Removing a member revokes their access at once. Apps already on their iPhone stay and keep working until their profiles expire: the store cannot remove an app from anyone's phone.
+- Revoke an automation credential on the website as soon as the CI job that used it no longer needs it.
+- To shut the store down, delete the Worker with its D1 database, R2 bucket and Container, or stop the compose project and delete its volume. Then revoke the Resend key, the push key and any automation credentials. Installed apps remain on members' iPhones until their profiles expire.
+
+### Download links
+
+- Requesting installation creates a download link for that one build, valid for 15 minutes, which iOS uses to fetch the manifest and the IPA without the member's session.
+- The store checks membership, the build's availability and the link's expiry on every request, so removing a member or withdrawing a build stops new downloads at once. It cannot recall an IPA already downloaded or a download in progress.
+- Anyone who obtains an unexpired link can download that build until the link expires. The store keeps these links out of its own logs; keep them out of any proxy or CDN logs you add, and never put `/dl/` responses in a shared cache. A downloaded IPA still installs only on devices in its profile.
