@@ -53,21 +53,21 @@ export function compatibilityOf(entitlements: PlistDict, signingMode: SigningMod
     };
 }
 
-function valuesOf(compatibility: Compatibility, kind: CompatibilityKind): string[] {
+function valuesOf(compatibility: Compatibility, kind: CompatibilityKind): readonly string[] {
     const single = (value: string | null) => (value === null ? [] : [value]);
     switch (kind) {
         case "icloud-containers":
-            return [...compatibility.icloudContainers];
+            return compatibility.icloudContainers;
         case "icloud-environment":
             return single(compatibility.icloudEnvironment);
         case "aps-environment":
             return single(compatibility.apsEnvironment);
         case "app-groups":
-            return [...compatibility.appGroups];
+            return compatibility.appGroups;
         case "keychain-access-groups":
-            return [...compatibility.keychainAccessGroups];
+            return compatibility.keychainAccessGroups;
         case "associated-domains":
-            return [...compatibility.associatedDomains];
+            return compatibility.associatedDomains;
     }
 }
 
@@ -80,14 +80,18 @@ const kinds: readonly CompatibilityKind[] = [
     "associated-domains",
 ];
 
-/** What differs between the build being replaced and the new one; empty when nothing does. */
+/**
+ * What differs between the build being replaced and the new one; empty when nothing does. Each
+ * list compares as a set: a client may report entitlements in signing order, while the store
+ * keeps them sorted.
+ */
 export function compatibilityChanges(
     previous: Compatibility,
     current: Compatibility,
 ): CompatibilityChange[] {
     return kinds.flatMap(kind => {
-        const before = valuesOf(previous, kind);
-        const after = valuesOf(current, kind);
+        const before = sorted(valuesOf(previous, kind));
+        const after = sorted(valuesOf(current, kind));
         const same =
             before.length === after.length &&
             before.every((value, index) => value === after[index]);

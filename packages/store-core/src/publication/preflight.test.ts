@@ -61,4 +61,42 @@ describe("preflightPublication", () => {
             }),
         ).rejects.toMatchObject({ code: "request.invalid" });
     });
+
+    it("compares entitlement lists as sets, whatever order the client reports them in", async () => {
+        const context = await testContext({ uploadPartBytes: 4096 });
+        const publisher = asPublisher(
+            await seedMember(context, "admin@example.com", "administrator"),
+        );
+        const groups = ["ABCDE12345.com.example.boxie", "ABCDE12345.dev.gotpkg.store.updates"];
+        await publishFixture(context, publisher, {
+            build: "5",
+            entitlements: { "keychain-access-groups": groups },
+        });
+        const candidate = {
+            icloudContainers: [],
+            icloudEnvironment: null,
+            apsEnvironment: null,
+            appGroups: [],
+            associatedDomains: [],
+        };
+        const reordered = await preflightPublication(context, publisher, {
+            teamId: "ABCDE12345",
+            bundleId: "com.example.boxie",
+            version: "1.0",
+            build: "6",
+            compatibility: { ...candidate, keychainAccessGroups: [...groups].reverse() },
+        });
+        expect(reordered.compatibilityChanges).toEqual([]);
+        expect(reordered.problems).toEqual([]);
+        const narrowed = await preflightPublication(context, publisher, {
+            teamId: "ABCDE12345",
+            bundleId: "com.example.boxie",
+            version: "1.0",
+            build: "6",
+            compatibility: { ...candidate, keychainAccessGroups: [groups[0]!] },
+        });
+        expect(narrowed.compatibilityChanges).toEqual([
+            { kind: "keychain-access-groups", previous: groups, current: [groups[0]] },
+        ]);
+    });
 });
