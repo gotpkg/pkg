@@ -9,10 +9,12 @@ use pkg::registry::{self, ArgumentKind, CommandSpec, Effect, ValueKind};
 
 use crate::support::{Fixture, assert_matches_output_schema};
 
+/// Every parser command that runs something: those without subcommands, and those such as
+/// `store members` that are a command and a group at once.
 fn leaves(command: &Command, prefix: &[String], found: &mut Vec<(Vec<String>, Command)>) {
-    if !command.has_subcommands() {
+    let words: Vec<&str> = prefix.iter().map(String::as_str).collect();
+    if !command.has_subcommands() || (!prefix.is_empty() && registry::find(&words).is_some()) {
         found.push((prefix.to_vec(), command.clone()));
-        return;
     }
     for sub in command.get_subcommands() {
         let mut path = prefix.to_vec();
@@ -200,19 +202,25 @@ fn every_alias_names_its_command() {
 #[test]
 fn every_example_runs_and_its_output_matches_its_schema() {
     // A command that becomes another program is exercised in tests/cli/shims.rs: its output is
-    // that program's, not a result matching a schema.
+    // that program's, not a result matching a schema. Store examples run against the seeded
+    // fixture's fake store in place of the address they name.
     for command in
         registry::all().into_iter().filter(|command| !matches!(command.effect, Effect::Runs(_)))
     {
         for example in command.examples {
             let shown = registry::example_command_line(example);
-            let text = Fixture::seeded().run(example.args);
+            let run = |output: &[&str]| {
+                let fixture = Fixture::seeded();
+                let args = fixture.store_args(&[example.args, output].concat());
+                fixture.run(&args.iter().map(String::as_str).collect::<Vec<_>>())
+            };
+            let text = run(&[]);
             assert_eq!(
                 text.status, 0,
                 "`{shown}` failed:\nstdout: {}\nstderr: {}",
                 text.stdout, text.stderr
             );
-            let json = Fixture::seeded().json(example.args);
+            let json = run(&["--output", "json"]);
             assert_eq!(
                 json.status, 0,
                 "`{shown} --output json` failed:\nstdout: {}\nstderr: {}",

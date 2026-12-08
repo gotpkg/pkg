@@ -11,6 +11,15 @@ pub enum ErrorKind {
     Unavailable,
     MiseFailed,
     Internal,
+    /// The store needs a login, or no longer accepts the saved one.
+    Unauthenticated,
+    /// The store's account or automation credential may not do this.
+    PermissionDenied,
+    /// The store's state changed or contradicts the request: another current build, a version
+    /// and build already published with other bytes, the last administrator.
+    Conflict,
+    /// A tool a store operation runs (`prepare`, `xcodebuild`, `codesign`, `security`) failed.
+    BuildFailed,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -76,6 +85,44 @@ pub struct ErrorDetails {
     /// Whether `mise bootstrap` had started, so that changes it made may remain.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub changes_may_remain: Option<bool>,
+    /// The store's origin.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub store: Option<String>,
+    /// A stable reason code, such as the store's `release.not-newer` or `ipa.not-signed`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// The store's app ID, or the IDs an ambiguous bundle identifier matches.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub apps: Option<Vec<String>>,
+    /// The app's current artifact ID as the store reports it, `None` inside for none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub current_artifact: Option<Option<String>>,
+    /// The release's version and build.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub build: Option<String>,
+    /// The newest release the store has published for the app, as `version (build)`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub newest: Option<String>,
+    /// The compatibility entitlements that changed, by kind.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changes: Option<Vec<String>>,
+    /// The HTTP status the store answered with.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub http_status: Option<u16>,
+    /// Every reason the store or pkg would refuse a release, most important first; the error
+    /// itself is the first.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refusals: Option<Vec<Refusal>>,
+}
+
+/// One reason a release would be refused.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Refusal {
+    /// The stable code, such as the store's `publication.not-newer`.
+    pub reason: String,
+    pub message: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -113,6 +160,35 @@ pub enum Recovery {
     RunInTerminal,
     /// Fix the cause and run the same command again.
     RunAgain,
+    /// Choose a store: log in to one, name one for the command, or set the store variable.
+    ChooseStore,
+    /// Log in to this store.
+    StoreLogin(String),
+    /// Supply an automation credential through the environment instead.
+    StoreToken,
+    /// Read the store's apps.
+    StoreApps,
+    /// Read the store's allow list.
+    StoreMembers,
+    /// Read one app's releases.
+    StoreInfo(String),
+    /// Publish this IPA, conditional on this current artifact (`None` for none).
+    PublishIpa {
+        ipa: PathBuf,
+        expect_current: Option<String>,
+    },
+    /// Pass a build number newer than the newest published one, or let pkg choose one.
+    NewerBuildNumber(String),
+    /// Build the IPA with a version or build newer than the newest published one.
+    NewerRelease(String),
+    /// Explain the change in the notes and permit it explicitly.
+    AllowCompatibilityChanges,
+    /// Set the target's `CFBundleVersion` to `$(CURRENT_PROJECT_VERSION)`.
+    UseCurrentProjectVersion,
+    /// Name the app's iCloud environment.
+    SetICloudEnvironment,
+    /// Install Xcode, or publish an IPA built elsewhere.
+    InstallXcode,
 }
 
 impl Error {

@@ -19,6 +19,7 @@ pub(crate) use installer::run_installer;
 pub(crate) use plans::{install_plan, removals, uninstalls, upgrade_plan};
 pub(crate) use queries::{ConfigTarget, OutdatedTool, PackageState, ToolState};
 pub(crate) use release::{MISE, MiseRelease, PACKAGE_MANAGER_REASON};
+pub(crate) use streams::collect;
 
 pub(crate) struct Mise<'a> {
     settings: &'a Settings,

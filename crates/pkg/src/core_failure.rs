@@ -2,7 +2,7 @@ use pkg_core::{Error, ErrorKind, Recovery};
 
 use crate::NAME;
 use crate::commands::common::for_people;
-use crate::environment::MISE_VARIABLE;
+use crate::environment::{MISE_VARIABLE, STORE_TOKEN_VARIABLE, STORE_URL_VARIABLE};
 use crate::failure::{ErrorCode, Failure};
 
 impl From<Error> for Failure {
@@ -13,6 +13,10 @@ impl From<Error> for Failure {
             ErrorKind::PreconditionFailed => ErrorCode::PreconditionFailed,
             ErrorKind::Unavailable => ErrorCode::Unavailable,
             ErrorKind::MiseFailed => ErrorCode::MiseFailed,
+            ErrorKind::Unauthenticated => ErrorCode::Unauthenticated,
+            ErrorKind::PermissionDenied => ErrorCode::PermissionDenied,
+            ErrorKind::Conflict => ErrorCode::Conflict,
+            ErrorKind::BuildFailed => ErrorCode::BuildFailed,
             ErrorKind::Internal => ErrorCode::Internal,
         };
         if error.details.program.is_some() {
@@ -91,5 +95,43 @@ fn hint(recovery: Recovery) -> String {
         Recovery::RunAgain => {
             "Fix the cause and run the same command again; parts already done are left alone".into()
         }
+        Recovery::ChooseStore => format!(
+            "Log in to a store: {NAME} store login <url>; or name one with --store <url> or \
+             {STORE_URL_VARIABLE}"
+        ),
+        Recovery::StoreLogin(origin) => format!("{NAME} store login {origin}"),
+        Recovery::StoreToken => format!(
+            "Or set {STORE_TOKEN_VARIABLE} to an automation credential from the store's website"
+        ),
+        Recovery::StoreApps => format!("{NAME} store list"),
+        Recovery::StoreMembers => format!("{NAME} store members"),
+        Recovery::StoreInfo(app) => format!("{NAME} store info {app}"),
+        Recovery::PublishIpa { ipa, expect_current } => format!(
+            "Publish the same build against the new current build: {NAME} store publish --ipa {} \
+             --expect-current {}",
+            for_people(ipa),
+            expect_current.as_deref().unwrap_or("none")
+        ),
+        Recovery::NewerBuildNumber(newest) => format!(
+            "Pass a --build-number that makes the release newer than {newest}, or leave it out so \
+             pkg chooses one"
+        ),
+        Recovery::NewerRelease(newest) => {
+            format!("Build the IPA with a version or build number newer than {newest}")
+        }
+        Recovery::AllowCompatibilityChanges => {
+            "If the change is intended, explain it in --notes and pass --allow-compatibility-changes"
+                .into()
+        }
+        Recovery::UseCurrentProjectVersion => {
+            "Set the target's Bundle version (CFBundleVersion) to $(CURRENT_PROJECT_VERSION)".into()
+        }
+        Recovery::SetICloudEnvironment => "Add icloud-environment = \"Development\" or \
+                                            \"Production\" to pkg-store.toml, or pass \
+                                            --icloud-environment"
+            .into(),
+        Recovery::InstallXcode => format!(
+            "Install Xcode, or publish an IPA built elsewhere: {NAME} store publish --ipa <path>"
+        ),
     }
 }

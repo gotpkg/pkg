@@ -90,6 +90,40 @@ pub fn execute_change<T: Serialize + RenderOutput>(
     respond(invocation, outcome, forwarded_output)
 }
 
+/// [`execute`] for a store command: its steps go to stderr as lines as they begin, its tools'
+/// output as it arrives, and its warnings when they happen rather than only at the end.
+///
+/// # Errors
+/// Reports context construction or operation failures using the CLI error contract.
+pub fn execute_store<T: Serialize + RenderOutput>(
+    invocation: &Invocation,
+    run: impl FnOnce(&mut Client, &mut dyn FnMut(Progress<'_>)) -> Result<Outcome<T>, pkg_core::Error>,
+) -> Result<Response, Failure> {
+    let mut client = Client::new(invocation.environment()?)?;
+    let stderr = std::io::stderr();
+    let mut stderr = stderr.lock();
+    let mut forwarded_output = false;
+    let mut shown_warnings: Vec<String> = Vec::new();
+    let outcome = run(&mut client, &mut |event: Progress<'_>| {
+        let _ = match event {
+            Progress::Output { text, .. } => {
+                forwarded_output = true;
+                stderr.write_all(text.as_bytes())
+            }
+            Progress::Store(step) => writeln!(stderr, "{}", super::store::step_line(step)),
+            Progress::Warning(warning) => {
+                shown_warnings.push(warning.to_string());
+                writeln!(stderr, "warning: {warning}")
+            }
+            Progress::Step(_) | Progress::Plan(_) => Ok(()),
+        };
+        let _ = stderr.flush();
+    });
+    let mut response = respond(invocation, outcome, forwarded_output)?;
+    response.warnings.retain(|warning| !shown_warnings.contains(warning));
+    Ok(response)
+}
+
 /// The response, or the failure without mise's output once that output reached stderr.
 fn respond<T: Serialize + RenderOutput>(
     invocation: &Invocation,

@@ -9,14 +9,38 @@ rust-version.workspace = true
 description = "Typed package operations backed by mise and package catalogs"
 
 [dependencies]
+# PKCE challenges, part digests (`Content-Digest`), and base64url tokens for the store.
+base64 = "0.23"
+# Reads the IPA's app icon, which Xcode stores as raw deflate, and writes it as a standard PNG.
+crc32fast = "1.5"
+flate2 = "1.1"
+# PKCE verifiers and OAuth `state` values.
+getrandom = "0.4"
+keyring-core = "1.1"
+percent-encoding = "2.3"
+# Info.plist (XML or binary), provisioning profiles, and entitlements.
+plist = { version = "1.10", default-features = false }
 schemars = "1.2"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = ["preserve_order"] }
+sha2 = "0.11"
 toml_edit = "0.25"
 ureq = "3.5"
+zip = { version = "9.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+# The platform credential stores that keep store sign-ins: no plaintext fallback.
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0", features = ["keychain"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-native-keyring-store = "1.1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Pure Rust D-Bus and session encryption, so the static musl build needs no C libraries.
+zbus-secret-service-keyring-store = { version = "1.0", features = ["crypto-rust"] }
 
 [dev-dependencies]
 tempfile = "3.27"

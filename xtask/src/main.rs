@@ -10,6 +10,10 @@
 //! - `checksums [--artifacts <dir>]` writes `<dir>/SHA256SUMS` (default `artifacts/`): one
 //!   `<sha256>  <archive>` line, as `sha256sum` prints it, per release archive in `<dir>`. The
 //!   installer checks its download against it.
+//! - `store-client [--check]` writes `crates/pkg-core/src/store/api.rs` from the store's canonical
+//!   OpenAPI document, or with `--check` fails when the file is out of date.
+
+mod store_client;
 
 use std::fmt::Write as _;
 use std::fs::{self, File};
@@ -48,6 +52,9 @@ fn main() -> ExitCode {
         },
         Some("installer") => installer(&args[1..]),
         Some("checksums") => checksums(&args[1..]),
+        Some("store-client") => {
+            metadata().and_then(|metadata| store_client::run(&metadata.workspace_root, &args[1..]))
+        }
         _ => Err(usage()),
     };
     match outcome {
@@ -62,7 +69,8 @@ fn main() -> ExitCode {
 fn usage() -> String {
     "usage: cargo xtask package [<target>]\n       \
      cargo xtask installer [--output <file>]\n       \
-     cargo xtask checksums [--artifacts <dir>]"
+     cargo xtask checksums [--artifacts <dir>]\n       \
+     cargo xtask store-client [--check]"
         .to_string()
 }
 

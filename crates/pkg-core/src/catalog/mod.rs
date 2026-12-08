@@ -89,7 +89,7 @@ fn unreachable(url: &str, problem: &str) -> Failure {
         .recover(Recovery::RetryNetwork)
 }
 
-fn proxy(environment: &BTreeMap<OsString, OsString>) -> Result<Option<Proxy>, Failure> {
+pub(crate) fn proxy(environment: &BTreeMap<OsString, OsString>) -> Result<Option<Proxy>, Failure> {
     let get = |key: &str| environment.get(OsStr::new(key)).and_then(|value| value.to_str());
     let proxy =
         ["ALL_PROXY", "all_proxy", "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"]

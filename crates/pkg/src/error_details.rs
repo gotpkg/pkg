@@ -35,6 +35,18 @@ pub(crate) fn render(details: &ErrorDetails) -> Value {
     optional(&mut fields, "phase", details.phase.as_ref());
     optional(&mut fields, "completed", details.completed.as_ref());
     optional(&mut fields, "changesMayRemain", details.changes_may_remain);
+    optional(&mut fields, "store", details.store.as_ref());
+    optional(&mut fields, "reason", details.reason.as_ref());
+    optional(&mut fields, "apps", details.apps.as_ref());
+    if let Some(current) = &details.current_artifact {
+        fields.insert("currentArtifact".into(), json!(current));
+    }
+    optional(&mut fields, "version", details.version.as_ref());
+    optional(&mut fields, "build", details.build.as_ref());
+    optional(&mut fields, "newest", details.newest.as_ref());
+    optional(&mut fields, "changes", details.changes.as_ref());
+    optional(&mut fields, "httpStatus", details.http_status);
+    optional(&mut fields, "refusals", details.refusals.as_ref());
     Value::Object(fields)
 }
 

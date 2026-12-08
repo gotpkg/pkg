@@ -34,7 +34,8 @@
 //! # Operations
 //!
 //! `Client` exposes `install`, `remove`, `list`, `search`, `info`, `outdated`, `update`, `sync`,
-//! `prune`, `locate`, `tap_list`, `tap_add`, `tap_remove`, `context`, `setup`, and `bootstrap`.
+//! `prune`, `locate`, `tap_list`, `tap_add`, `tap_remove`, `context`, `setup`, and `bootstrap`,
+//! and the store operations described under [Store operations](#store-operations).
 //! Requests are typed and validated before I/O: package names use mise syntax; install/remove
 //! need at least one name; pagination limits must be positive; search accepts the four catalog
 //! source variants and at most 50 results. Empty update selection means every declared
@@ -65,8 +66,9 @@
 //! # Progress
 //!
 //! Each operation borrows a progress callback for that call only. `Progress::Output` identifies
-//! stdout or stderr and borrows the text mise wrote, in mise's own wording, which the library
-//! does not interpret and any mise release can change; `Progress::Warning` borrows a warning.
+//! stdout or stderr and borrows the text mise, or a tool a store operation runs, wrote, in its own
+//! wording, which the library does not interpret and any release of that tool can change;
+//! `Progress::Warning` borrows a warning.
 //!
 //! `install`, `update`, `sync`, `remove`, and `prune` also report their own work, on every call,
 //! dry runs included; no other operation does. `Progress::Step` says which stretch of the work
@@ -90,6 +92,69 @@
 //!
 //! The API supplies no cancellation or rollback-on-drop guarantee. A failed mutation may have
 //! completed earlier work, reported in its error. It never exits the host process or prompts.
+//!
+//! # Store operations
+//!
+//! `store_login`, `store_logout`, `store_apps`, `store_app`, `store_members`,
+//! `store_member_add`, `store_member_remove`, and `store_publish` work with a private pkg store
+//! through store protocol 1, the HTTP API that `services/api/openapi.canonical.json` describes and
+//! from which this crate's client is generated. They never run mise and never read or write mise's
+//! configuration; `store_login` and `store_publish` report `Progress::Store` steps, and
+//! `store_publish` also delivers the output of the tools it runs as `Progress::Output` on stderr.
+//!
+//! A store is named by its origin: `https://host[:port]`, or `http://` only for a loopback host
+//! (`localhost`, `127.0.0.1`, `[::1]`). Each request names its store explicitly or not at all;
+//! without one, `Settings::store_url` applies, then the connection `store_login` saved last.
+//! Naming another store never changes the saved default. With neither, operations fail with
+//! `PreconditionFailed` and `Recovery::ChooseStore`.
+//!
+//! Credentials: `Settings::store_token`, an automation credential, when set; otherwise the
+//! tokens `store_login` saved for that origin in `Settings::secrets`, the platform credential
+//! store (macOS Keychain, Windows Credential Manager, the Linux Secret Service) unless the host
+//! supplies another [`store::SecretStore`]. Nonsecret connection details (origin, store name, account
+//! email and role, the default) are in `store.json` under `Settings::config_home`. There is no
+//! plaintext fallback: an unusable credential store fails with `PreconditionFailed` and
+//! `Recovery::StoreToken`. Expired access tokens are refreshed with the saved refresh token; a
+//! store that refuses it fails the operation with `Unauthenticated`. No result, error, progress
+//! event, or warning contains a token or an authorization code, and only
+//! `MemberAddRequest::print_link` puts an invitation link in a result. Neither the automation
+//! credential nor any saved token reaches a child process.
+//!
+//! `store_login` reads the store's discovery document, requires protocol version 1, and runs the
+//! OAuth authorization code flow with PKCE (S256) and `state` for the store's `pkg-cli` client:
+//! it listens on `http://127.0.0.1:<port>/callback`, opens the authorization URL with the program
+//! `BROWSER` names in the child environment, else the platform opener, waits up to five minutes,
+//! refuses a mismatched `state` or issuer, and exchanges the code for tokens for the store's API
+//! audience. Only then does it write the secret and the connection, and it makes the connection the
+//! default. `store_logout` asks the store to revoke the refresh token, then deletes the secret and
+//! the connection whatever the store answered, and reports a revocation it could not confirm as
+//! unconfirmed. A dry run of either reads the discovery document or the saved connection and writes
+//! nothing, opens no browser, and revokes nothing.
+//!
+//! `store_apps`, `store_app`, and `store_members` read one page (limit 1 to 100) of the store's
+//! paginated collections. `store_app` accepts the store's app ID or a bundle identifier exactly one
+//! app uses. `store_member_add` and `store_member_remove` change the allow list; their dry runs read
+//! the allow list to predict the outcome and send no email.
+//!
+//! `store_publish` takes either an IPA path or Xcode build inputs (`pkg-store.toml` in the request's
+//! directory, overridden field by field by the request). Building runs the configured `prepare`
+//! argv, `xcodebuild archive` with `DEVELOPMENT_TEAM` and `CURRENT_PROJECT_VERSION`, and
+//! `xcodebuild -exportArchive`, passing `-allowProvisioningUpdates` only when the request asks;
+//! it writes archives under `Settings::cache_dir` and never edits project files. Every IPA is
+//! inspected in Rust (ZIP bounds and paths, binary or XML `Info.plist`, the CMS-wrapped provisioning
+//! profile, the executable's signed entitlements, the app icon converted from Apple's CgBI PNG),
+//! and verified with `codesign` and `security` when they are on the child environment's `PATH`;
+//! the receipt says when that verification could not run. The store's read-only preflight decides
+//! the build number (`max(now, newest build + 1)` unless the request names one) and refuses reused
+//! or older releases and unpermitted compatibility changes before any upload, in a dry run too:
+//! the error is the most important refusal's, and `ErrorDetails::refusals` lists every one. Uploads
+//! are keyed by the IPA's digest, sent in the store's part size with per-part digests, retried,
+//! and resumed. Publication is compare-and-set against the current artifact the request names or
+//! the first preflight observed, before any build; an outcome the client cannot observe is
+//! resolved by reading the upload before trying again. Subprocesses run in the request's
+//! directory or the build directory with the child environment, stdin closed. A dry run makes only
+//! the preflight request and the read-only `xcodebuild -showBuildSettings`, and reports what it
+//! cannot know before building.
 //!
 //! # Compatibility
 //!
@@ -123,6 +188,7 @@ mod requests;
 mod search;
 mod settings;
 mod startup;
+pub mod store;
 mod sync;
 mod tap;
 mod update;
@@ -130,7 +196,7 @@ mod update;
 pub use client::Client;
 pub use common::ReceiptStatus;
 pub use context::{Catalogs, ConfigContext, Context, MiseContext, PkgTool};
-pub use error::{Error, ErrorDetails, ErrorKind, Recovery};
+pub use error::{Error, ErrorDetails, ErrorKind, Recovery, Refusal};
 pub use info::PackageInfo;
 pub use install::{InstallAction, InstallKind, InstallReceipt, Installed};
 pub use list::Listed;
@@ -144,7 +210,7 @@ pub use onboarding::startup_files::StartupFiles;
 pub use outdated::{OutdatedPackage, OutdatedReport, Skipped};
 pub use package::is_package;
 pub use progress::{
-    Outcome, OutputStream, PackageStep, PlannedAction, PlannedItem, Progress, Step,
+    Outcome, OutputStream, PackageStep, PlannedAction, PlannedItem, Progress, Step, StoreStep,
 };
 pub use prune::PruneReceipt;
 pub use remove::{LeftInstalled, RemoveReceipt, Removed};

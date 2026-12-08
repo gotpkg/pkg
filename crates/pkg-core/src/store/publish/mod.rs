@@ -1,0 +1,580 @@
+//! `store_publish`: build with Xcode or take an IPA, check it, ask the store, upload, publish.
+
+mod checks;
+mod project;
+mod request;
+mod upload;
+mod xcode;
+
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+pub use request::{
+    AppleVerification, BuildNumberSource, CurrentBuild, ExpectedCurrent, ExportMethod,
+    ICloudEnvironment, Notifications, PublishReceipt, PublishRequest, PublishSource,
+    PublishSourceKind, PublishedApp, PublishedArtifact, PublishedRelease, XcodeInputs,
+};
+
+use self::checks::{Candidate, Verdict};
+use self::project::Project;
+use self::xcode::{Tools, Verification};
+use crate::store::api::PublicationRequest;
+use crate::store::catalog::ReleaseNumbers;
+use crate::store::ipa::{self, Ipa};
+use crate::store::oauth::now_seconds;
+use crate::store::session::Session;
+use crate::store::version::{Number, automatic_build};
+use crate::{
+    Client, Error, ErrorDetails, ErrorKind, Outcome, Progress, ReceiptStatus, Recovery, Settings,
+    StoreStep,
+};
+
+impl Client {
+    /// Publishes an app to the store: builds it with Xcode or takes a built IPA, checks it, asks
+    /// the store's preflight, uploads it in parts, and publishes it as the app's current build.
+    /// A dry run reads the configuration, the project's build settings or the IPA, and the
+    /// preflight, and builds, uploads, and publishes nothing.
+    ///
+    /// # Errors
+    ///
+    /// `InvalidArgument` for malformed inputs or an IPA the store would refuse; `NotFound` for a
+    /// missing IPA; `PreconditionFailed` for a release that is not newer, a refused compatibility
+    /// change, a missing iCloud environment, or a build number Xcode did not use; `Conflict` for
+    /// reused version/build numbers or a current build that changed; `BuildFailed` when a tool
+    /// fails; `PermissionDenied`, `Unauthenticated`, and `Unavailable` from the store.
+    pub fn store_publish(
+        &mut self,
+        request: PublishRequest,
+        progress: &mut dyn FnMut(Progress<'_>),
+    ) -> Result<Outcome<PublishReceipt>, Error> {
+        let PublishRequest {
+            store,
+            source,
+            notes,
+            expect_current,
+            allow_compatibility_changes,
+            mode,
+        } = request;
+        let mut run = Run {
+            settings: &self.settings,
+            notes,
+            expect_current,
+            allow_compatibility_changes,
+            dry_run: mode.is_dry_run(),
+            warnings: Vec::new(),
+            observed_current: None,
+        };
+        let receipt = match source {
+            PublishSource::Ipa(path) => run.ipa(store.as_deref(), &path, progress)?,
+            PublishSource::Xcode(inputs) => run.xcode(store.as_deref(), &inputs, progress)?,
+        };
+        Ok(Outcome::with_warnings(receipt, run.warnings, progress))
+    }
+}
+
+/// One publication's inputs and the warnings it collects.
+struct Run<'a> {
+    settings: &'a Settings,
+    notes: String,
+    expect_current: Option<ExpectedCurrent>,
+    allow_compatibility_changes: bool,
+    dry_run: bool,
+    warnings: Vec<String>,
+    /// The current build the store reported when publishing began, before any build: what
+    /// publication is conditional on unless the request names another.
+    observed_current: Option<String>,
+}
+
+impl Run<'_> {
+    fn ipa(
+        &mut self,
+        store: Option<&str>,
+        path: &Path,
+        progress: &mut dyn FnMut(Progress<'_>),
+    ) -> Result<PublishReceipt, Error> {
+        progress(Progress::Store(StoreStep::Verify));
+        let ipa = ipa::inspect(path, SystemTime::now())?;
+        let verification = self.verify(&ipa, progress)?;
+        checks::icloud_environment_present(&ipa)?;
+        let session = Session::open(self.settings, store)?;
+        progress(Progress::Store(StoreStep::Preflight));
+        let verdict = checks::preflight(&session, &Candidate::of(&ipa))?;
+        self.observed_current = verdict.inner.current_artifact_id.clone();
+        self.refuse(&verdict, &session, BuildNumberSource::Ipa, Some(&ipa.path))?;
+        if self.dry_run {
+            return Ok(self.dry_receipt(
+                &session,
+                PublishSourceKind::Ipa,
+                BuildNumberSource::Ipa,
+                Some(&ipa),
+                &Candidate::of(&ipa),
+                &verdict,
+                &verification,
+                false,
+            ));
+        }
+        self.publish(
+            &session,
+            &ipa,
+            PublishSourceKind::Ipa,
+            BuildNumberSource::Ipa,
+            &verdict,
+            &verification,
+            false,
+            None,
+            progress,
+        )
+    }
+
+    fn xcode(
+        &mut self,
+        store: Option<&str>,
+        inputs: &XcodeInputs,
+        progress: &mut dyn FnMut(Progress<'_>),
+    ) -> Result<PublishReceipt, Error> {
+        let project = project::resolve(inputs)?;
+        let tools = Tools::new(&self.settings.child_env);
+        let xcodebuild = tools.xcodebuild()?;
+        let session = Session::open(self.settings, store)?;
+        if !self.dry_run
+            && let Some(prepare) = &project.prepare
+        {
+            progress(Progress::Store(StoreStep::Prepare));
+            run_prepare(&tools, &project, prepare, progress)?;
+        }
+        // A workspace that `prepare` generates does not exist before a dry run would run it.
+        let settings =
+            if self.dry_run && project.prepare.is_some() && !xcode::exists(&project.container) {
+                None
+            } else {
+                Some(xcode::build_settings(&tools, &xcodebuild, &project)?)
+            };
+        if settings.as_ref().is_some_and(|settings| settings.uses_icloud)
+            && project.icloud_environment.is_none()
+        {
+            return Err(checks::missing_icloud_environment());
+        }
+        let bundle_id = settings.as_ref().and_then(|settings| settings.bundle_id.clone());
+        let version = settings.as_ref().and_then(|settings| settings.version.clone());
+        let source = if inputs.build_number.is_some() {
+            BuildNumberSource::Explicit
+        } else {
+            BuildNumberSource::Automatic
+        };
+        progress(Progress::Store(StoreStep::Preflight));
+        let Some(bundle_id) = bundle_id else {
+            return self.unknown_app_dry_run(&session, &project, inputs, source);
+        };
+        let mut candidate = Candidate {
+            team: project.team.clone(),
+            bundle_id,
+            version: version.clone().unwrap_or_else(|| "0".into()),
+            build: inputs.build_number.unwrap_or_else(now_seconds).to_string(),
+            sha256: None,
+            compatibility: None,
+        };
+        let mut verdict = checks::preflight(&session, &candidate)?;
+        if inputs.build_number.is_none() {
+            let newest = verdict.newest_build();
+            let build = automatic_build(now_seconds(), newest.as_ref()).to_string();
+            if build != candidate.build {
+                candidate.build = build;
+                verdict = checks::preflight(&session, &candidate)?;
+            }
+        }
+        self.observed_current = verdict.inner.current_artifact_id.clone();
+        if version.is_some() {
+            self.refuse(&verdict, &session, source, None)?;
+        }
+        if self.dry_run {
+            let candidate = Candidate { version: version.unwrap_or_default(), ..candidate };
+            return Ok(self.dry_receipt(
+                &session,
+                PublishSourceKind::Xcode,
+                source,
+                None,
+                &candidate,
+                &verdict,
+                &Verification::NotRun("nothing is built in a dry run".into()),
+                inputs.allow_provisioning_updates,
+            ));
+        }
+        let ipa = self.build(
+            &tools,
+            &xcodebuild,
+            &project,
+            &candidate.build,
+            inputs.allow_provisioning_updates,
+            progress,
+        )?;
+        progress(Progress::Store(StoreStep::Verify));
+        let ipa = ipa::inspect(&ipa, SystemTime::now())?;
+        let verification = self.verify(&ipa, progress)?;
+        progress(Progress::Store(StoreStep::Preflight));
+        let verdict = checks::preflight(&session, &Candidate::of(&ipa))?;
+        self.refuse(&verdict, &session, source, Some(&ipa.path))?;
+        self.publish(
+            &session,
+            &ipa,
+            PublishSourceKind::Xcode,
+            source,
+            &verdict,
+            &verification,
+            inputs.allow_provisioning_updates,
+            project.description.clone(),
+            progress,
+        )
+    }
+
+    /// Archives and exports at `build`, stopping when the archive did not take the number.
+    fn build(
+        &self,
+        tools: &Tools<'_>,
+        xcodebuild: &Path,
+        project: &Project,
+        build: &str,
+        allow_provisioning_updates: bool,
+        progress: &mut dyn FnMut(Progress<'_>),
+    ) -> Result<PathBuf, Error> {
+        let directory = self
+            .settings
+            .cache_dir
+            .join("store/builds")
+            .join(format!("{}-{build}", project.scheme));
+        if directory.exists() {
+            std::fs::remove_dir_all(&directory).map_err(|error| unwritable(&directory, &error))?;
+        }
+        std::fs::create_dir_all(&directory).map_err(|error| unwritable(&directory, &error))?;
+        let archive = directory.join(format!("{}.xcarchive", project.scheme));
+        progress(Progress::Store(StoreStep::Archive { scheme: &project.scheme, build }));
+        xcode::archive(
+            tools,
+            xcodebuild,
+            project,
+            build,
+            &archive,
+            allow_provisioning_updates,
+            progress,
+        )?;
+        let app = xcode::archived_app(&archive)?;
+        let archived = xcode::archived_build(&app)?;
+        if archived.as_deref() != Some(build) {
+            return Err(Error::precondition(format!(
+                "the archived app's CFBundleVersion is {}, not the build number {build} pkg passed as CURRENT_PROJECT_VERSION; the target sets it some other way",
+                archived.as_deref().unwrap_or("missing")
+            ))
+            .with_details(ErrorDetails { build: Some(build.to_string()), path: Some(app.join("Info.plist")), reason: Some("build-number-ignored".into()), ..Default::default() })
+            .recover(Recovery::UseCurrentProjectVersion));
+        }
+        let uses_icloud = ipa::bundle_uses_icloud(&app)?;
+        if uses_icloud && project.icloud_environment.is_none() {
+            return Err(checks::missing_icloud_environment());
+        }
+        let options = directory.join("ExportOptions.plist");
+        xcode::export_options(project, uses_icloud, &options)?;
+        progress(Progress::Store(StoreStep::Export));
+        let export = directory.join("export");
+        xcode::export(
+            tools,
+            xcodebuild,
+            project,
+            &archive,
+            &options,
+            &export,
+            allow_provisioning_updates,
+            progress,
+        )
+    }
+
+    /// Apple's verification of the IPA, on a copy of its app extracted into the cache.
+    fn verify(
+        &mut self,
+        ipa: &Ipa,
+        progress: &mut dyn FnMut(Progress<'_>),
+    ) -> Result<Verification, Error> {
+        let tools = Tools::new(&self.settings.child_env);
+        if tools.find("codesign").is_none() || tools.find("security").is_none() {
+            return Ok(Verification::NotRun(
+                "codesign and security are not available on this machine".into(),
+            ));
+        }
+        let scratch = self.settings.cache_dir.join(format!("store/verify-{}", std::process::id()));
+        let app = ipa::extract_app(ipa, &scratch)?;
+        let verified = xcode::verify(&tools, &app, &scratch, progress);
+        if let Err(error) = std::fs::remove_dir_all(&scratch) {
+            self.warnings.push(format!("cannot remove {}: {error}", scratch.display()));
+        }
+        verified
+    }
+
+    /// Stops before uploading anything the store would refuse.
+    fn refuse(
+        &self,
+        verdict: &Verdict,
+        session: &Session,
+        source: BuildNumberSource,
+        ipa: Option<&Path>,
+    ) -> Result<(), Error> {
+        checks::refusals(
+            verdict,
+            session,
+            source,
+            self.allow_compatibility_changes,
+            &self.notes,
+            ipa,
+        )
+    }
+
+    fn expected_current(&self) -> Option<String> {
+        match &self.expect_current {
+            Some(ExpectedCurrent::Nothing) => None,
+            Some(ExpectedCurrent::Artifact(id)) => Some(id.clone()),
+            None => self.observed_current.clone(),
+        }
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "the receipt reports every one of them")]
+    fn publish(
+        &mut self,
+        session: &Session,
+        ipa: &Ipa,
+        kind: PublishSourceKind,
+        source: BuildNumberSource,
+        verdict: &Verdict,
+        verification: &Verification,
+        provisioning_updates: bool,
+        description: Option<String>,
+        progress: &mut dyn FnMut(Progress<'_>),
+    ) -> Result<PublishReceipt, Error> {
+        let staged = upload::send(session, ipa, progress)?;
+        if staged.state == "staged"
+            && let Some(icon) = &ipa.app.icon
+            && let Some(warning) = upload::send_artwork(session, &staged, icon, progress)
+        {
+            self.warnings.push(warning);
+        }
+        let expected = self.expected_current();
+        let publication = PublicationRequest {
+            notes: self.notes.clone(),
+            description: description.map(Some),
+            expected_current_artifact_id: expected.clone(),
+            allow_compatibility_changes: self.allow_compatibility_changes,
+        };
+        let published = upload::publish(session, &staged, &publication, progress)
+            .map_err(|error| checks::explain_conflict(error, session, ipa))?;
+        let receipt = published.receipt;
+        let notifications = if published.recovered {
+            self.warnings.push(
+                "the store's answer to the publication was lost; it published the build, but pkg cannot tell whether notifications were queued".into(),
+            );
+            Notifications { state: "unknown".into(), recipients: 0 }
+        } else {
+            Notifications {
+                state: receipt.notifications.state.clone(),
+                recipients: receipt.notifications.recipients,
+            }
+        };
+        Ok(PublishReceipt {
+            status: ReceiptStatus::Completed,
+            store: session.origin().to_string(),
+            source: kind,
+            ipa: Some(ipa.path.clone()),
+            app: PublishedApp {
+                id: Some(receipt.app.id),
+                name: Some(receipt.app.name),
+                team_id: Some(receipt.app.team_id),
+                bundle_id: Some(receipt.app.bundle_id),
+            },
+            release: PublishedRelease {
+                version: Some(receipt.release.version),
+                build: Some(receipt.release.build),
+                notes: receipt.release.notes,
+            },
+            build_number: source,
+            newest_published: verdict.newest(),
+            artifact: Some(PublishedArtifact {
+                id: Some(receipt.artifact.id),
+                sha256: receipt.artifact.sha256,
+                size: ipa.size,
+            }),
+            outcome: Some(if published.recovered { "published".into() } else { receipt.outcome }),
+            current: CurrentBuild {
+                expected,
+                selected: Some(receipt.current.selected || published.recovered),
+                artifact_id: receipt.current.artifact_id,
+            },
+            notifications: Some(notifications),
+            apple_verification: apple_verification(verification),
+            provisioning_updates,
+            compatibility_changes: verdict.changes(),
+            unknown: Vec::new(),
+        })
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "the receipt reports every one of them")]
+    fn dry_receipt(
+        &self,
+        session: &Session,
+        kind: PublishSourceKind,
+        source: BuildNumberSource,
+        ipa: Option<&Ipa>,
+        candidate: &Candidate,
+        verdict: &Verdict,
+        verification: &Verification,
+        provisioning_updates: bool,
+    ) -> PublishReceipt {
+        let mut unknown = Vec::new();
+        if ipa.is_none() {
+            unknown.extend(["sha256".to_string(), "size".to_string()]);
+        }
+        if candidate.version.is_empty() {
+            unknown.push("version".into());
+        }
+        PublishReceipt {
+            status: ReceiptStatus::DryRun,
+            store: session.origin().to_string(),
+            source: kind,
+            ipa: ipa.map(|ipa| ipa.path.clone()),
+            app: PublishedApp {
+                id: verdict.inner.app_id.clone(),
+                name: ipa.map(|ipa| ipa.app.name.clone()),
+                team_id: Some(candidate.team.clone()),
+                bundle_id: Some(candidate.bundle_id.clone()),
+            },
+            release: PublishedRelease {
+                version: (!candidate.version.is_empty()).then(|| candidate.version.clone()),
+                build: Some(candidate.build.clone()),
+                notes: self.notes.clone(),
+            },
+            build_number: source,
+            newest_published: verdict.newest(),
+            artifact: ipa.map(|ipa| PublishedArtifact {
+                id: verdict
+                    .inner
+                    .existing_artifact
+                    .as_ref()
+                    .filter(|existing| existing.sha256 == ipa.sha256)
+                    .map(|existing| existing.id.clone()),
+                sha256: ipa.sha256.clone(),
+                size: ipa.size,
+            }),
+            outcome: None,
+            current: CurrentBuild {
+                expected: self.expected_current(),
+                selected: None,
+                artifact_id: None,
+            },
+            notifications: None,
+            apple_verification: apple_verification(verification),
+            provisioning_updates,
+            compatibility_changes: verdict.changes(),
+            unknown,
+        }
+    }
+
+    /// A dry run that cannot read the app's identity because `prepare` has not generated the
+    /// project yet.
+    fn unknown_app_dry_run(
+        &self,
+        session: &Session,
+        project: &Project,
+        inputs: &XcodeInputs,
+        source: BuildNumberSource,
+    ) -> Result<PublishReceipt, Error> {
+        if !self.dry_run {
+            return Err(Error::new(
+                ErrorKind::BuildFailed,
+                format!(
+                    "xcodebuild names no app target with a bundle identifier in scheme {}",
+                    project.scheme
+                ),
+            )
+            .recover(Recovery::RunAgain));
+        }
+        let mut unknown: Vec<String> =
+            ["app", "version", "sha256", "size"].map(String::from).to_vec();
+        if inputs.build_number.is_none() {
+            unknown.push("build".into());
+        }
+        Ok(PublishReceipt {
+            status: ReceiptStatus::DryRun,
+            store: session.origin().to_string(),
+            source: PublishSourceKind::Xcode,
+            ipa: None,
+            app: PublishedApp {
+                id: None,
+                name: None,
+                team_id: Some(project.team.clone()),
+                bundle_id: None,
+            },
+            release: PublishedRelease {
+                version: None,
+                build: inputs.build_number.map(|build| build.to_string()),
+                notes: self.notes.clone(),
+            },
+            build_number: source,
+            newest_published: None,
+            artifact: None,
+            outcome: None,
+            current: CurrentBuild { expected: None, selected: None, artifact_id: None },
+            notifications: None,
+            apple_verification: apple_verification(&Verification::NotRun(
+                "nothing is built in a dry run".into(),
+            )),
+            provisioning_updates: inputs.allow_provisioning_updates,
+            compatibility_changes: Vec::new(),
+            unknown,
+        })
+    }
+}
+
+fn run_prepare(
+    tools: &Tools<'_>,
+    project: &Project,
+    prepare: &[String],
+    progress: &mut dyn FnMut(Progress<'_>),
+) -> Result<(), Error> {
+    let (program, arguments) =
+        prepare.split_first().ok_or_else(|| Error::invalid_argument("prepare names no program"))?;
+    let path = Path::new(program);
+    let executable = if path.components().count() > 1 {
+        project.directory.join(path)
+    } else {
+        tools.find(program).ok_or_else(|| {
+            Error::new(
+                ErrorKind::BuildFailed,
+                format!("{program}, which `prepare` runs, is not on PATH"),
+            )
+            .with_details(ErrorDetails { command: Some(program.clone()), ..Default::default() })
+        })?
+    };
+    let arguments: Vec<std::ffi::OsString> = arguments.iter().map(Into::into).collect();
+    tools.check(&executable, &arguments, &project.directory, progress)
+}
+
+fn apple_verification(verification: &Verification) -> AppleVerification {
+    match verification {
+        Verification::Verified => AppleVerification { ran: true, reason: None },
+        Verification::NotRun(reason) => {
+            AppleVerification { ran: false, reason: Some(reason.clone()) }
+        }
+    }
+}
+
+fn unwritable(path: &Path, error: &std::io::Error) -> Error {
+    Error::precondition(format!("cannot prepare {}: {error}", path.display()))
+        .with_details(ErrorDetails { path: Some(path.to_path_buf()), ..Default::default() })
+}
+
+impl Verdict {
+    fn newest(&self) -> Option<ReleaseNumbers> {
+        self.inner.newest_release.as_ref().map(|newest| ReleaseNumbers {
+            version: newest.version.clone(),
+            build: newest.build.clone(),
+        })
+    }
+
+    fn newest_build(&self) -> Option<Number> {
+        self.inner.newest_release.as_ref().and_then(|newest| Number::parse(&newest.build))
+    }
+}

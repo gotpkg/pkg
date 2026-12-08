@@ -87,6 +87,7 @@ impl Recorder {
                 format!("output {text}")
             }
             Progress::Warning(message) => format!("warning {message}"),
+            Progress::Store(step) => format!("store {step:?}"),
         };
         self.events.push(entry);
     }

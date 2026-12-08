@@ -61,7 +61,7 @@ impl Live {
             }
             Progress::Plan(items) => self.board.plan(items),
             // `report` writes the warnings an outcome retains once the display is gone.
-            Progress::Warning(_) => {}
+            Progress::Warning(_) | Progress::Store(_) => {}
         }
         self.display.draw(&self.board.view());
     }

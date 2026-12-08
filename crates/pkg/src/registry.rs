@@ -60,6 +60,10 @@ pub enum Requirement {
     Mise,
     /// The Homebrew or App Store catalog, over HTTPS.
     Network,
+    /// A pkg store, over HTTPS, with a saved login or an automation credential.
+    Store,
+    /// Xcode's `xcodebuild` on a Mac, which builds and signs the app.
+    Xcode,
 }
 
 impl Requirement {
@@ -67,6 +71,8 @@ impl Requirement {
         match self {
             Requirement::Mise => "mise",
             Requirement::Network => "network",
+            Requirement::Store => "store",
+            Requirement::Xcode => "xcode",
         }
     }
 }
@@ -193,6 +199,11 @@ pub const RESOURCES: &[(&str, &str, Audience)] = &[
         "Write shims that point other package managers' global installs at pkg",
         Audience::People,
     ),
+    (
+        "store",
+        "Publish iOS apps to your private app store and manage who can install them",
+        Audience::People,
+    ),
     ("cli", "Find the command for a task", Audience::Agents),
     ("schema", "Inspect a command's full specification", Audience::Agents),
     ("docs", "Search and read pkg's documentation", Audience::Agents),
@@ -303,8 +314,9 @@ pub struct CommandDescription {
     /// The command's own arguments, then the options every command accepts.
     pub arguments: Vec<ArgumentDescription>,
     pub effect: EffectDescription,
-    /// What the command needs besides pkg: `mise` (the executable, run in your home directory)
-    /// or `network` (the Homebrew or App Store catalog).
+    /// What the command needs besides pkg: `mise` (the executable, run in your home directory),
+    /// `network` (the Homebrew or App Store catalog), `store` (a pkg store with a login or an
+    /// automation credential), or `xcode` (Xcode on a Mac).
     pub requires: Vec<String>,
     /// Whether the command accepts `--dry-run`.
     pub dry_run: bool,

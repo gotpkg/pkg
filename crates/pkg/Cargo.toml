@@ -32,10 +32,18 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = ["preserve_order"] }
 
 [dev-dependencies]
+# base64 and sha2: the fake store in pkg-core's test support checks PKCE challenges and part
+# digests. crc32fast, flate2, plist and zip: the fixture IPAs that support builds.
+base64 = "0.23"
+crc32fast = "1.5"
+flate2 = "1.1"
 # The in-memory terminal the display's tests draw on.
 indicatif = { version = "0.18", features = ["in_memory"] }
 jsonschema = { version = "0.61", default-features = false }
+plist = { version = "1.10", default-features = false }
+sha2 = "0.11"
 tempfile = "3.27"
+zip = { version = "9.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 # The pseudo-terminal that tests run the binary's stderr on.
 [target.'cfg(unix)'.dev-dependencies]

@@ -11,6 +11,7 @@ use crate::common::{Machine, absolute};
 use crate::environment::real_path;
 use crate::mise::{ConfigTarget, Mise};
 use crate::onboarding::handoff::PKG_TOOL;
+use crate::store::StoreContext;
 use crate::{Client, Error, Outcome, Progress, Recovery};
 
 /// Where the client's operations take effect.
@@ -29,6 +30,8 @@ pub struct Context {
     /// pkg itself as a mise tool (`github:gotpkg/pkg`), when a config declares it.
     pub pkg_tool: Option<PkgTool>,
     pub catalogs: Catalogs,
+    /// The store connection, from local state only and without credentials.
+    pub store: StoreContext,
 }
 
 #[derive(Clone, Debug, Serialize, JsonSchema)]
@@ -83,13 +86,16 @@ impl Client {
     /// Reports the mise executable and version, the home directory mise runs in, the files new
     /// bootstrap-package and tool declarations go to (mise's `write_targets` settings, else the
     /// global configuration) with symlinks resolved, every global configuration file mise loads,
-    /// the catalog URLs, and the cached Homebrew search index. Without mise, it reports mise as
-    /// not found, the global configuration as both targets, and no configuration files.
+    /// the catalog URLs, the cached Homebrew search index, and the store connection
+    /// (`store.json` and the settings, never the network or the credential store). Without mise,
+    /// it reports mise as not found, the global configuration as both targets, and no
+    /// configuration files.
     ///
     /// # Errors
     ///
-    /// `PreconditionFailed` when mise exists but cannot run or a configuration file cannot be
-    /// read, and `MiseFailed` when mise cannot report its version, files, or settings.
+    /// `PreconditionFailed` when mise exists but cannot run or a configuration file or
+    /// `store.json` cannot be read, and `MiseFailed` when mise cannot report its version, files,
+    /// or settings.
     pub fn context(
         &mut self,
         _progress: &mut dyn FnMut(Progress<'_>),
@@ -154,6 +160,7 @@ impl Client {
                 homebrew_index: homebrew.index_path(),
                 homebrew_index_fetched_at: homebrew.cached_index().map(|index| index.fetched_at),
             },
+            store: crate::store::store_context(&self.settings)?,
         }))
     }
 }

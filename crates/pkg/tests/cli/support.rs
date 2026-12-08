@@ -1,8 +1,10 @@
-//! Runs the real `pkg` binary against a fake mise and fake catalogs in a temporary home.
+//! Runs the real `pkg` binary against a fake mise, fake catalogs, and a fake store in a temporary
+//! home.
 //!
 //! The fake mise is a shell script: it logs each call and answers from files the test wrote, so
 //! a test states exactly what mise says and then checks what pkg did with it. The catalogs are a
-//! local HTTP server that serves fixed documents by path.
+//! local HTTP server that serves fixed documents by path. The store, its browser, and Apple's
+//! tools are described in `store_fixture.rs`.
 
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsStr;
@@ -10,13 +12,16 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+#[cfg(unix)]
+use std::sync::OnceLock;
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-/// The only directories on `PATH` when pkg runs: enough for the fake mise's shell script.
+/// The only directories on `PATH` when pkg runs, after the fixture's fake Apple tools: enough for
+/// the fake mise's shell script.
 pub(crate) const SYSTEM_PATH: &str = "/usr/bin:/bin:/usr/sbin:/sbin";
 
 /// The version of the pkg under test, which the installer's copy and mise's pkg report too.
@@ -97,10 +102,13 @@ pub(crate) const MAC_CONFIG: &str = r#"#:schema https://mise.jdx.dev/schema/mise
 "mas:937984704" = "latest" # Amphetamine
 "#;
 
-/// A temporary home with a dotfiles checkout, a fake mise, and fake catalogs.
+/// A temporary home with a dotfiles checkout, a fake mise, fake catalogs, and, once a test asks
+/// for it, a fake store.
 pub(crate) struct Fixture {
     dir: TempDir,
     catalog: Catalog,
+    #[cfg(unix)]
+    store: OnceLock<crate::store_fixture::StoreSide>,
 }
 
 /// What one run of `pkg` produced.
@@ -159,8 +167,13 @@ impl Fixture {
     /// A home with no mise config, a mise that answers nothing, and empty catalogs.
     pub(crate) fn new() -> Fixture {
         let dir = tempfile::Builder::new().prefix("pkg-test-").tempdir().expect("a temp dir");
-        let fixture = Fixture { dir, catalog: Catalog::start() };
-        for directory in ["home", "mise/answers", "bin", "cache"] {
+        let fixture = Fixture {
+            dir,
+            catalog: Catalog::start(),
+            #[cfg(unix)]
+            store: OnceLock::new(),
+        };
+        for directory in ["home", "mise/answers", "bin", "cache", "tools"] {
             std::fs::create_dir_all(fixture.path(directory)).expect("a fixture directory");
         }
         let script = fixture.path("bin/mise");
@@ -318,6 +331,8 @@ impl Fixture {
             amphetamine,
             { "trackId": 6444012595u64, "trackName": "FFmpeg Studio", "version": "2.2", "description": "Run ffmpeg without a terminal." },
         ]}));
+        #[cfg(unix)]
+        fixture.seed_store();
         fixture
     }
 
@@ -327,6 +342,12 @@ impl Fixture {
 
     pub(crate) fn home(&self) -> PathBuf {
         self.path("home")
+    }
+
+    /// The fake store and what it hands the fake tools, started on first use.
+    #[cfg(unix)]
+    pub(crate) fn store_side(&self) -> &crate::store_fixture::StoreSide {
+        self.store.get_or_init(|| crate::store_fixture::StoreSide::start(self))
     }
 
     /// The Caskroom of the Homebrew prefix pkg is pointed at, outside the home directory.
@@ -455,7 +476,9 @@ impl Fixture {
     }
 
     /// pkg with `args`, in the fixture's environment with `env` on top; `None` unsets a variable.
-    /// `PATH` holds only the system directories, so no mise or pkg of the host's is found.
+    /// `PATH` holds only the fake Apple tools and the system directories, so no mise or pkg of
+    /// the host's is found; `BROWSER` is the fake browser, and store logins are kept in the
+    /// fixture, never in the machine's credential store.
     pub(crate) fn command(&self, args: &[&str], env: &[(&str, Option<&OsStr>)]) -> Command {
         self.command_for(env!("CARGO_BIN_EXE_pkg"), args, env)
     }
@@ -472,7 +495,7 @@ impl Fixture {
             .args(args)
             .current_dir(self.dir.path())
             .env_clear()
-            .env("PATH", SYSTEM_PATH)
+            .env("PATH", format!("{}:{SYSTEM_PATH}", self.path("tools").display()))
             .env("HOME", self.home())
             .env("PKG_MISE", self.path("bin/mise"))
             .env("FAKE_MISE", self.path("mise"))
@@ -480,6 +503,8 @@ impl Fixture {
             .env("PKG_APP_STORE_API", &self.catalog.url)
             .env("XDG_CACHE_HOME", self.path("cache"))
             .env("MISE_SYSTEM_BREW_PREFIX", self.path("brew"))
+            .env("BROWSER", self.path("tools/browser"))
+            .env("PKG_STORE_TEST_CREDENTIALS", self.path("credentials"))
             .stdin(Stdio::null());
         for (key, value) in env {
             match value {

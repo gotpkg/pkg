@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
+use pkg_core::store::PlatformSecrets;
 use pkg_core::{Settings, find_on_path};
 use serde_json::json;
 
@@ -17,6 +19,10 @@ pub(crate) const HOMEBREW_API_VARIABLE: &str = "PKG_HOMEBREW_API";
 pub(crate) const APP_STORE_API_VARIABLE: &str = "PKG_APP_STORE_API";
 /// mise's installer script URL, such as a mirror; unset means [`DEFAULT_MISE_INSTALLER`].
 pub(crate) const MISE_INSTALLER_VARIABLE: &str = "PKG_MISE_INSTALLER";
+/// The store commands use when none is named, before the one `pkg store login` saved.
+pub(crate) const STORE_URL_VARIABLE: &str = "PKG_STORE_URL";
+/// An automation credential for the store, used instead of a saved login.
+pub(crate) const STORE_TOKEN_VARIABLE: &str = "PKG_STORE_TOKEN";
 
 pub(crate) const DEFAULT_HOMEBREW_API: &str = "https://formulae.brew.sh/api";
 pub(crate) const DEFAULT_APP_STORE_API: &str = "https://itunes.apple.com";
@@ -28,6 +34,12 @@ pub(crate) fn from_process() -> Result<Settings, Failure> {
     let mut settings = resolve(|key| {
         snapshot.get(std::ffi::OsStr::new(key)).filter(|value| !value.is_empty()).cloned()
     })?;
+    // The credential is pkg's alone: no program pkg runs receives it.
+    snapshot.remove(OsStr::new(STORE_TOKEN_VARIABLE));
+    #[cfg(debug_assertions)]
+    if let Some(directory) = snapshot.remove(OsStr::new(crate::test_secrets::VARIABLE)) {
+        settings.secrets = Arc::new(crate::test_secrets::DirectorySecrets::new(directory.into()));
+    }
     settings.child_env = snapshot;
     Ok(settings)
 }
@@ -59,6 +71,10 @@ fn resolve(variable: impl Fn(&str) -> Option<OsString>) -> Result<Settings, Fail
             .map(|value| value.to_string_lossy().trim_end_matches('/').to_string())
             .unwrap_or_else(|| default.to_string())
     };
+    let config_home = absolute("XDG_CONFIG_HOME")
+        .or_else(|| cfg!(windows).then(|| absolute("APPDATA")).flatten())
+        .unwrap_or_else(|| home.join(".config"))
+        .join(crate::NAME);
     Ok(Settings {
         mise: variable(MISE_VARIABLE)
             .unwrap_or_else(|| select_mise(variable("PATH").as_deref(), &home)),
@@ -69,6 +85,11 @@ fn resolve(variable: impl Fn(&str) -> Option<OsString>) -> Result<Settings, Fail
         config_dir,
         global_config_override,
         cache_dir,
+        config_home,
+        store_url: variable(STORE_URL_VARIABLE).map(|value| value.to_string_lossy().into_owned()),
+        store_token: variable(STORE_TOKEN_VARIABLE)
+            .map(|value| value.to_string_lossy().into_owned()),
+        secrets: Arc::new(PlatformSecrets),
         home,
     })
 }
