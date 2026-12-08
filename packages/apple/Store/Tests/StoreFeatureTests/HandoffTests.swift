@@ -1,0 +1,208 @@
+import Foundation
+import StoreDomain
+import StoreFeature
+import StoreTestSupport
+import Testing
+
+@MainActor
+@Suite("Installation handoff", .timeLimit(.minutes(1)))
+struct HandoffTests {
+    let api = FakeStoreAPI()
+    let handoff = FakeURLHandoff()
+    let artifact = Fixtures.artifact()
+    let grantURL = URL(
+        string:
+            "itms-services://?action=download-manifest&url=https://store.example/dl/t/manifest.plist"
+    )!
+
+    func model(os: String = "27.0") -> AppDetailModel {
+        AppDetailModel(
+            appID: "app-1",
+            app: Fixtures.app(),
+            api: api,
+            urlHandoff: handoff,
+            osVersion: NumericVersion(os)!,
+            now: { Fixtures.now }
+        )
+    }
+
+    func grant(expiresIn seconds: TimeInterval = 900) -> InstallationGrant {
+        InstallationGrant(
+            artifactID: artifact.id,
+            itmsServicesURL: grantURL,
+            expiresAt: Fixtures.now.addingTimeInterval(seconds)
+        )
+    }
+
+    @Test("a handed-off grant is reported as requested, never as installed")
+    func requested() async {
+        api.configure {
+            $0.grant = grant()
+            $0.apps["app-1"] = Fixtures.app()
+        }
+        let model = model()
+        await model.install(artifact)
+
+        #expect(handoff.opened == [grantURL])
+        #expect(model.handoff == .requested(artifactID: artifact.id, at: Fixtures.now))
+        #expect(api.arguments(of: .requestInstallation) == [artifact.id])
+    }
+
+    @Test("when iOS refuses the URL, the handler is reported unavailable")
+    func handlerUnavailable() async {
+        api.configure { $0.grant = grant() }
+        handoff.accepts = false
+        let model = model()
+        await model.install(artifact)
+
+        #expect(model.handoff == .failed(artifactID: artifact.id, .handlerUnavailable))
+    }
+
+    @Test("an already expired grant is never handed to iOS")
+    func expiredGrant() async {
+        api.configure { $0.grant = grant(expiresIn: 0) }
+        let model = model()
+        await model.install(artifact)
+
+        #expect(handoff.opened.isEmpty)
+        #expect(model.handoff == .failed(artifactID: artifact.id, .grantExpired))
+    }
+
+    @Test("a build the store withdrew is reported unavailable and the app refreshed")
+    func withdrawn() async {
+        api.fail(
+            .requestInstallation,
+            with: .problem(code: "artifact.withdrawn", status: 410, detail: "Withdrawn")
+        )
+        api.configure { $0.apps["app-1"] = Fixtures.app(current: nil) }
+        let model = model()
+        await model.install(artifact)
+
+        #expect(model.handoff == .failed(artifactID: artifact.id, .buildUnavailable))
+        await wait { model.status == .loaded }
+        #expect(model.app?.current == nil)
+    }
+
+    @Test("builds that cannot be installed are never requested")
+    func notInstallable() async {
+        api.configure { $0.grant = grant() }
+        let model = model(os: "26.4")
+        await model.install(artifact)
+        await model.install(Fixtures.artifact(state: .withdrawn))
+        await model.install(Fixtures.artifact(expiresAt: Fixtures.now))
+
+        #expect(api.arguments(of: .requestInstallation).isEmpty)
+        #expect(model.handoff == .idle)
+        #expect(model.installability(of: artifact) == .requiresNewerOS("27.0"))
+    }
+
+    @Test("offline, the request fails without handing anything to iOS")
+    func offline() async {
+        api.fail(.requestInstallation, with: .offline)
+        let model = model()
+        await model.install(artifact)
+
+        #expect(handoff.opened.isEmpty)
+        #expect(model.handoff == .failed(artifactID: artifact.id, .offline))
+    }
+}
+
+@MainActor
+@Suite("Catalog", .timeLimit(.minutes(1)))
+struct CatalogTests {
+    @Test("pages load in order and a failure keeps what loaded")
+    func pages() async {
+        let api = FakeStoreAPI()
+        api.configure {
+            $0.appPages[""] = Page(items: [Fixtures.app(id: "a")], nextCursor: "next")
+            $0.appPages["next"] = Page(items: [Fixtures.app(id: "b")], nextCursor: nil)
+        }
+        let model = CatalogModel(api: api)
+        model.activate()
+        await wait { model.status == .loaded }
+        #expect(model.hasMore)
+
+        model.loadMore()
+        await wait { model.apps.count == 2 }
+        #expect(model.apps.map(\.id) == ["a", "b"])
+        #expect(!model.hasMore)
+
+        api.fail(.apps, with: .offline)
+        model.refresh()
+        await wait { model.status == .failed(.offline) }
+        #expect(model.apps.map(\.id) == ["a", "b"])
+    }
+}
+
+@MainActor
+@Suite("Notification opt-in", .timeLimit(.minutes(1)))
+struct NotificationsModelTests {
+    func harness() -> SessionHarness {
+        SessionHarness(
+            connection: Fixtures.connection(),
+            tokens: TokenSet(accessToken: "a", refreshToken: "r")
+        )
+    }
+
+    func model(
+        _ harness: SessionHarness,
+        grants: Bool = true,
+        environment: PushEnvironment? = .development
+    ) throws -> (NotificationsModel, FakeStoreAPI) {
+        let api = try #require(harness.currentAPI)
+        let model = NotificationsModel(
+            session: harness.session,
+            api: api,
+            authorization: FakeNotificationAuthorization(grants: grants),
+            registrar: FakePushRegistrar(),
+            environment: environment,
+            topic: "dev.gotpkg.store"
+        )
+        return (model, api)
+    }
+
+    @Test("turning on subscribes the hex token with the build's environment and pkg's topic")
+    func turnOn() async throws {
+        let harness = harness()
+        let (model, api) = try model(harness)
+        await model.turnOn()
+
+        #expect(model.status == .on)
+        #expect(
+            api.arguments(of: .subscribeToPush) == ["client-1 ab01 development dev.gotpkg.store"]
+        )
+        #expect(harness.connections.saved?.notificationsEnabled == true)
+    }
+
+    @Test("denied permission subscribes nothing")
+    func denied() async throws {
+        let (model, api) = try model(harness(), grants: false)
+        await model.turnOn()
+
+        #expect(model.status == .denied)
+        #expect(api.arguments(of: .subscribeToPush).isEmpty)
+    }
+
+    @Test("a store that cannot reach this build is explained, and the opt-in stays off")
+    func unsupported() async throws {
+        let harness = harness()
+        let (model, api) = try model(harness)
+        api.fail(
+            .subscribeToPush,
+            with: .problem(code: "push.unsupported", status: 422, detail: "")
+        )
+        await model.turnOn()
+
+        #expect(model.status == .unsupportedByStore)
+        #expect(harness.connections.saved?.notificationsEnabled == false)
+    }
+
+    @Test("a build without a push environment cannot opt in")
+    func noEnvironment() async throws {
+        let (model, api) = try model(harness(), environment: nil)
+        await model.turnOn()
+
+        #expect(model.status == .unavailableInThisBuild)
+        #expect(api.arguments(of: .subscribeToPush).isEmpty)
+    }
+}

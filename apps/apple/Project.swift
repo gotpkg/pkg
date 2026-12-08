@@ -1,0 +1,133 @@
+import ProjectDescription
+
+// The source of truth for Pkg.xcodeproj. `tuist generate --path apps/apple` writes the project
+// and Pkg.xcworkspace here (both ignored by Git). Edit this file, never the generated project.
+//
+// `Pkg` is pkg's iOS app, a thin UIKit shell over packages/apple/Store. `UpdatesSample` and
+// `PlainSample` are disposable apps for device evidence, with and without PkgAppUpdates. Bundle
+// IDs, the signing team and the push environment come from Config/Identity.xcconfig.
+
+let deploymentTarget: DeploymentTargets = .iOS("27.0")
+
+func infoPlist(displayName: String, _ extra: [String: Plist.Value]) -> InfoPlist {
+    .extendingDefault(
+        with: [
+            "CFBundleDisplayName": .string(displayName),
+            // Tuist's default Info.plist hardcodes these; take them from Version.xcconfig.
+            "CFBundleShortVersionString": "$(MARKETING_VERSION)",
+            "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
+            "UILaunchScreen": [:],
+            // Tuist's default still names armv7; every iOS 27 device is arm64.
+            "UIRequiredDeviceCapabilities": ["arm64"],
+            "ITSAppUsesNonExemptEncryption": false,
+            "UIApplicationSceneManifest": [
+                "UIApplicationSupportsMultipleScenes": false,
+                "UISceneConfigurations": [
+                    "UIWindowSceneSessionRoleApplication": [
+                        [
+                            "UISceneConfigurationName": "Default Configuration",
+                            "UISceneDelegateClassName": "$(PRODUCT_MODULE_NAME).SceneDelegate",
+                        ]
+                    ]
+                ],
+            ],
+        ].merging(extra) { $1 }
+    )
+}
+
+let sampleSources: SourceFilesList = ["UpdatesSample/Sources/**"]
+
+let project = Project(
+    name: "Pkg",
+    packages: [
+        .local(path: "../../packages/apple/Store"),
+        .local(path: "../../packages/apple/PkgAppUpdates"),
+    ],
+    settings: .settings(
+        base: [
+            "SWIFT_VERSION": "6.0",
+            "SWIFT_STRICT_CONCURRENCY": "complete",
+            "SWIFT_TREAT_WARNINGS_AS_ERRORS": "YES",
+            "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+        ],
+        configurations: [
+            .debug(name: "Debug", xcconfig: "Config/Project.xcconfig"),
+            .release(name: "Release", xcconfig: "Config/Project.xcconfig"),
+        ]
+    ),
+    targets: [
+        .target(
+            name: "Pkg",
+            destinations: [.iPhone, .iPad],
+            product: .app,
+            productName: "Pkg",
+            bundleId: "$(PKG_BUNDLE_ID)",
+            deploymentTargets: deploymentTarget,
+            infoPlist: infoPlist(
+                displayName: "pkg",
+                [
+                    // Connection links and the OAuth callback; fixed across builds and stores.
+                    "CFBundleURLTypes": [
+                        [
+                            "CFBundleURLName": "dev.gotpkg.store",
+                            "CFBundleURLSchemes": ["pkg-store"],
+                        ]
+                    ],
+                    "NSCameraUsageDescription": "pkg uses the camera to take your profile photo.",
+                    "PkgKeychainGroup": "$(AppIdentifierPrefix)$(PKG_BUNDLE_ID)",
+                    "PkgUpdatesKeychainGroup": "$(AppIdentifierPrefix)dev.gotpkg.store.updates",
+                ]
+            ),
+            sources: ["iOS/Sources/**"],
+            // pkg's license and the third-party notices, which the Acknowledgements screen shows.
+            resources: ["Resources/**", "../../LICENSE", "../../THIRD_PARTY_NOTICES.md"],
+            entitlements: .file(path: "iOS/Pkg.entitlements"),
+            dependencies: [
+                .package(product: "StoreDomain"),
+                .package(product: "StoreFeature"),
+                .package(product: "StoreServices"),
+                .package(product: "StoreUIKit"),
+                .package(product: "PkgAppUpdates"),
+            ]
+        ),
+        // Hosted in the app: UIKit needs a window scene, and the keychain its entitlements.
+        .target(
+            name: "PkgTests",
+            destinations: [.iPhone, .iPad],
+            product: .unitTests,
+            bundleId: "$(PKG_BUNDLE_ID).tests",
+            deploymentTargets: deploymentTarget,
+            sources: ["iOS/Tests/**"],
+            dependencies: [
+                .target(name: "Pkg"),
+                .package(product: "StoreTestSupport"),
+            ]
+        ),
+        .target(
+            name: "UpdatesSample",
+            destinations: [.iPhone],
+            product: .app,
+            bundleId: "$(PKG_SAMPLE_BUNDLE_ID)",
+            deploymentTargets: deploymentTarget,
+            infoPlist: infoPlist(
+                displayName: "Updates Sample",
+                ["PkgUpdatesKeychainGroup": "$(AppIdentifierPrefix)dev.gotpkg.store.updates"]
+            ),
+            sources: sampleSources,
+            entitlements: .file(path: "UpdatesSample/UpdatesSample.entitlements"),
+            dependencies: [.package(product: "PkgAppUpdates")],
+            settings: .settings(base: [
+                "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "$(inherited) PKG_APP_UPDATES"
+            ])
+        ),
+        .target(
+            name: "PlainSample",
+            destinations: [.iPhone],
+            product: .app,
+            bundleId: "$(PKG_PLAIN_SAMPLE_BUNDLE_ID)",
+            deploymentTargets: deploymentTarget,
+            infoPlist: infoPlist(displayName: "Plain Sample", [:]),
+            sources: sampleSources
+        ),
+    ]
+)

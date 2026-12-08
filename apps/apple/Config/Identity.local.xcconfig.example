@@ -1,0 +1,4 @@
+// Copy to Identity.local.xcconfig (ignored by Git) and set your team and pkg's bundle ID.
+
+DEVELOPMENT_TEAM = ABCDE12345
+PKG_BUNDLE_ID = com.example.pkg

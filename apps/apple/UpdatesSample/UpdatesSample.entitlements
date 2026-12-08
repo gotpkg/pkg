@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The sample's own group first, then pkg's shared update group, which it only reads. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)$(PKG_SAMPLE_BUNDLE_ID)</string>
+		<string>$(AppIdentifierPrefix)dev.gotpkg.store.updates</string>
+	</array>
+</dict>
+</plist>

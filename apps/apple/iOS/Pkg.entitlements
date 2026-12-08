@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>aps-environment</key>
+	<string>$(PKG_APS_ENVIRONMENT)</string>
+	<!-- pkg's own group comes first: it is the default for items saved without a group, and
+	     OAuth tokens must never land in the shared group that other apps read. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)$(PKG_BUNDLE_ID)</string>
+		<string>$(AppIdentifierPrefix)dev.gotpkg.store.updates</string>
+	</array>
+</dict>
+</plist>

@@ -1,0 +1,19 @@
+// Who signs pkg and the sample apps. Every operator signs with their own team, so nothing here
+// names one. Set yours in Identity.local.xcconfig (ignored by Git; copy
+// Identity.local.xcconfig.example), or pass the same names to xcodebuild. The store's
+// STORE_PKG_TEAM_ID and STORE_PKG_BUNDLE_ID must name the same team and bundle ID.
+
+PKG_BUNDLE_ID = dev.gotpkg.store
+PKG_SAMPLE_BUNDLE_ID = $(PKG_BUNDLE_ID).updates-sample
+PKG_PLAIN_SAMPLE_BUNDLE_ID = $(PKG_BUNDLE_ID).plain-sample
+
+// The APNs environment signed into a build that Xcode does not export. Exporting sets it from
+// the export method: development builds use development, ad hoc builds production.
+PKG_APS_ENVIRONMENT = development
+
+// Without a team, simulator builds sign to run locally and device builds need
+// CODE_SIGNING_ALLOWED=NO.
+DEVELOPMENT_TEAM =
+CODE_SIGN_STYLE = Automatic
+
+#include? "Identity.local.xcconfig"
