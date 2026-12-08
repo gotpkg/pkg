@@ -299,9 +299,11 @@ impl RenderOutput for PublishReceipt {
         }
         if let Some(notifications) = &self.notifications {
             let state = match notifications.state.as_str() {
-                "queued" => {
-                    format!("queued for {} members, not yet delivered", notifications.recipients)
-                }
+                "queued" => format!(
+                    "queued for {} {}, not yet delivered",
+                    notifications.recipients,
+                    if notifications.recipients == 1 { "member" } else { "members" }
+                ),
                 "none" => "none queued".into(),
                 "unknown" => "unknown: the store's answer was lost".into(),
                 other => other.to_string(),
