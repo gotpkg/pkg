@@ -2,7 +2,7 @@
 id: proposal.0008
 title: Personal App Store
 authors: [Mark Malstrom]
-status: returned-for-revisions
+status: awaiting-implementation
 pull-request: https://github.com/gotpkg/pkg/pull/19
 issues: []
 supersedes: []
