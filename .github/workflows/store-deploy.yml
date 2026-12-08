@@ -10,9 +10,11 @@
 # and the operator deploys it as services/api/README.md describes.
 #
 # The `store-production` environment holds the secrets CLOUDFLARE_API_TOKEN, STORE_AUTH_SECRET,
-# STORE_ADMIN_EMAIL, STORE_RESEND_API_KEY and STORE_APNS_PRIVATE_KEY, and the variables
-# CLOUDFLARE_ACCOUNT_ID, STORE_ORIGIN, STORE_NAME, STORE_PKG_TEAM_ID, STORE_PKG_BUNDLE_ID,
-# STORE_EMAIL_FROM, STORE_APNS_KEY_ID, STORE_APNS_TEAM_ID and, optionally, STORE_WORKER_NAME.
+# STORE_ADMIN_EMAIL and STORE_APNS_PRIVATE_KEY, and the variables CLOUDFLARE_ACCOUNT_ID,
+# STORE_ORIGIN, STORE_NAME, STORE_PKG_TEAM_ID, STORE_PKG_BUNDLE_ID, STORE_EMAIL_FROM,
+# STORE_APNS_KEY_ID, STORE_APNS_TEAM_ID and, optionally, STORE_WORKER_NAME. The Worker sends email
+# through Cloudflare Email Service from STORE_EMAIL_FROM's address, whose domain is onboarded to
+# Email Service in the same account; it needs no email secret.
 
 name: Deploy the store
 
@@ -134,7 +136,6 @@ jobs:
                   STORE_WORKER_NAME: ${{ vars.STORE_WORKER_NAME }}
                   STORE_AUTH_SECRET: ${{ secrets.STORE_AUTH_SECRET }}
                   STORE_ADMIN_EMAIL: ${{ secrets.STORE_ADMIN_EMAIL }}
-                  STORE_RESEND_API_KEY: ${{ secrets.STORE_RESEND_API_KEY }}
                   STORE_EMAIL_FROM: ${{ vars.STORE_EMAIL_FROM }}
                   STORE_APNS_KEY_ID: ${{ vars.STORE_APNS_KEY_ID }}
                   STORE_APNS_TEAM_ID: ${{ vars.STORE_APNS_TEAM_ID }}

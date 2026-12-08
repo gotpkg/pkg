@@ -1,13 +1,13 @@
-// The Worker `tools/recover-account.ts` runs against the deployment's remote D1 database and R2
-// bucket: it runs the operator recovery command with the arguments the request carries and answers
-// with what it printed. It is never deployed.
+// The Worker `tools/recover-account.ts` runs against the deployment's remote D1 database, R2
+// bucket and Email Service binding: it runs the operator recovery command with the arguments the
+// request carries and answers with what it printed. It is never deployed.
 import { parseStoreConfig } from "@gotpkg/store-core";
 
-import { resendEmailSender } from "../src/email/resend";
+import { cloudflareEmailSender } from "../src/email/cloudflare";
 import { recoveryCommand } from "../src/recovery";
 import { workersStoreContext } from "../src/workers";
 
-type RecoveryEnv = { D1: D1Database; R2: R2Bucket } & Record<string, unknown>;
+type RecoveryEnv = { D1: D1Database; R2: R2Bucket; EMAIL: SendEmail } & Record<string, unknown>;
 
 export default {
     async fetch(request, env) {
@@ -21,17 +21,14 @@ export default {
             return Response.json({
                 exitCode: 1,
                 stdout: "",
-                stderr: "STORE_RESEND_API_KEY and STORE_EMAIL_FROM are required.\n",
+                stderr: "STORE_EMAIL_FROM is required.\n",
             });
         }
         const context = workersStoreContext({
             config,
             d1: env.D1,
             r2: env.R2,
-            email: resendEmailSender({
-                apiKey: config.private.email.resendApiKey,
-                from: config.private.email.from,
-            }),
+            email: cloudflareEmailSender({ binding: env.EMAIL, from: config.private.email.from }),
             notifications: null,
         });
         const argv: string[] = await request.json();

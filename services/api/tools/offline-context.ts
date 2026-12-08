@@ -29,7 +29,6 @@ export function offlineStoreContext(): StoreContext {
                 STORE_PKG_TEAM_ID: "ABCDE12345",
                 STORE_AUTH_SECRET: "offline-tool-only-not-a-secret-0123456789",
                 STORE_ADMIN_EMAIL: "admin@store.example",
-                STORE_RESEND_API_KEY: "unused",
                 STORE_EMAIL_FROM: "store@store.example",
             },
             "workers",

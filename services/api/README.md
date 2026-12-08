@@ -130,6 +130,7 @@ pkg ignores a notification whose `origin` is not its active connection's canonic
 - Download capabilities, invitation links and sign-in links never appear in application logs, analytics, error reports or problem responses. Email delivery failures are logged with the provider's reason only. Invitation URLs carry the token in the fragment (`/join#token=…`), which browsers do not send to servers. Infrastructure logs (Cloudflare Logpush, reverse proxy access logs) must drop or redact the path of `/dl/` requests and the query of `/api/auth/magic-link/verify` and `/api/auth/reset-password/`; `/dl` responses must never enter a shared cache.
 - Residual risk: anyone holding an unexpired download URL can download that artifact until the grant expires or the member is disabled, and anyone holding an unexpired sign-in or invitation link can sign in as its address. Nothing can recall an IPA already downloaded or remove an installed app.
 - Better Auth's rate limits, verification values and sessions live in the database on both runtimes; nothing depends on isolate memory or eventually consistent storage.
+- Email goes out from the sender in `STORE_EMAIL_FROM` (`Name <address>` or a bare address). On Workers it is sent through Cloudflare Email Service's `send_email` binding `EMAIL` (`cloudflareEmailSender`), which may send only from that address, on a domain onboarded to Email Service in the same account; there is no email credential. On Docker it is sent through Resend's HTTP API with `STORE_RESEND_API_KEY` (`resendEmailSender`). Either adapter rejects a message the provider did not accept with an `EmailDeliveryError` whose text names the provider and its error code or status only, never the message or its link.
 
 ## Operator recovery
 
@@ -156,7 +157,7 @@ Migrations live in `drizzle/`, one directory each, and only run forward: on Work
 ## Using the package
 
 ```ts
-import { createStoreApp, authRevocation, resendEmailSender } from "@gotpkg/store-api";
+import { createStoreApp, authRevocation, cloudflareEmailSender } from "@gotpkg/store-api";
 import { workersStoreContext } from "@gotpkg/store-api/workers";
 
 const app = createStoreApp(context, { clientAddressHeader: "cf-connecting-ip" });

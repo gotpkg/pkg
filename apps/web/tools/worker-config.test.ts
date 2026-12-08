@@ -27,6 +27,7 @@ const production: DeployTarget = {
         STORE_NAME: "Example Store",
         STORE_PKG_TEAM_ID: "ABCDE12345",
         STORE_PKG_BUNDLE_ID: "com.example.pkg",
+        STORE_EMAIL_FROM: "Example Store <store@example.com>",
     },
 };
 
@@ -79,6 +80,7 @@ describe("deployConfig", () => {
                 },
             ],
             r2_buckets: [{ binding: "R2", bucket_name: "pkg-store" }],
+            send_email: [{ name: "EMAIL", allowed_sender_addresses: ["store@example.com"] }],
             vars: { ...production.variables, STORE_STORAGE: "r2" },
             triggers: { crons: ["* * * * *"] },
             durable_objects: { bindings: [{ name: "APNS_SENDER", class_name: "ApnsSender" }] },
@@ -92,7 +94,13 @@ describe("deployConfig", () => {
                 image_vars: { STORE_IMAGE_ROLE: "apns-sender" },
             }),
         ]);
-        expect(config.secrets.required).toContain("STORE_AUTH_SECRET");
+        expect(config.secrets.required).toEqual([
+            "STORE_AUTH_SECRET",
+            "STORE_ADMIN_EMAIL",
+            "STORE_APNS_KEY_ID",
+            "STORE_APNS_TEAM_ID",
+            "STORE_APNS_PRIVATE_KEY",
+        ]);
     });
 
     test("serves a preview only on its own workers.dev host, with its own resources", () => {
@@ -106,6 +114,33 @@ describe("deployConfig", () => {
             database_id: preview.d1DatabaseId,
         });
         expect(config.r2_buckets[0]!.bucket_name).toBe("pkg-store-preview");
+        expect(config.send_email).toEqual([
+            { name: "EMAIL", allowed_sender_addresses: ["store@example.com"] },
+        ]);
+    });
+
+    test("lets the Worker send email only from STORE_EMAIL_FROM's address", () => {
+        const sender = (from: string) =>
+            deployConfig(generated, {
+                ...production,
+                variables: { ...production.variables, STORE_EMAIL_FROM: from },
+            }).send_email;
+
+        expect(sender("store@example.com")).toEqual([
+            { name: "EMAIL", allowed_sender_addresses: ["store@example.com"] },
+        ]);
+        expect(sender(`"Mark's Apps" <Store@Example.com>`)).toEqual([
+            { name: "EMAIL", allowed_sender_addresses: ["Store@Example.com"] },
+        ]);
+        for (const from of [
+            "Example Store",
+            "Example Store <store>",
+            "store@",
+            "<>",
+            "a b@example.com",
+        ]) {
+            expect(() => sender(from), from).toThrow(/STORE_EMAIL_FROM/);
+        }
     });
 
     test("refuses a preview origin that could claim another host", () => {
@@ -196,6 +231,9 @@ describe("wrangler.jsonc", () => {
         expect(local.migrations).toEqual(deployed.migrations);
         expect(local.d1_databases.map((d: { binding: string }) => d.binding)).toEqual(["D1"]);
         expect(local.r2_buckets.map((b: { binding: string }) => b.binding)).toEqual(["R2"]);
+        expect(local.send_email.map((b: { name: string }) => b.name)).toEqual(
+            deployed.send_email.map(b => b.name),
+        );
         expect(local.containers[0]).toMatchObject({
             class_name: "ApnsSender",
             image_vars: deployed.containers[0]!.image_vars,

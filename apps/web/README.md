@@ -157,18 +157,20 @@ interface PageContext {
 
 The Worker reads the store's shared configuration (validated by `@gotpkg/store-core`):
 
-| Name                                                                                 | Kind     |
-| ------------------------------------------------------------------------------------ | -------- |
-| `STORE_ORIGIN`, `STORE_NAME`, `STORE_PKG_TEAM_ID`, `STORE_PKG_BUNDLE_ID`             | variable |
-| `STORE_AUTH_SECRET`, `STORE_ADMIN_EMAIL`, `STORE_RESEND_API_KEY`, `STORE_EMAIL_FROM` | secret   |
-| `STORE_APNS_KEY_ID`, `STORE_APNS_TEAM_ID`, `STORE_APNS_PRIVATE_KEY`                  | secret   |
+| Name                                                                                         | Kind     |
+| -------------------------------------------------------------------------------------------- | -------- |
+| `STORE_ORIGIN`, `STORE_NAME`, `STORE_PKG_TEAM_ID`, `STORE_PKG_BUNDLE_ID`, `STORE_EMAIL_FROM` | variable |
+| `STORE_AUTH_SECRET`, `STORE_ADMIN_EMAIL`                                                     | secret   |
+| `STORE_APNS_KEY_ID`, `STORE_APNS_TEAM_ID`, `STORE_APNS_PRIVATE_KEY`                          | secret   |
 
 `STORE_STORAGE` is `r2` on Workers. The APNs Container's own secret is derived from `STORE_AUTH_SECRET`, so it needs no separate setting.
+
+The Worker sends email through Cloudflare Email Service's `send_email` binding `EMAIL`, so it needs no email credential and never reads `STORE_RESEND_API_KEY`. The deploy configuration allows the binding to send only from the address in `STORE_EMAIL_FROM`, and refuses a `STORE_EMAIL_FROM` without a valid address. That address's domain must be onboarded to Email Service in the same Cloudflare account.
 
 ## Tests
 
 Vitest covers the pages' pure parts and components (`src/**/*.test.{ts,tsx}`) and the deploy-configuration tool (`tools/*.test.ts`). Playwright (`e2e/`) runs the built app twice, once in workerd through `vite preview` with local D1 and R2, and once in the Node server, each on its own fresh database and on ports other than the website's 4327 and 4328.
 
-Email in the end-to-end runs goes to a sink: a small HTTP server the suite starts, which the tests read to follow invitation and sign-in links. On Node the suite starts apps/server's harness itself (`startStoreServer`) with the sink's `EmailSender`; on Workers it builds with `--mode e2e` into `dist/e2e/`, which swaps the one module that creates the email sender (`#email-sender`) for the sink's. Production builds contain only the Resend sender. `vite dev` swaps it for one that prints each message in the terminal when Resend is not configured, so a local store can be joined without an email provider.
+Email in the end-to-end runs goes to a sink: a small HTTP server the suite starts, which the tests read to follow invitation and sign-in links. On Node the suite starts apps/server's harness itself (`startStoreServer`) with the sink's `EmailSender`; on Workers it builds with `--mode e2e` into `dist/e2e/`, which swaps the one module that creates the email sender (`#email-sender`) for the sink's. Production builds contain only the Email Service sender. `vite dev` swaps it for one that prints each message in the terminal, so a local store can be joined without an email provider.
 
 Publishing in the suite goes through the API, as `pkg store publish` would, with a tiny generated IPA (`buildFixtureIpa` from `@gotpkg/store-core/testing`).

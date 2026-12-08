@@ -1,5 +1,7 @@
 import type { EmailSender } from "@gotpkg/store-core";
 
+import { EmailDeliveryError } from "./delivery-error";
+
 export type ResendOptions = {
     apiKey: string;
     /** The sender, such as `pkg store <store@example.com>`. */
@@ -8,7 +10,7 @@ export type ResendOptions = {
     fetch?: typeof globalThis.fetch;
 };
 
-/** Sends mail through Resend's HTTP API with fetch, the same on Workers and Node. */
+/** Sends mail through Resend's HTTP API with fetch, on Node. */
 export function resendEmailSender({
     apiKey,
     from,
@@ -29,22 +31,13 @@ export function resendEmailSender({
             });
             if (!response.ok) {
                 // The reason names Resend's error kind only: the message itself may hold a link.
-                throw new EmailDeliveryError(response.status, await errorName(response));
+                throw new EmailDeliveryError(
+                    "Resend",
+                    `${response.status} ${await errorName(response)}`,
+                );
             }
         },
     };
-}
-
-/** Resend refused a message. Its text never includes the message, so it is safe to log. */
-export class EmailDeliveryError extends Error {
-    override name = "EmailDeliveryError";
-
-    constructor(
-        readonly status: number,
-        readonly reason: string,
-    ) {
-        super(`Resend refused the message: ${status} ${reason}`);
-    }
 }
 
 async function errorName(response: Response): Promise<string> {

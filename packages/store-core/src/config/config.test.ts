@@ -8,11 +8,10 @@ const workers = {
     STORE_PKG_TEAM_ID: "ABCDE12345",
     STORE_AUTH_SECRET: "a".repeat(32),
     STORE_ADMIN_EMAIL: "  Admin@Example.com ",
-    STORE_RESEND_API_KEY: "re_test",
     STORE_EMAIL_FROM: "Example Store <store@example.com>",
 };
 
-const node = { ...workers, STORE_DATA_DIR: "/data" };
+const node = { ...workers, STORE_RESEND_API_KEY: "re_test", STORE_DATA_DIR: "/data" };
 
 function issuesOf(run: () => unknown): string[] {
     try {
@@ -73,17 +72,43 @@ describe("parseStoreConfig", () => {
         }
     });
 
-    it("lets local development run without email delivery, but nothing else", () => {
-        const local = {
-            ...workers,
-            STORE_ORIGIN: "http://localhost:5173",
-            STORE_RESEND_API_KEY: undefined,
-            STORE_EMAIL_FROM: "",
-        };
-        expect(parseStoreConfig(local, "workers").private.email).toBeNull();
+    it("sends from STORE_EMAIL_FROM on Workers, which never reads a Resend key", () => {
+        expect(parseStoreConfig(workers, "workers").private.email).toEqual({
+            from: "Example Store <store@example.com>",
+            resendApiKey: null,
+        });
         expect(
-            issuesOf(() => parseStoreConfig({ ...workers, STORE_RESEND_API_KEY: "" }, "workers")),
+            parseStoreConfig({ ...workers, STORE_RESEND_API_KEY: "re_ignored" }, "workers").private
+                .email?.resendApiKey,
+        ).toBeNull();
+        expect(
+            issuesOf(() => parseStoreConfig({ ...workers, STORE_EMAIL_FROM: "" }, "workers")),
+        ).toEqual(["STORE_EMAIL_FROM"]);
+    });
+
+    it("sends through Resend on Node, which needs its key with the sender", () => {
+        expect(parseStoreConfig(node, "node").private.email).toEqual({
+            from: "Example Store <store@example.com>",
+            resendApiKey: "re_test",
+        });
+        expect(
+            issuesOf(() => parseStoreConfig({ ...node, STORE_RESEND_API_KEY: "" }, "node")),
         ).toEqual(["STORE_RESEND_API_KEY"]);
+        expect(issuesOf(() => parseStoreConfig({ ...node, STORE_EMAIL_FROM: "" }, "node"))).toEqual(
+            ["STORE_EMAIL_FROM"],
+        );
+    });
+
+    it("lets local development run without email delivery, but nothing else", () => {
+        const local = { STORE_ORIGIN: "http://localhost:5173", STORE_EMAIL_FROM: "" };
+        expect(parseStoreConfig({ ...workers, ...local }, "workers").private.email).toBeNull();
+        expect(
+            parseStoreConfig({ ...node, ...local, STORE_RESEND_API_KEY: undefined }, "node").private
+                .email,
+        ).toBeNull();
+        expect(issuesOf(() => parseStoreConfig({ ...node, ...local }, "node"))).toEqual([
+            "STORE_EMAIL_FROM",
+        ]);
     });
 
     it("reports every problem at once, naming each variable", () => {
@@ -180,7 +205,9 @@ describe("parseStoreConfig", () => {
             port: 3000,
             trustedProxies: [],
         });
-        expect(issuesOf(() => parseStoreConfig(workers, "node"))).toEqual(["STORE_DATA_DIR"]);
+        expect(
+            issuesOf(() => parseStoreConfig({ ...node, STORE_DATA_DIR: undefined }, "node")),
+        ).toEqual(["STORE_DATA_DIR"]);
         expect(
             issuesOf(() => parseStoreConfig({ ...node, STORE_TRUSTED_PROXIES: "proxy" }, "node")),
         ).toEqual(["STORE_TRUSTED_PROXIES"]);

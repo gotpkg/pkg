@@ -16,6 +16,8 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
+import { parseSender } from "@gotpkg/store-api/sender";
+
 export type DeployEnvironment = "production" | "preview";
 
 const PUBLIC_VARIABLES = [
@@ -23,6 +25,7 @@ const PUBLIC_VARIABLES = [
     "STORE_NAME",
     "STORE_PKG_TEAM_ID",
     "STORE_PKG_BUNDLE_ID",
+    "STORE_EMAIL_FROM",
 ] as const;
 
 export type PublicVariables = Record<(typeof PUBLIC_VARIABLES)[number], string>;
@@ -40,8 +43,6 @@ export interface DeployTarget {
 export const SECRETS = [
     "STORE_AUTH_SECRET",
     "STORE_ADMIN_EMAIL",
-    "STORE_RESEND_API_KEY",
-    "STORE_EMAIL_FROM",
     "STORE_APNS_KEY_ID",
     "STORE_APNS_TEAM_ID",
     "STORE_APNS_PRIVATE_KEY",
@@ -71,6 +72,7 @@ export interface WorkerDeployConfig {
         migrations_pattern: string;
     }>;
     r2_buckets: Array<{ binding: "R2"; bucket_name: string }>;
+    send_email: Array<{ name: "EMAIL"; allowed_sender_addresses: string[] }>;
     triggers: { crons: string[] };
     containers: Array<{
         class_name: "ApnsSender";
@@ -151,6 +153,18 @@ function ruleList(rules: unknown): NonNullable<WorkerDeployConfig["rules"]> {
     });
 }
 
+/** The address the Worker may send email from: STORE_EMAIL_FROM's, after checking it has one. */
+function senderAddress(target: DeployTarget): string {
+    const from = target.variables.STORE_EMAIL_FROM;
+    const sender = parseSender(from);
+    if (sender === null) {
+        throw new Error(
+            `STORE_EMAIL_FROM must be an address or Name <address>, not ${JSON.stringify(from)}`,
+        );
+    }
+    return sender.address;
+}
+
 /** The origin's host, after checking it is a bare https origin the deployment may serve. */
 function originHost(target: DeployTarget, worker: string): string {
     const origin = target.variables.STORE_ORIGIN;
@@ -180,6 +194,7 @@ export function deployConfig(generated: unknown, target: DeployTarget): WorkerDe
     }
     const names = resourceNames(target.environment, target.baseName);
     const host = originHost(target, names.worker);
+    const sender = senderAddress(target);
     const preview = target.environment === "preview";
     return {
         name: names.worker,
@@ -201,6 +216,7 @@ export function deployConfig(generated: unknown, target: DeployTarget): WorkerDe
             },
         ],
         r2_buckets: [{ binding: "R2", bucket_name: names.bucket }],
+        send_email: [{ name: "EMAIL", allowed_sender_addresses: [sender] }],
         triggers: { crons: ["* * * * *"] },
         containers: [
             {

@@ -31,7 +31,12 @@ export interface PrivateStoreConfig {
     /** The bootstrap administrator's address, normalized. */
     readonly adminEmail: string;
     /** Null only for local development, where the harness provides its own sender. */
-    readonly email: { readonly resendApiKey: string; readonly from: string } | null;
+    readonly email: {
+        /** `Name <address>` or an address. */
+        readonly from: string;
+        /** Node's Resend key; null on Workers, which sends through Cloudflare Email Service. */
+        readonly resendApiKey: string | null;
+    } | null;
     readonly apns: {
         readonly keyId: string;
         readonly teamId: string;
@@ -122,11 +127,11 @@ function buildConfig(environment: Environment, runtime: Runtime, limits: StoreLi
             authSecret: environment.STORE_AUTH_SECRET,
             adminEmail: normalizeEmail(environment.STORE_ADMIN_EMAIL),
             email:
-                environment.STORE_RESEND_API_KEY === undefined
+                environment.STORE_EMAIL_FROM === undefined
                     ? null
                     : {
-                          resendApiKey: value("STORE_RESEND_API_KEY"),
-                          from: value("STORE_EMAIL_FROM"),
+                          from: environment.STORE_EMAIL_FROM,
+                          resendApiKey: runtime === "node" ? value("STORE_RESEND_API_KEY") : null,
                       },
             apns:
                 environment.STORE_APNS_KEY_ID === undefined

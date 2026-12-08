@@ -70,7 +70,7 @@ export function crossFieldIssues(environment: Environment, runtime: Runtime): Co
     const local = isLocalDevelopmentOrigin(canonicalOrigin(environment.STORE_ORIGIN) ?? "");
     return [
         ...storageIssues(environment, runtime),
-        ...groupIssues(environment, ["STORE_RESEND_API_KEY", "STORE_EMAIL_FROM"], !local),
+        ...groupIssues(environment, emailVariables[runtime], !local),
         ...groupIssues(
             environment,
             ["STORE_APNS_KEY_ID", "STORE_APNS_TEAM_ID", "STORE_APNS_PRIVATE_KEY"],
@@ -84,6 +84,12 @@ export function crossFieldIssues(environment: Environment, runtime: Runtime): Co
 export type OptionalVariable = {
     [K in keyof Environment]-?: undefined extends Environment[K] ? K : never;
 }[keyof Environment];
+
+// Workers sends through Cloudflare Email Service's binding, which needs no credential.
+const emailVariables: Record<Runtime, readonly OptionalVariable[]> = {
+    workers: ["STORE_EMAIL_FROM"],
+    node: ["STORE_RESEND_API_KEY", "STORE_EMAIL_FROM"],
+};
 
 /** Variables that only work together: all set, or (unless required) none. */
 function groupIssues(

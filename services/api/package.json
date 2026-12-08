@@ -6,7 +6,8 @@
     "exports": {
         ".": "./src/index.ts",
         "./workers": "./src/workers/index.ts",
-        "./contract": "./src/contract/index.ts"
+        "./contract": "./src/contract/index.ts",
+        "./sender": "./src/email/sender.ts"
     },
     "dependencies": {
         "@better-auth/oauth-provider": "catalog:",

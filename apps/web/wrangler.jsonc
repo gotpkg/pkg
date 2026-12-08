@@ -21,14 +21,13 @@
         "STORE_NAME": "",
         "STORE_PKG_TEAM_ID": "",
         "STORE_PKG_BUNDLE_ID": "",
+        "STORE_EMAIL_FROM": "",
         "STORE_STORAGE": "r2"
     },
     "secrets": {
         "required": [
             "STORE_AUTH_SECRET",
             "STORE_ADMIN_EMAIL",
-            "STORE_RESEND_API_KEY",
-            "STORE_EMAIL_FROM",
             "STORE_APNS_KEY_ID",
             "STORE_APNS_TEAM_ID",
             "STORE_APNS_PRIVATE_KEY"
@@ -44,6 +43,9 @@
     ],
     // Private: no public bucket access and no r2.dev URL; only this Worker reads it.
     "r2_buckets": [{ "binding": "R2", "bucket_name": "pkg-store" }],
+    // Invitations and sign-in links, through Cloudflare Email Service. Deployments allow only the
+    // address in STORE_EMAIL_FROM; local runs keep what they send on this machine.
+    "send_email": [{ "name": "EMAIL" }],
     // Drains the notification outbox and runs the store's maintenance.
     "triggers": { "crons": ["* * * * *"] },
     "containers": [

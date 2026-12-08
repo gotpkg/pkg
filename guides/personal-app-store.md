@@ -21,7 +21,7 @@ You need:
 
 - A paid Apple Developer Program membership. Apps install only on iPhones registered in it, at most 100 per product family per membership year, and disabling a device does not give its slot back.
 - A domain for the store, such as `pkg.example.com`, served over publicly trusted HTTPS. Its host name becomes the domain members' passkeys belong to, so pick one you will keep.
-- A [Resend](https://resend.com) account with a verified sending domain and an API key, for invitations and sign-in links.
+- A domain to send invitations and sign-in links from. On Workers, onboard it to Cloudflare Email Service in the same Cloudflare account, which needs the domain on Cloudflare DNS. On Docker, verify it with [Resend](https://resend.com) and create an API key.
 - An Apple Push Notification service authentication key (a `.p8` file) from the same Apple team, for new-build notifications.
 - A Mac with Xcode 27.2, or the later version pkg pins, to build and sign apps. The server needs neither macOS nor Xcode.
 - For Workers, a Cloudflare account on the Workers Paid plan, which Containers require, and Docker with Buildx on the machine you deploy from, which builds the notification Container's image. For Docker, a Linux host with persistent storage and ports 80 and 443 reachable from the internet.
@@ -39,7 +39,8 @@ Both deployments read the same settings and report any missing or invalid one by
 | `STORE_STORAGE`                                                                                                   | public | Where builds are kept: `r2` on Workers, `filesystem` or `s3` on Docker.                                                                                                                                                                        |
 | `STORE_AUTH_SECRET`                                                                                               | secret | A random value of at least 32 characters, such as the output of `openssl rand -base64 32`. It signs sessions and encrypts authenticator secrets in the database.                                                                               |
 | `STORE_ADMIN_EMAIL`                                                                                               | secret | The address of the first administrator.                                                                                                                                                                                                        |
-| `STORE_RESEND_API_KEY`, `STORE_EMAIL_FROM`                                                                        | secret | Your Resend API key, and the sender address on your verified domain.                                                                                                                                                                           |
+| `STORE_EMAIL_FROM`                                                                                                | public | The sender of invitations and sign-in links, such as `Example Apps <store@pkg.example.com>`, on your sending domain.                                                                                                                           |
+| `STORE_RESEND_API_KEY`                                                                                            | Docker | Docker only, and secret: your Resend API key. Workers sends through Cloudflare Email Service and needs no key.                                                                                                                                 |
 | `STORE_APNS_KEY_ID`, `STORE_APNS_TEAM_ID`, `STORE_APNS_PRIVATE_KEY`                                               | secret | The push key's ID, the team that owns it, and the full contents of its `.p8` file.                                                                                                                                                             |
 | `STORE_S3_ENDPOINT`, `STORE_S3_BUCKET`, `STORE_S3_REGION`, `STORE_S3_ACCESS_KEY_ID`, `STORE_S3_SECRET_ACCESS_KEY` | secret | Docker with `STORE_STORAGE=s3` only: a private bucket and a key that can read and write it.                                                                                                                                                    |
 | `STORE_DATA_DIR`                                                                                                  | Docker | The directory holding the SQLite database and, with `filesystem` storage, the builds. The image sets `/data`.                                                                                                                                  |
@@ -52,11 +53,12 @@ Create the push key for the push environment your build of pkg uses, or for both
 
 1. In a checkout of the pkg repository, run `mise run setup` once to install the toolchain.
 2. Add your domain to the Cloudflare account as a zone, if it is not there already. The deployment serves the store on the host of `STORE_ORIGIN` as the Worker's custom domain.
-3. Create a Cloudflare API token for the account that can edit Workers scripts, Workers routes on your domain's zone, D1, R2 and Containers.
-4. Put `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and the settings above in `.env.local` at the root of the checkout, which Git ignores, or in the environment. `STORE_WORKER_NAME` names the Worker, its D1 database and its R2 bucket, `pkg-store` unless you choose another name.
-5. Run `mise run store:deploy:check`. It validates the settings and the Worker upload and deploys nothing.
-6. Run `mise run store:deploy` and confirm. It creates the D1 database and the R2 bucket the first time, applies the database migrations, then deploys the Worker, its assets, its secrets and the notification Container together. The bucket stays private, with no public access and no `r2.dev` address: builds and profile images are served only through the store, which checks membership on every request. The Worker's scheduled handler sends queued notifications through the Container, which accepts requests only from the Worker and sends only to your pkg app.
-7. The deploy finishes by checking `https://pkg.example.com/api/health`, which reports the status `ok` and the version you deployed. The rest of the site shows only its sign-in pages until you sign in.
+3. Onboard your sending domain, the domain of `STORE_EMAIL_FROM`, in Cloudflare Email Service (Email → Email Sending → Onboard domain), which needs the domain on Cloudflare DNS in the same account. The Worker may send only from the address in `STORE_EMAIL_FROM`.
+4. Create a Cloudflare API token for the account that can edit Workers scripts, Workers routes on your domain's zone, D1, R2 and Containers.
+5. Put `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and the settings above in `.env.local` at the root of the checkout, which Git ignores, or in the environment. `STORE_WORKER_NAME` names the Worker, its D1 database and its R2 bucket, `pkg-store` unless you choose another name.
+6. Run `mise run store:deploy:check`. It validates the settings and the Worker upload and deploys nothing.
+7. Run `mise run store:deploy` and confirm. It creates the D1 database and the R2 bucket the first time, applies the database migrations, then deploys the Worker, its assets, its secrets and the notification Container together. The bucket stays private, with no public access and no `r2.dev` address: builds and profile images are served only through the store, which checks membership on every request. The Worker's scheduled handler sends queued notifications through the Container, which accepts requests only from the Worker and sends only to your pkg app.
+8. The deploy finishes by checking `https://pkg.example.com/api/health`, which reports the status `ok` and the version you deployed. The rest of the site shows only its sign-in pages until you sign in.
 
 `mise run store:deploy:preview` deploys a separate preview with its own Worker, database and bucket, named with `-preview`, at `https://<worker>-preview.<your subdomain>.workers.dev`, which must then be its `STORE_ORIGIN`. A preview never uses production's domain, database or bucket.
 
@@ -104,7 +106,7 @@ pkg store members add sam@example.com --dry-run
 pkg store members add sam@example.com
 ```
 
-The invitation email says what Sam is joining and that installing apps also needs their iPhone registered with you. Its link works once, only for that address, for 7 days. Adding an address that is already listed sends a new invitation and makes the earlier link unusable. To send the link another way, add `--print-link`. It is the only output that ever shows an invitation link, so give it only to that person. Add `--admin` to make the new member an administrator.
+The invitation email says what Sam is joining and that installing apps also needs their iPhone registered with you. Its link works once, only for that address, for 7 days. Adding an address that is already listed sends a new invitation and makes the earlier link unusable. To send the link another way, add `--print-link`. It is the only output that ever shows an invitation link, so give it only to that person. On Workers, Cloudflare Email Service is in beta, so an outage or its daily sending quota can stop invitations and sign-in links until it recovers; passkeys, passwords and `--print-link` keep working. Add `--admin` to make the new member an administrator.
 
 `pkg store members` lists every address with its state (invited, active or disabled) and its role. `pkg store members remove sam@example.com` withdraws a pending invitation, or disables the account and revokes its website sessions, its sign-ins in pkg, its in-app update credentials, its unexpired download links and its notification subscriptions. The last administrator cannot be removed. The [store command reference](../crates/pkg/docs/store.md) shows each command's output and errors.
 
@@ -177,7 +179,7 @@ A complete backup has three parts.
 
 1. The database: D1 on Workers, whose Time Travel restores it to any minute of the last 30 days (export it as well if you need older copies), or `store.sqlite` on Docker. Stop the store container before copying that file, or copy the whole volume while it is stopped; a copy of a database that is being written can be unusable.
 2. The stored files, builds and profile images: the R2 bucket, the S3 bucket or the volume's `artifacts` directory. Copy them after the database. Stored files never change once written, so the later copy contains every file the database refers to.
-3. The configuration, kept apart from the data: `STORE_AUTH_SECRET`, the push key, the Resend key, and `store.env` or the Worker's settings. A database restored without its original `STORE_AUTH_SECRET` signs everyone out and can no longer check authenticator codes.
+3. The configuration, kept apart from the data: `STORE_AUTH_SECRET`, the push key, on Docker the Resend key, and `store.env` or the Worker's settings. A database restored without its original `STORE_AUTH_SECRET` signs everyone out and can no longer check authenticator codes.
 
 Restoring the same store at the same domain keeps members, passkeys, pkg connections and in-app update credentials working. Moving to a new domain changes more. Passkeys belong to the old domain, so members sign in with an emailed link or their password and add new passkeys. Every pkg app reconnects to the new address, and every Mac runs `pkg store login` with it. Apps that pin the old address in the update SDK need a new build.
 
@@ -207,7 +209,7 @@ Without `--email`, it resets the account for `STORE_ADMIN_EMAIL`. The address mu
 
 - Removing a member revokes their access at once. Apps already on their iPhone stay and keep working until their profiles expire: the store cannot remove an app from anyone's phone.
 - Revoke an automation credential on the website as soon as the CI job that used it no longer needs it.
-- To shut the store down, delete the Worker with its D1 database, R2 bucket and Container, or stop the compose project and delete its volume. Then revoke the Resend key, the push key and any automation credentials. Installed apps remain on members' iPhones until their profiles expire.
+- To shut the store down, delete the Worker with its D1 database, R2 bucket and Container, or stop the compose project and delete its volume. Then revoke the push key, any automation credentials and, on Docker, the Resend key. Installed apps remain on members' iPhones until their profiles expire.
 
 ### Download links
 

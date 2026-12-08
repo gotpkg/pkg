@@ -1,8 +1,8 @@
 // Operator recovery on Workers (`mise run store:recover -- [--email <address>] [--dry-run]`, or
 // `store:recover:preview`): runs tools/recovery-worker.ts locally in workerd, bound to the
-// deployment's remote D1 database and R2 bucket, with the store's configuration from the
-// environment (Varlock supplies it). Needs Cloudflare credentials that can read and write that D1
-// database. There is no HTTP route for this.
+// deployment's remote D1 database and R2 bucket and to Cloudflare Email Service, with the store's
+// configuration from the environment (Varlock supplies it). Needs Cloudflare credentials that can
+// read and write that D1 database. There is no HTTP route for this.
 //
 //   node tools/recover-account.ts [--environment production|preview] [--email <address>] [--dry-run]
 import { spawnSync } from "node:child_process";
@@ -12,6 +12,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { experimental_readRawConfig, unstable_startWorker } from "wrangler";
+
+import { parseSender } from "../src/email/sender.ts";
 
 export type RecoveryEnvironment = "production" | "preview";
 
@@ -23,11 +25,12 @@ export interface CommandResult {
 /** Runs `wrangler` with arguments; injected so tests can answer for it. */
 export type Wrangler = (args: string[]) => CommandResult;
 
-/** The deployment's own D1 database and R2 bucket. */
+/** The deployment's own D1 database and R2 bucket, and the address its email comes from. */
 export interface RecoveryTarget {
     environment: RecoveryEnvironment;
     database: { name: string; id: string };
     bucket: string;
+    senderAddress: string;
 }
 
 export const USAGE =
@@ -73,12 +76,18 @@ export function parseRecoveryArguments(
     return { environment, command };
 }
 
-/** The deployment's database, found by name through Wrangler, and its bucket. */
+/** The deployment's database, found by name through Wrangler, its bucket and its sender. */
 export function resolveTarget(
     wrangler: Wrangler,
     environment: RecoveryEnvironment,
     env: Readonly<Record<string, string | undefined>>,
 ): RecoveryTarget {
+    const sender = parseSender(env.STORE_EMAIL_FROM ?? "");
+    if (sender === null) {
+        throw new Error(
+            "Set STORE_EMAIL_FROM to the store's sender, an address or Name <address>: the recovery emails a sign-in link from it",
+        );
+    }
     const names = resourceNames(environment, env.STORE_WORKER_NAME || "pkg-store");
     const listed = wrangler(["d1", "list", "--json"]);
     if (listed.status !== 0) {
@@ -96,7 +105,12 @@ export function resolveTarget(
             `The account has no D1 database named ${names.database}; deploy the ${environment} store first, or set STORE_WORKER_NAME to the deployment's name`,
         );
     }
-    return { environment, database: { name: names.database, id }, bucket: names.bucket };
+    return {
+        environment,
+        database: { name: names.database, id },
+        bucket: names.bucket,
+        senderAddress: sender.address,
+    };
 }
 
 function isListedDatabase(value: unknown): value is { name: string; uuid: string } {
@@ -128,6 +142,9 @@ export function recoveryWorkerConfig(
             },
         ],
         r2_buckets: [{ binding: "R2", bucket_name: target.bucket, remote: true }],
+        send_email: [
+            { name: "EMAIL", allowed_sender_addresses: [target.senderAddress], remote: true },
+        ],
     };
 }
 

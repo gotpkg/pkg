@@ -92,11 +92,14 @@ describe("deploy", () => {
         expect(calls[2]).toContain("--remote");
         const config = JSON.parse(readFileSync(run.deployOptions.configPath, "utf8"));
         expect(config.d1_databases[0].database_id).toBe("prod-id");
+        expect(config.vars.STORE_EMAIL_FROM).toBe("Store <store@example.com>");
+        expect(config.send_email).toEqual([
+            { name: "EMAIL", allowed_sender_addresses: ["store@example.com"] },
+        ]);
+        // The Worker sends through Email Service: a Resend key in the environment stays there.
         expect(Object.keys(run.uploaded[0]!).sort()).toEqual([
             "STORE_ADMIN_EMAIL",
             "STORE_AUTH_SECRET",
-            "STORE_EMAIL_FROM",
-            "STORE_RESEND_API_KEY",
         ]);
         expect(run.wasRemoved()).toBe(true);
     });

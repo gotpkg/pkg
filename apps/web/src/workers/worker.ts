@@ -39,7 +39,7 @@ async function storeContext(env: Env): Promise<StoreContext> {
         config,
         d1: env.D1,
         r2: env.R2,
-        email: createEmailSender(config),
+        email: createEmailSender(config, env.EMAIL),
         notifications: await createNotificationDelivery(env, config),
     });
 }

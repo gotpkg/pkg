@@ -2,7 +2,13 @@
 // Node server in Docker. Importing it has no side effects.
 export { createStoreApp, type StoreAppOptions } from "./app";
 export { authRevocation } from "./auth/revocation";
-export { EmailDeliveryError, resendEmailSender, type ResendOptions } from "./email/resend";
+export {
+    cloudflareEmailSender,
+    type CloudflareEmailOptions,
+    type EmailServiceBinding,
+} from "./email/cloudflare";
+export { EmailDeliveryError } from "./email/delivery-error";
+export { resendEmailSender, type ResendOptions } from "./email/resend";
 export {
     recoverAccount,
     recoveryCommand,

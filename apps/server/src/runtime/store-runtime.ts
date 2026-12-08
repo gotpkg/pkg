@@ -102,6 +102,7 @@ function artifactStorage(config: StoreConfig, dataDir: string): ArtifactStorage 
 
 function emailSender(config: StoreConfig): EmailSender {
     const email = config.private.email;
-    if (email === null) return developmentEmailSender;
+    // On Node the configuration holds a Resend key exactly when it holds a sender.
+    if (email === null || email.resendApiKey === null) return developmentEmailSender;
     return resendEmailSender({ apiKey: email.resendApiKey, from: email.from });
 }
