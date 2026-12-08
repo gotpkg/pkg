@@ -36,6 +36,7 @@ Mark also wants each of his apps to take part in its own updates: notice a newer
 - Apple's [`ASWebAuthenticationSession`](https://developer.apple.com/documentation/authenticationservices/aswebauthenticationsession) accepts a runtime-selected website. Native passkey APIs and universal links instead need signed associated-domain configuration. Better Auth's [OAuth provider](https://better-auth.com/docs/plugins/oauth-provider) supplies public-client authorization-code flow with PKCE, exact redirect matching, issuer identification, and refresh-token rotation.
 - [APNs requires HTTP/2 and TLS](https://developer.apple.com/documentation/usernotifications/setting-up-a-remote-notification-server). Cloudflare lists [`node:http2` as a nonfunctional stub](https://developers.cloudflare.com/workers/runtime-apis/nodejs/); [workerd issue 4841](https://github.com/cloudflare/workerd/issues/4841) contains mixed production-fetch reports. [Cloudflare Containers](https://developers.cloudflare.com/containers/) run a full Node runtime alongside Workers and require Workers Paid. The human selected a bundled Container for this transport.
 - Apple's [keychain access groups](https://developer.apple.com/documentation/security/sharing-access-to-keychain-items-among-a-collection-of-apps) let apps signed by one development team share keychain items without user interaction. Any app in a group can read every item in it; apps from another team cannot join. A server cannot learn the calling bundle identifier from a shared bearer credential.
+- Apple's [Xcode requirements](https://developer.apple.com/xcode/system-requirements/) list Xcode 27.2, the version installed on this Mac, as building for iOS 15 through 27 and running Simulator and on-device debugging for iOS 17 and later. One toolchain therefore covers every version this proposal supports. Apple's major versions went from 18 to 26, so iOS 17 and later means majors 17, 18, 26, and 27. iOS cannot be downgraded on a device, so a phone already past 27.0 cannot test 27.0.
 
 ### Relevant constraints and principles
 
@@ -95,7 +96,7 @@ An app opts into self-updates by embedding the `PkgAppUpdates` Swift package. No
 
 Follow the templates' composition layout: `apps/web/` contains the TanStack Start app, `services/api/` contains the Hono/OpenAPI server, `packages/store-core/` contains portable TypeScript domain operations, and `apps/server/` contains the Node harness and reusable Node APNs sender. Workers composition belongs to the web app's Worker entry. `apps/apple/` and `packages/apple/` follow the Apple template's Tuist shell and feature-package layout. The SDK lives in `packages/apple/PkgAppUpdates/`; a repository-root `Package.swift` exposes only its library product so other apps can depend on `github.com/gotpkg/pkg` through Swift Package Manager.
 
-Use React, TanStack Router/Start/Query, React Aria, Tailwind, Zod, Hono, Hey API, Drizzle, and Better Auth from the standard stack. Swift uses UIKit/Cider composition with SwiftUI content, Observation, Swift Concurrency, URLSession, and Swift OpenAPI Generator. The iOS deployment floor follows the supplied template, iOS 27.0. Do not add a macOS app merely because the template contains one.
+Use React, TanStack Router/Start/Query, React Aria, Tailwind, Zod, Hono, Hey API, Drizzle, and Better Auth from the standard stack. Swift uses UIKit/Cider composition with SwiftUI content, Observation, Swift Concurrency, URLSession, and Swift OpenAPI Generator. pkg's deployment target is iOS 27.0, as in the supplied template; [Supported iOS versions](#supported-ios-versions) defines the tested range. Do not add a macOS app merely because the template contains one.
 
 The core owns catalog rules, publication transitions, download grants, permissions, and notification jobs. It takes explicit persistence, artifact-storage, clock, and notification-delivery dependencies. It imports neither `cloudflare:*` nor Node runtime modules and reads no ambient environment. The shared API composes core operations and Better Auth; runtime adapters own D1 versus SQLite, R2 versus filesystem/S3, server startup, and scheduling. Keep application behavior in shared code rather than duplicate Worker and Node routes.
 
@@ -208,6 +209,16 @@ Unless the app turns reporting off, the SDK sends a launch report the first time
 
 Integration helpers supply actions, availability, and enabled state for SwiftUI and UIKit; the app owns copy and appearance. Injectable loaders, clocks, installation handlers, prompt stores, and credential sources make the lifecycle testable without a device.
 
+### Supported iOS versions
+
+pkg supports every public iOS release from 27.0.0 through the newest public 27.x release; betas and release candidates are not part of the range. Its deployment target is 27.0, so iOS refuses installation on anything older, and the website and catalog state that requirement before offering pkg. iOS 28 and later are not blocked, but they are unsupported until a later change verifies them.
+
+The SDK supports every public release from iOS 17.0 through the newest public 27.x release, with a deployment target of 17.0. Apps that adopt it may target any version in that range.
+
+Both build with the pinned Xcode's newest SDK. An API introduced after a target's deployment version is used only behind an availability check with a working path for older versions, and no availability diagnostic is suppressed. Behavior Apple changes within a supported major version, such as the zero default view layout margins in iOS 27.1, must not break any flow at either end of the range.
+
+mise pins Xcode and the exact simulator runtime builds tested: iOS 27.0 (24A434) and the newest public 27.x for pkg and the SDK, plus the first and newest public releases of iOS 17, 18, and 26 for the SDK. Raising a pinned runtime is a reviewed change. A scheduled weekly workflow and every release workflow also download the newest public 27.x runtime Apple offers, even if it is newer than the pin, and run the pkg and SDK simulator tests on it. A failure there blocks the next pkg or SDK release until it is fixed and the pin is raised.
+
 ### Configuration and deployment as one product
 
 Define a validated configuration schema shared by both deployments. Public configuration includes the canonical HTTPS origin, store name, supported protocol version, pkg app identity, and enabled storage mode. Private configuration includes auth secrets, bootstrap administrator, email delivery, storage credentials, and APNs credentials. Runtime configuration must not be compiled into browser bundles. Provision a runtime-selected origin in the native app rather than require a separate source fork for each host.
@@ -234,7 +245,11 @@ For the update protocol, verify that the shared credential cannot list the catal
 
 Playwright exercises the same built web app on both runtime harnesses. Swift Testing covers service isolation, truthful handoff state, and the SDK lifecycle; simulator tests cover navigation and errors. CLI fixtures exercise text, JSON, discovery, errors, and dry-run side-effect snapshots without touching the real Apple account, mise configuration, or store. Add the generated-client and OpenAPI compatibility gates to the root check.
 
+Every pull request runs pkg's unit and UI tests on the iOS 27.0 and pinned newest 27.x simulators, and the SDK's tests on the iOS 17.0 and pinned newest 27.x simulators. The release and weekly workflows run the SDK's tests on every pinned runtime and both suites on the newest public 27.x runtime. A test that passes on one end of the range and fails on the other fails the check.
+
 Physical-device evidence remains mandatory for website bootstrap of pkg, passkey/magic-link/password-plus-TOTP sign-in, installation and update of a registered-device sample, and APNs delivery from both the Cloudflare Container and the standalone Node deployment. It also covers an SDK sample, signed by pkg's team and installed separately, reading pkg's shared item and updating itself over cellular with its saved data intact and a launch report recorded, and an app without the SDK installing and updating through pkg. Use a disposable sample for destructive/expiry cases and a backed-up Boxie build for the requested real workflow. Verify actual app launch and data preservation where claimed; do not infer them from upload, download, or APNs acceptance. `mise run check` and the final-revision CI gates must pass before implementation handoff.
+
+Run the physical-device evidence on a registered iPhone with the newest public 27.x release. Use a device that is still on iOS 27.0 when one is available. If none is, the guides state that over-the-air installation and in-app updates on 27.0 are simulator-verified only. The same applies to the SDK on iOS 17, 18, and 26 when no registered device runs them, because the simulator cannot perform over-the-air installation.
 
 ## Compatibility
 
@@ -244,7 +259,7 @@ The new service has its own versioned API and additive compatibility checks so a
 
 ## Implications on adoption
 
-Operators need a paid Apple Developer account and eligible registered devices, a publicly trusted HTTPS domain, email delivery credentials, and APNs credentials for notifications. Building/signing needs macOS and Xcode; the server needs neither. Development-signed recipients need the relevant iOS development/trust setup. The native pkg client requires iOS 27.0 or later.
+Operators need a paid Apple Developer account and eligible registered devices, a publicly trusted HTTPS domain, email delivery credentials, and APNs credentials for notifications. Building/signing needs macOS and Xcode 27.2 or the later version the project pins; the server needs neither. Development-signed recipients need the relevant iOS development/trust setup. The native pkg client supports iOS 27.0.0 through the newest public 27.x release.
 
 An app that adopts the SDK needs iOS 17 or later, the Swift package, and the keychain-sharing entitlement for pkg's update group, and it must be signed by the same team as pkg. Its first SDK-enabled build arrives through pkg, the website, or Xcode; a build without the SDK cannot gain in-app updates afterwards. Removing the SDK from a later build returns that app to updating through pkg.
 
@@ -283,7 +298,7 @@ A fresh operator can configure, deploy, sign pkg for their devices, publish it, 
 
 None are recorded in `policies/` or `decisions/`; both contain only their index README. The current vision's native-app exclusion and global mise/no-state language conflict with the requested expansion and are explicitly revised above when this proposal is implemented. Existing desktop safety and command contracts remain binding.
 
-Template sample choices are baseline implementation guidance, not new pkg policies. The human selected the three authentication alternatives, the full CLI publishing path, notifications, the Cloudflare Container sender, an optional in-app update SDK for pkg and opted-in apps, pkg's shared sign-in as the SDK's authorization, and launch reporting. No new policy or decision record is created by this draft.
+Template sample choices are baseline implementation guidance, not new pkg policies. The human selected the three authentication alternatives, the full CLI publishing path, notifications, the Cloudflare Container sender, an optional in-app update SDK for pkg and opted-in apps, pkg's shared sign-in as the SDK's authorization, launch reporting, pkg's support range of iOS 27.0.0 through the newest 27.x, and iOS 17 and later for the SDK. No new policy or decision record is created by this draft.
 
 ## Future directions
 
