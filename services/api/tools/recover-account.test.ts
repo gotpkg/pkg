@@ -82,7 +82,8 @@ describe("recovery target", () => {
     });
 });
 
-describe("node tools/recover-account.ts", () => {
+// Each run starts Node and loads Wrangler, which takes several seconds on a shared CI runner.
+describe("node tools/recover-account.ts", { timeout: 60_000 }, () => {
     const tool = join(dirname(fileURLToPath(import.meta.url)), "recover-account.ts");
 
     for (const argv of [["--environment", "staging"], ["--unknown"], ["--email"]]) {
