@@ -104,12 +104,7 @@ function ResetPassword() {
                         isDisabled={!hydrated}
                     />
                     {error === null ? null : <Notice tone="danger">{error}</Notice>}
-                    <Button
-                        type="submit"
-                        className="self-start"
-                        isPending={pending}
-                        isDisabled={!hydrated}
-                    >
+                    <Button type="submit" className="self-start" isPending={pending}>
                         Set new password
                     </Button>
                 </form>

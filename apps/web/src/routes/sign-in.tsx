@@ -88,7 +88,6 @@ function useFinish() {
 
 function PasskeySignIn() {
     const finish = useFinish();
-    const hydrated = useHydrated();
     const [error, setError] = useState<string | null>(null);
     const [pending, setPending] = useState(false);
     return (
@@ -97,7 +96,6 @@ function PasskeySignIn() {
                 Passkey
             </h2>
             <Button
-                isDisabled={!hydrated}
                 isPending={pending}
                 onPress={async () => {
                     setError(null);
@@ -168,7 +166,6 @@ function SignInLink() {
                     type="submit"
                     variant="secondary"
                     className="self-start"
-                    isDisabled={!hydrated}
                     isPending={pending}
                 >
                     Email me a link
@@ -300,12 +297,7 @@ function PasswordSignIn() {
                     </Notice>
                 ) : null}
                 <div className="flex flex-wrap items-center gap-3">
-                    <Button
-                        type="submit"
-                        variant="secondary"
-                        isDisabled={!hydrated}
-                        isPending={pending}
-                    >
+                    <Button type="submit" variant="secondary" isPending={pending}>
                         {step === "password"
                             ? "Sign in"
                             : step === "code"
@@ -316,7 +308,6 @@ function PasswordSignIn() {
                         <Button
                             variant="ghost"
                             size="sm"
-                            isDisabled={!hydrated}
                             onPress={() => {
                                 setError(null);
                                 setStep("forgot");

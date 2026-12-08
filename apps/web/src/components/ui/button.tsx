@@ -1,3 +1,4 @@
+import { useHydrated } from "@tanstack/react-router";
 import type { VariantProps } from "cva";
 import {
     Button as AriaButton,
@@ -29,11 +30,17 @@ export const buttonVariants = cva({
 
 export type ButtonProps = AriaButtonProps & VariantProps<typeof buttonVariants>;
 
-/** A React Aria button: keyboard, pointer and screen-reader behavior included. */
-export function Button({ variant, size, className, ...props }: ButtonProps) {
+/**
+ * A React Aria button: keyboard, pointer and screen-reader behavior included. It stays disabled
+ * until the page hydrates: before that it has no handler, so a press would be lost, or would
+ * submit its form natively.
+ */
+export function Button({ variant, size, className, isDisabled, ...props }: ButtonProps) {
+    const hydrated = useHydrated();
     return (
         <AriaButton
             {...props}
+            isDisabled={isDisabled || !hydrated}
             // `cva` passes `className` to `cn` last, so the caller's utilities win conflicts.
             className={composeRenderProps(className, className =>
                 buttonVariants({ variant, size, className }),
