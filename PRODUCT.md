@@ -4,15 +4,19 @@
 
 ## Platform
 
-web
+web, ios
 
 ## Users
 
-People who want one place to install and manage their apps, system packages, and developer tools. The website introduces the CLI; its documentation supports daily use.
+People who want one place to install and manage their apps, system packages, and developer tools. The public website at gotpkg.dev introduces the CLI; its documentation supports daily use.
+
+The personal app store has two other audiences. Its operator, a developer with a paid Apple developer account, publishes their own iOS apps from the terminal. The people they invite, often family and friends whose iPhones the operator has registered, install and update those apps from the store's private website and the pkg iOS app.
 
 ## Product Purpose
 
 pkg installs software through mise's bootstrap packages and tools, records installations in the global mise configuration, and restores that configuration on another machine with `pkg bootstrap`.
+
+pkg also runs one private app store per operator: `pkg store publish` builds, signs and publishes an iOS app to a store the operator hosts at their own domain on Cloudflare Workers or Docker, and invited members install it on registered iPhones.
 
 ## Positioning
 
@@ -20,11 +24,15 @@ The unified system package manager: one command vocabulary for apps, system pack
 
 The user also wants the copy to emphasize that pkg just works out of the box and its commands do what people expect. Support this with its shared command vocabulary and defaults; explain the installer, starting fresh with `pkg setup`, and restoring with `pkg bootstrap` accurately.
 
+Present the personal app store as private sharing with the people whose devices the operator has registered, never as an alternative marketplace or a way to install apps on any iPhone. Installation needs the operator's paid Apple developer account, a build signed on their Mac, and the recipient's iPhone in that build's provisioning profile; an account on the store does not make an app installable.
+
 ## Capabilities and Constraints
 
 Current behavior is owned by README.md and crates/pkg/docs/{cli,setup,packages}.md. Unimplemented proposals are not product capabilities. Installation on macOS and Linux uses the release-owned script at gotpkg.dev; `pkg setup` and `pkg bootstrap` install mise when needed. Windows uses a release archive and supports the package commands, not the installer, setup, or bootstrap. Do not claim a release is available without checking it; installer routes return an uncached 502 when GitHub cannot provide the script.
 
 The website uses the local content-website template's Astro, React/Redact, Tailwind and Cloudflare stack. Starlight provides documentation under /docs. Its production domain is gotpkg.dev. The site's Worker replaces the temporary installer Worker only after an explicitly approved deployment and verification.
+
+The store's own website is a separate, authenticated TanStack Start app (`apps/web/`) at each operator's domain; Mark's is pkg.malstrom.me. It shows nothing to visitors who are not signed in beyond its sign-in pages. The pkg iOS app (`apps/apple/`) supports iOS 27.0 through the newest 27.x release. Their behavior is owned by `apps/web/README.md`, `apps/apple/README.md`, `services/api/README.md` and the guides in `guides/`.
 
 ## Brand Commitments
 
