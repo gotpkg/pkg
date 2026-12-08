@@ -97,7 +97,7 @@ export interface WorkerDeployConfig {
 // Paths are relative to the deploy config, which sits beside the generated one in
 // apps/web/dist/server/.
 const MIGRATIONS_DIR = "../../../../services/api/drizzle";
-const MODULE_NAME = /^[\w-]+\.js$/;
+const MODULE_NAME = /^[\w-]+\.m?js$/;
 const ASSETS_DIRECTORY = "../client";
 
 export function resourceNames(environment: DeployEnvironment, baseName: string) {

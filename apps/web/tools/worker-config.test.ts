@@ -8,7 +8,7 @@ import { deployConfig, resourceNames, type DeployTarget } from "./worker-config"
 const generated = {
     configPath: "/home/runner/work/pkg/pkg/apps/web/wrangler.jsonc",
     name: "pkg-store",
-    main: "index.js",
+    main: "entry.mjs",
     compatibility_date: "2026-11-01",
     compatibility_flags: ["nodejs_compat"],
     no_bundle: true,
@@ -63,7 +63,7 @@ describe("deployConfig", () => {
         expect(config).toMatchObject({
             name: "pkg-store",
             account_id: production.accountId,
-            main: "index.js",
+            main: "entry.mjs",
             compatibility_date: "2026-11-01",
             compatibility_flags: ["nodejs_compat"],
             no_bundle: true,

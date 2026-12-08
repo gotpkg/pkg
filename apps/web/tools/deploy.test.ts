@@ -8,7 +8,7 @@ import { describe, expect, test } from "vitest";
 import { deploy, type DeployOptions, type Wrangler } from "./deploy";
 
 const generated = {
-    main: "index.js",
+    main: "entry.mjs",
     compatibility_date: "2026-11-01",
     compatibility_flags: ["nodejs_compat"],
     assets: { directory: "../client" },
