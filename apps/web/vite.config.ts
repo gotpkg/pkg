@@ -14,18 +14,21 @@ import devtoolsJson from "vite-plugin-devtools-json";
 //
 // - production (`vite build`): the Worker, rendered in workerd through the Cloudflare plugin.
 // - `node`: the same pages without the Cloudflare plugin, as the page handler apps/server mounts.
-// - `e2e`: the Worker with its email sender (`#email-sender`) swapped for the end-to-end suite's
-//   mail sink, in dist/e2e/ so it never overwrites the production build.
+// - `e2e`: the Worker with its email sender (`#email-sender`) and APNs delivery
+//   (`#notification-delivery`) swapped for the end-to-end suite's mail sink and scripted
+//   delivery, in dist/e2e/ so it never overwrites the production build.
 //
 // `vite dev` swaps the email sender for one that prints messages to the terminal.
-const emailSenders: Record<string, string> = {
-    e2e: "./e2e/support/workers-email-sender.ts",
-    development: "./src/workers/console-email-sender.ts",
+const replacements: Record<string, Record<string, string>> = {
+    e2e: {
+        "#email-sender": "./e2e/support/workers-email-sender.ts",
+        "#notification-delivery": "./e2e/support/workers-notification-delivery.ts",
+    },
+    development: { "#email-sender": "./src/workers/console-email-sender.ts" },
 };
 
 export default defineConfig(({ mode }) => {
     const node = mode === "node";
-    const emailSender = emailSenders[mode];
     const plugins: PluginOption[] = [
         // TanStack devtools; removed from production builds.
         devtools(),
@@ -48,13 +51,14 @@ export default defineConfig(({ mode }) => {
         // The Node server's image carries no node_modules: the page handler bundles every package
         // and imports only Node's built-in modules.
         ...(node ? { ssr: { noExternal: true, target: "node" as const } } : {}),
-        resolve: emailSender
-            ? {
-                  alias: {
-                      "#email-sender": fileURLToPath(new URL(emailSender, import.meta.url)),
-                  },
-              }
-            : {},
+        resolve: {
+            alias: Object.fromEntries(
+                Object.entries(replacements[mode] ?? {}).map(([module, path]) => [
+                    module,
+                    fileURLToPath(new URL(path, import.meta.url)),
+                ]),
+            ),
+        },
         plugins,
     };
 });

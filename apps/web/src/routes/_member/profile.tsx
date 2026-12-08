@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
 import {
@@ -60,6 +60,8 @@ function Profile() {
 
 function Identity({ api }: { api: Client }) {
     const queryClient = useQueryClient();
+    // The header shows the name and photo from the signed-in layout's context.
+    const router = useRouter();
     const me = useSuspenseQuery(getMeOptions({ client: api })).data;
     const [name, setName] = useState(me.name);
     const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(
@@ -75,6 +77,7 @@ function Identity({ api }: { api: Client }) {
                 : { tone: "danger", text: problemMessage(error) },
         );
         await queryClient.invalidateQueries();
+        await router.invalidate();
     }
 
     return (
@@ -224,6 +227,7 @@ function PasswordAndAuthenticator({ api }: { api: Client }) {
     const accounts = useQuery(listUserAccountsOptions({ client: api }));
     const [error, setError] = useState<unknown>(null);
     const [saved, setSaved] = useState<string | null>(null);
+    const [password, setPassword] = useState("");
     if (session.data === undefined || accounts.data === undefined) {
         return <div aria-busy="true" />;
     }
@@ -249,8 +253,9 @@ function PasswordAndAuthenticator({ api }: { api: Client }) {
                                 setError(null);
                                 const { error: failure } = await postAuthTwoFactorDisable({
                                     client: api,
-                                    body: {},
+                                    body: hasPassword ? { password } : {},
                                 });
+                                setPassword("");
                                 setError(failure ?? null);
                                 await refresh();
                             }}
@@ -259,6 +264,16 @@ function PasswordAndAuthenticator({ api }: { api: Client }) {
                                 Password sign-in stops working until you set up an authenticator app
                                 again. Passkeys and sign-in links keep working.
                             </p>
+                            {hasPassword ? (
+                                <TextField
+                                    label="Your password"
+                                    type="password"
+                                    autoComplete="current-password"
+                                    value={password}
+                                    onChange={setPassword}
+                                    isRequired
+                                />
+                            ) : null}
                         </ConfirmButton>
                     </div>
                 ) : (
@@ -268,6 +283,7 @@ function PasswordAndAuthenticator({ api }: { api: Client }) {
                         </p>
                         <TotpSetup
                             api={api}
+                            hasPassword={hasPassword}
                             onConfirmed={() => {
                                 setSaved("Your authenticator app is set up.");
                                 void refresh();

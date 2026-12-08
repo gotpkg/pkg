@@ -89,6 +89,8 @@ export default defineConfig({
                 ...STORE_SETTINGS,
                 STORE_ORIGIN: origins.node,
                 E2E_NODE_PORT: process.env.E2E_NODE_PORT,
+                // Each test presents its own client address (e2e/support/fixtures.ts).
+                STORE_TRUSTED_PROXIES: "127.0.0.1",
                 E2E_NODE_MAILBOX: mailboxUrl("node"),
             },
         },

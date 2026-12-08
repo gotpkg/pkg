@@ -62,7 +62,7 @@ There is no setup page and no first-visitor account. While the store has no admi
 The profile's credentials section manages how the member signs in:
 
 - Passkeys: list, add, and remove. A sign-in link to the member's address always remains, so removing every passkey never locks the member out.
-- Authenticator app: set up (scan the QR code or enter the setup key, then confirm with a code), or remove. Removing it turns password sign-in off until a new authenticator is confirmed.
+- Authenticator app: set up (scan the QR code or enter the setup key, then confirm with a code), or remove. Removing it turns password sign-in off until a new authenticator is confirmed. A member who has a password enters it to set up or remove an authenticator app.
 - Password: offered only after an authenticator app is confirmed. Adding one (`POST /api/auth/password/set`) or changing it signs the member's other sessions out.
 
 Changing a credential needs a recent sign-in, at most 10 minutes old. When the API refuses a change for that reason (`SESSION_NOT_FRESH`), the page says so and offers "Sign in again", which opens `/sign-in?reauthenticate=true&redirect=/profile`.

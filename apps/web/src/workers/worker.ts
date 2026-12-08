@@ -1,20 +1,18 @@
-import { getContainer } from "@cloudflare/containers";
 import { createStoreApp } from "@gotpkg/store-api";
 import { workersStoreContext } from "@gotpkg/store-api/workers";
-import type { NotificationDelivery, StoreConfig, StoreContext } from "@gotpkg/store-core";
+import type { StoreConfig, StoreContext } from "@gotpkg/store-core";
 import {
     ConfigError,
     drainNotifications,
     parseStoreConfig,
     runMaintenance,
 } from "@gotpkg/store-core";
-import { createContainerNotificationDelivery } from "@gotpkg/store-server/apns/container-client";
 
 import { createEmailSender } from "#email-sender";
+import { createNotificationDelivery } from "#notification-delivery";
 
 import type { StoreInfo } from "../pages/page-context";
 import { renderPage } from "../pages/render";
-import { apnsSenderSecret } from "./apns-sender-secret";
 
 const CLIENT_ADDRESS = "cf-connecting-ip";
 
@@ -35,17 +33,6 @@ function storeConfig(env: Env): StoreConfig {
     return config;
 }
 
-async function notifications(env: Env, config: StoreConfig): Promise<NotificationDelivery | null> {
-    if (config.private.apns === null) {
-        return null;
-    }
-    const sender = getContainer(env.APNS_SENDER);
-    return createContainerNotificationDelivery({
-        fetch: request => sender.fetch(request),
-        secret: await apnsSenderSecret(config.private.authSecret),
-    });
-}
-
 async function storeContext(env: Env): Promise<StoreContext> {
     const config = storeConfig(env);
     return workersStoreContext({
@@ -53,7 +40,7 @@ async function storeContext(env: Env): Promise<StoreContext> {
         d1: env.D1,
         r2: env.R2,
         email: createEmailSender(config),
-        notifications: await notifications(env, config),
+        notifications: await createNotificationDelivery(env, config),
     });
 }
 

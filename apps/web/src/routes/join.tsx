@@ -314,7 +314,11 @@ function ChooseSignIn() {
                 <Notice tone="success">Your passkey is ready.</Notice>
             ) : null}
             {method === "totp" ? (
-                <TotpSetup api={api} onConfirmed={() => setMethod("password")} />
+                <TotpSetup
+                    api={api}
+                    hasPassword={false}
+                    onConfirmed={() => setMethod("password")}
+                />
             ) : null}
             {method === "password" ? (
                 <>

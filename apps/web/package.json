@@ -4,7 +4,8 @@
     "private": true,
     "type": "module",
     "imports": {
-        "#email-sender": "./src/workers/email-sender.ts"
+        "#email-sender": "./src/workers/email-sender.ts",
+        "#notification-delivery": "./src/workers/notification-delivery.ts"
     },
     "dependencies": {
         "@better-auth/oauth-provider": "catalog:",

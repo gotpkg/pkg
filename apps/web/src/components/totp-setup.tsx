@@ -10,9 +10,19 @@ import { TextField } from "./ui/text-field";
 
 /**
  * Enrolls an authenticator app: the store issues a secret, the member adds it to the app by QR
- * code or setup key, and confirms it with a code. Password sign-in needs this first.
+ * code or setup key, and confirms it with a code. Password sign-in needs this first. A member who
+ * already has a password confirms it before the store issues a secret.
  */
-export function TotpSetup({ api, onConfirmed }: { api: Client; onConfirmed: () => void }) {
+export function TotpSetup({
+    api,
+    hasPassword,
+    onConfirmed,
+}: {
+    api: Client;
+    hasPassword: boolean;
+    onConfirmed: () => void;
+}) {
+    const [password, setPassword] = useState("");
     const [uri, setUri] = useState<string | null>(null);
     const [code, setCode] = useState("");
     const [error, setError] = useState<unknown>(null);
@@ -21,7 +31,10 @@ export function TotpSetup({ api, onConfirmed }: { api: Client; onConfirmed: () =
     async function start() {
         setError(null);
         setPending(true);
-        const { data, error: failure } = await postAuthTwoFactorEnable({ client: api, body: {} });
+        const { data, error: failure } = await postAuthTwoFactorEnable({
+            client: api,
+            body: hasPassword ? { password } : {},
+        });
         setPending(false);
         if (failure !== undefined || data?.totpURI === undefined) {
             setError(failure ?? { message: "The store did not return an authenticator secret." });
@@ -47,7 +60,17 @@ export function TotpSetup({ api, onConfirmed }: { api: Client; onConfirmed: () =
 
     if (uri === null) {
         return (
-            <div className="flex flex-col gap-3">
+            <div className="flex max-w-sm flex-col gap-3">
+                {hasPassword ? (
+                    <TextField
+                        label="Your password"
+                        type="password"
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={setPassword}
+                        isRequired
+                    />
+                ) : null}
                 <Button
                     variant="secondary"
                     className="self-start"

@@ -1,6 +1,7 @@
 // The Node store for the end-to-end suite, as Playwright's `webServer`: apps/server's harness
 // (`startStoreServer`) on a fresh SQLite database and artifact directory, serving the Node build's
-// pages (dist/node/server/server.js) and sending email to the suite's mail sink. Run with Node from
+// pages (dist/node/server/server.js), sending email to the suite's mail sink and notifications to
+// its scripted APNs. Run with Node from
 // apps/web/ after `vite build --mode node`.
 //
 // apps/server and the API are TypeScript sources written for a bundler, so Vite's module loader
@@ -26,6 +27,9 @@ const loader = await createServer({
 });
 const { startStoreServer } = await loader.ssrLoadModule("@gotpkg/store-server");
 const { sinkEmailSender } = await loader.ssrLoadModule("/e2e/support/sink-email-sender.ts");
+const { scriptedNotificationDelivery } = await loader.ssrLoadModule(
+    "/e2e/support/scripted-notification-delivery.ts",
+);
 const { handlePage } = await import(pathToFileURL("dist/node/server/server.js").href);
 
 const dataDir = mkdtempSync(join(tmpdir(), "pkg-store-e2e-"));
@@ -35,6 +39,7 @@ const store = await startStoreServer({
     migrations: "../../services/api/drizzle",
     pages: handlePage,
     email: sinkEmailSender(mailbox),
+    notifications: scriptedNotificationDelivery(),
 });
 console.log(`Node store listening at ${store.url}`);
 
