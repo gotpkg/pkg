@@ -17,7 +17,8 @@ jobs:
     # job runs it on every pull request and push to `main`; release.yml runs it again before
     # publishing. Agents wait for this job to pass before marking a pull request ready or merging
     # it. Its caches live here because it runs pull-request code; the workflows that publish or
-    # deploy restore none.
+    # deploy restore none. On Linux the gate skips the Apple tests (`ios:check`): no hosted runner
+    # has the SDK's older iOS simulator runtimes, so they run in `mise run check` on a Mac.
     check:
         name: Check
         runs-on: ubuntu-latest
@@ -35,9 +36,10 @@ jobs:
             - uses: Swatinem/rust-cache@v2
               with:
                   cache-on-failure: true
-            # Browsers are keyed by the exact Playwright version site/package.json pins.
+            # Browsers are keyed by the exact Playwright versions the website and the store's web
+            # app pin.
             - id: playwright
-              run: echo "version=$(jq -r '.devDependencies["@playwright/test"]' site/package.json)" >> "$GITHUB_OUTPUT"
+              run: echo "version=$(jq -rs 'map(.devDependencies["@playwright/test"]) | unique | join("+")' site/package.json apps/web/package.json)" >> "$GITHUB_OUTPUT"
             - uses: actions/cache@v6
               with:
                   path: ~/.cache/ms-playwright

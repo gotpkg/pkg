@@ -1,0 +1,146 @@
+# Deploys the personal app store to Cloudflare Workers from `main`, after CI has passed on the
+# pushed commit and only when that push changed the store. Production deployment stays off until
+# the first approved cutover: nothing runs unless the repository variable STORE_DEPLOY is `true`.
+#
+# The build job builds the Worker without credentials and runs the store's checks against that
+# build. The deploy job, in the protected `store-production` environment, deploys exactly those
+# files: it migrates the D1 database, deploys the Worker with its secrets and its APNs Container,
+# then checks that the canonical origin answers. Neither job restores a cache.
+# Destructive migrations are never deployed from here: the workflow refuses a push that adds one,
+# and the operator deploys it as services/api/README.md describes.
+#
+# The `store-production` environment holds the secrets CLOUDFLARE_API_TOKEN, STORE_AUTH_SECRET,
+# STORE_ADMIN_EMAIL, STORE_RESEND_API_KEY and STORE_APNS_PRIVATE_KEY, and the variables
+# CLOUDFLARE_ACCOUNT_ID, STORE_ORIGIN, STORE_NAME, STORE_PKG_TEAM_ID, STORE_PKG_BUNDLE_ID,
+# STORE_EMAIL_FROM, STORE_APNS_KEY_ID, STORE_APNS_TEAM_ID and, optionally, STORE_WORKER_NAME.
+
+name: Deploy the store
+
+on:
+    workflow_run:
+        workflows: [CI]
+        types: [completed]
+        branches: [main]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: store-deploy
+    cancel-in-progress: false
+
+jobs:
+    # A push to this repository's `main` whose CI passed, or a manual run, which always deploys.
+    changes:
+        name: Find store changes
+        if: >-
+            vars.STORE_DEPLOY == 'true'
+            && (github.event_name == 'workflow_dispatch'
+                || (github.event.workflow_run.conclusion == 'success'
+                    && github.event.workflow_run.event == 'push'
+                    && github.event.workflow_run.head_repository.full_name == github.repository))
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+        outputs:
+            sha: ${{ steps.commit.outputs.sha }}
+            store: ${{ steps.commit.outputs.store }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+                  fetch-depth: 2
+                  persist-credentials: false
+            # Pull requests merge with merge commits, so the first parent's diff is the whole push.
+            - id: commit
+              env:
+                  EVENT: ${{ github.event_name }}
+              run: |
+                  echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+                  if [ "$EVENT" = workflow_dispatch ] || ! git diff --quiet HEAD^1 HEAD -- \
+                      packages/store-core services/api apps/web apps/server \
+                      pnpm-workspace.yaml pnpm-lock.yaml; then
+                      echo "store=true" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "store=false" >> "$GITHUB_OUTPUT"
+                  fi
+            # Dropping or renaming, including Drizzle's SQLite table rebuilds, needs a restore point.
+            - name: Refuse destructive migrations
+              run: |
+                  destructive="$(git diff --name-only --diff-filter=A HEAD^1 HEAD -- 'services/api/drizzle/*/migration.sql' \
+                      | xargs -r grep -l -i -E '\b(drop|rename)\b' || true)"
+                  if [ -n "$destructive" ]; then
+                      echo "::error::Destructive migration: $destructive. Deploy it by hand as services/api/README.md describes."
+                      exit 1
+                  fi
+
+    build:
+        name: Build and check
+        needs: changes
+        if: needs.changes.outputs.store == 'true'
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  ref: ${{ needs.changes.outputs.sha }}
+                  fetch-depth: 0
+                  persist-credentials: false
+            - uses: jdx/mise-action@v5
+              with:
+                  cache: false
+            # Builds apps/web/dist/ for Workers and tests it, with the rest of the store's gate.
+            - run: mise run store:check
+            - uses: actions/upload-artifact@v7.0.2
+              with:
+                  name: store-workers
+                  path: |
+                      apps/web/dist/server
+                      apps/web/dist/client
+                  if-no-files-found: error
+
+    deploy:
+        name: Deploy to production
+        needs: [changes, build]
+        runs-on: ubuntu-latest
+        environment: store-production
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  ref: ${{ needs.changes.outputs.sha }}
+                  persist-credentials: false
+            - uses: jdx/mise-action@v5
+              with:
+                  cache: false
+            - run: mise run deps
+            - uses: actions/download-artifact@v8.0.2
+              with:
+                  name: store-workers
+                  path: apps/web/dist
+            - name: Deploy the checked build
+              working-directory: apps/web
+              shell: bash
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+                  STORE_ORIGIN: ${{ vars.STORE_ORIGIN }}
+                  STORE_NAME: ${{ vars.STORE_NAME }}
+                  STORE_PKG_TEAM_ID: ${{ vars.STORE_PKG_TEAM_ID }}
+                  STORE_PKG_BUNDLE_ID: ${{ vars.STORE_PKG_BUNDLE_ID }}
+                  STORE_WORKER_NAME: ${{ vars.STORE_WORKER_NAME }}
+                  STORE_AUTH_SECRET: ${{ secrets.STORE_AUTH_SECRET }}
+                  STORE_ADMIN_EMAIL: ${{ secrets.STORE_ADMIN_EMAIL }}
+                  STORE_RESEND_API_KEY: ${{ secrets.STORE_RESEND_API_KEY }}
+                  STORE_EMAIL_FROM: ${{ vars.STORE_EMAIL_FROM }}
+                  STORE_APNS_KEY_ID: ${{ vars.STORE_APNS_KEY_ID }}
+                  STORE_APNS_TEAM_ID: ${{ vars.STORE_APNS_TEAM_ID }}
+                  STORE_APNS_PRIVATE_KEY: ${{ secrets.STORE_APNS_PRIVATE_KEY }}
+                  COMMIT: ${{ needs.changes.outputs.sha }}
+              run: |
+                  varlock run --path ../.. --filter 'CLOUDFLARE_*,STORE_*' -- \
+                      node tools/deploy.ts --environment production | tee deploy.log
+                  echo "$(tail -n 1 deploy.log) from $COMMIT" >> "$GITHUB_STEP_SUMMARY"

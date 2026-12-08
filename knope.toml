@@ -3,12 +3,16 @@
 
 [package]
 # A bare "Cargo.lock" updates only the first manifest's package (pkg); the `dependency` entry
-# updates pkg-core's, so `--locked` builds still pass on the release pull request.
+# updates pkg-core's, so `--locked` builds still pass on the release pull request. The store API
+# reports its package version from /api/health, and the pkg iOS app's marketing version follows
+# pkg's.
 versioned_files = [
     "crates/pkg/Cargo.toml",
     "crates/pkg-core/Cargo.toml",
     "Cargo.lock",
     { path = "Cargo.lock", dependency = "pkg-core" },
+    "services/api/package.json",
+    { path = "apps/apple/Config/Version.xcconfig", regex = "MARKETING_VERSION = (?<version>\\d+\\.\\d+\\.\\d+)" },
 ]
 changelog = "CHANGELOG.md"
 
