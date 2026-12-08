@@ -1,5 +1,7 @@
 ---
-import { createInstallationGrant, type InstallationGrant } from "../api/generated";
+import { z } from "zod";
+
+import { createInstallationGrant } from "../api/generated";
 import Icon from "../components/Icon.astro";
 import InstallationHelp from "../components/InstallationHelp.astro";
 import Notice from "../components/Notice.astro";
@@ -10,6 +12,7 @@ import { findApp } from "../lib/find-app";
 import { formatVersion } from "../lib/format";
 import { iosMajorVersion } from "../lib/ios-version";
 import { problemMessage } from "../lib/problems";
+import { setFlash, takeFlash } from "../server/flash";
 
 /*
  * THESIS: Getting pkg is one parcel with two labels, install then connect, never a catalog.
@@ -30,19 +33,29 @@ const current = pkg?.current?.state === "available" ? pkg.current : null;
 const iosVersion = iosMajorVersion(Astro.request.headers.get("user-agent") ?? "");
 const tooOld = iosVersion !== undefined && iosVersion < PKG_MINIMUM_IOS;
 
-let requested: InstallationGrant | null = null;
+// The grant reaches the page after a redirect, so reloading it never requests another one.
+const Requested = z.object({
+    itmsServicesUrl: z.string().startsWith("itms-services://"),
+    expiresAt: z.string(),
+});
+
 let failure: string | null = null;
 if (Astro.request.method === "POST" && current !== null && !tooOld) {
     const { data, error } = await createInstallationGrant({
         client,
         path: { artifactId: current.id },
     });
-    if (data === undefined) {
-        failure = problemMessage(error);
-    } else {
-        requested = data;
+    if (data !== undefined) {
+        const { itmsServicesUrl, expiresAt } = data;
+        setFlash(Astro.cookies, Astro.url, "/", "installation", { itmsServicesUrl, expiresAt });
+        return Astro.redirect("/", 303);
     }
+    failure = problemMessage(error);
 }
+const requested =
+    Astro.request.method === "GET"
+        ? (Requested.safeParse(takeFlash(Astro.cookies, "/", "installation")).data ?? null)
+        : null;
 ---
 
 <Member title="Get pkg">

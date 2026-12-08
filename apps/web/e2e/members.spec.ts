@@ -129,11 +129,50 @@ test("a member signs in with an emailed link and lands where they were going", a
     await form.getByLabel("Email address").fill(MEMBER);
     await form.getByRole("button", { name: "Email me a link" }).click();
     await expect(form.getByRole("status")).toContainText("a sign-in link is on its way");
+    // Reloading the confirmation sends no second link, which would stop the first from working.
+    await member.reload();
+    await expect(form.getByRole("status")).toHaveCount(0);
 
     const message = await waitForMail(harness, MEMBER, before);
+    expect(await mailCount(harness, MEMBER)).toBe(before + 1);
     await member.goto(linkIn(message, baseURL!));
     await expect(member).toHaveURL("/settings/installations");
     await expect(member.getByRole("heading", { name: "Installations", level: 1 })).toBeVisible();
+    await member.context().close();
+});
+
+test("a member resets a forgotten password from an emailed link", async ({
+    browser,
+    harness,
+    baseURL,
+}) => {
+    const member = await memberPage(browser);
+    await member.goto("/sign-in");
+    await member.getByRole("link", { name: "Forgot your password?" }).click();
+    const form = member.getByRole("region", { name: "Reset your password" });
+    const before = await mailCount(harness, MEMBER);
+    await form.getByLabel("Your email address").fill(MEMBER);
+    await form.getByRole("button", { name: "Email me a reset link" }).click();
+    await expect(form.getByRole("status")).toContainText("a reset link is on its way");
+    await member.reload();
+    await expect(form.getByRole("status")).toHaveCount(0);
+
+    const message = await waitForMail(harness, MEMBER, before);
+    expect(await mailCount(harness, MEMBER)).toBe(before + 1);
+    await member.goto(linkIn(message, baseURL!));
+    await member.getByLabel("New password", { exact: true }).fill(PASSWORD);
+    await member.getByLabel("Repeat the new password").fill(PASSWORD);
+    await member.getByRole("button", { name: "Change password" }).click();
+
+    // The sign-in page reports the change once; reloading it posts the used link again nowhere.
+    const changed = member.getByRole("status").filter({ hasText: "Password changed" });
+    await expect(member).toHaveURL("/sign-in");
+    await expect(changed).toBeVisible();
+    await member.reload();
+    await expect(changed).toHaveCount(0);
+    await expect(member.getByRole("alert")).toHaveCount(0);
+
+    await signInWithPassword(member);
     await member.context().close();
 });
 

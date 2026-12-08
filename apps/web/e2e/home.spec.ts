@@ -64,6 +64,15 @@ test("once pkg is published, the page requests its installation through a grant"
     expect(itmsServices.searchParams.get("url")!.startsWith(`${baseURL}/dl/`)).toBe(true);
     await expect(page.getByRole("heading", { name: "If pkg doesn’t arrive" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Connect pkg" })).toBeVisible();
+
+    // The request reached the page through a redirect, so reloading it asks for no other grant.
+    const posts: string[] = [];
+    page.on("request", request => {
+        if (request.method() === "POST") posts.push(request.url());
+    });
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Install pkg" })).toBeVisible();
+    expect(posts).toEqual([]);
 });
 
 test.describe("on an iPhone that cannot run pkg", () => {

@@ -1,4 +1,6 @@
 ---
+import { z } from "zod";
+
 import {
     postAuthTwoFactorVerifyTotp,
     requestPasswordReset,
@@ -14,6 +16,7 @@ import { authorizationContinuationPath, isAuthorizationRequest } from "../lib/oa
 import { problemMessage } from "../lib/problems";
 import { safeRedirectPath } from "../lib/redirect-search";
 import { signInOutcome } from "../lib/sign-in-outcome";
+import { setFlash, takeFlash } from "../server/flash";
 
 type Step = "password" | "code" | "forgot";
 
@@ -36,10 +39,23 @@ if (
     return Astro.redirect(target, 303);
 }
 
+// What a form here or on the reset page did reaches this page after a redirect, so reloading it
+// never sends another link, which would make the first one stop working.
+const Sent = z.union([
+    z.object({ link: z.string() }),
+    z.object({ reset: z.string() }),
+    z.object({ passwordChanged: z.literal(true) }),
+]);
+const sent =
+    Astro.request.method === "GET"
+        ? Sent.safeParse(takeFlash(Astro.cookies, "/sign-in", "sent")).data
+        : undefined;
+
 let step: Step = query.get("step") === "forgot" ? "forgot" : "password";
 let email = "";
-let linkSentTo: string | null = null;
-let resetSentTo: string | null = null;
+const linkSentTo = sent !== undefined && "link" in sent ? sent.link : null;
+const resetSentTo = sent !== undefined && "reset" in sent ? sent.reset : null;
+const passwordChanged = sent !== undefined && "passwordChanged" in sent;
 let linkError: string | null = null;
 let passwordError: string | null = null;
 
@@ -59,10 +75,10 @@ if (Astro.request.method === "POST") {
             },
         });
         if (error === undefined) {
-            linkSentTo = email;
-        } else {
-            linkError = problemMessage(error);
+            setFlash(Astro.cookies, Astro.url, "/sign-in", "sent", { link: email });
+            return Astro.redirect(withStep(null), 303);
         }
+        linkError = problemMessage(error);
     } else if (intent === "password" || intent === "code") {
         const outcome = signInOutcome(
             intent === "password"
@@ -101,10 +117,10 @@ if (Astro.request.method === "POST") {
             body: { email, redirectTo: "/reset-password" },
         });
         if (error === undefined) {
-            resetSentTo = email;
-        } else {
-            passwordError = problemMessage(error);
+            setFlash(Astro.cookies, Astro.url, "/sign-in", "sent", { reset: email });
+            return Astro.redirect(withStep("forgot"), 303);
         }
+        passwordError = problemMessage(error);
     }
 }
 
@@ -133,6 +149,12 @@ function withStep(next: Step | null): string {
     {query.has("error") ? (
         <Notice tone="danger">
             That sign-in link has expired or was already used. Request a new one below.
+        </Notice>
+    ) : null}
+    {passwordChanged ? (
+        <Notice tone="success">
+            Password changed, and every session was signed out. Sign in with the new password and a
+            code from your authenticator app.
         </Notice>
     ) : null}
 
