@@ -1,11 +1,12 @@
 import { adminApi } from "./support/clients";
 import { expect, test } from "./support/fixtures";
+import { appGroupIds } from "./support/groups";
 import { publishFixture } from "./support/publish";
 import { SERVER_SETTINGS } from "./support/servers";
 
 // The home page installs pkg itself and connects it to this server (README "Getting pkg"). pkg is
 // the app whose team and bundle identifier are the server's PKG_SERVER_PKG_TEAM_ID and
-// PKG_SERVER_PKG_BUNDLE_ID.
+// PKG_SERVER_PKG_BUNDLE_ID. Only this file publishes it, so its app page is checked here too.
 
 test.describe.configure({ mode: "serial" });
 
@@ -82,6 +83,28 @@ test("once pkg is published, the page requests its installation through a grant"
     await page.reload();
     await expect(page.getByRole("button", { name: "Install pkg" })).toBeVisible();
     expect(posts).toEqual([]);
+});
+
+test("pkg keeps All members, and its app page says why", async ({ page, request }) => {
+    const { items } = await (await request.get("/api/apps?limit=100")).json();
+    const pkg = items.find(
+        (app: { teamId: string; bundleId: string }) =>
+            app.teamId === SERVER_SETTINGS.PKG_SERVER_PKG_TEAM_ID &&
+            app.bundleId === SERVER_SETTINGS.PKG_SERVER_PKG_BUNDLE_ID,
+    );
+    await page.goto(`/settings/apps/${pkg.id}`);
+    const access = page.getByRole("region", { name: "Who can download" });
+    const allMembers = access.getByRole("checkbox", { name: "All members" });
+    await expect(allMembers).toBeChecked();
+    await expect(allMembers).toBeDisabled();
+    await expect(access).toContainText("members install every other app through it");
+
+    await access.getByRole("button", { name: "Save" }).click();
+    await expect(
+        page.getByRole("status").filter({ hasText: "Who can download pkg was saved." }),
+    ).toBeVisible();
+    await expect(allMembers).toBeChecked();
+    expect(await appGroupIds(request, pkg.id)).toEqual(["all-members"]);
 });
 
 test.describe("on an iPhone that cannot run pkg", () => {

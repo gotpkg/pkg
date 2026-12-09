@@ -1,11 +1,12 @@
 import { request as playwrightRequest } from "@playwright/test";
 
 import { expect, test } from "./support/fixtures";
+import { appGroupIds, createGroup } from "./support/groups";
 import { publishFixture } from "./support/publish";
 import { SERVER_SETTINGS } from "./support/servers";
 
-// An administrator's view of an app's builds (README "Administration"): the administrator
-// publishes a fixture app twice through the API, then manages its builds in the browser.
+// An administrator's view of an app's builds and who can download it (README "Administration"):
+// the administrator publishes a fixture app twice through the API, then manages it in the browser.
 
 const APP = { name: "Boxie", bundleId: "com.example.boxie" };
 let appId: string;
@@ -43,6 +44,7 @@ test("the apps list leads to an app's builds, with every fact about the current 
     await page.goto("/settings/apps");
     const entry = page.getByRole("link", { name: /Boxie/ });
     await expect(entry).toContainText("Current build 1.1 (101)");
+    await expect(entry).toContainText("All members");
     await entry.click();
 
     await expect(page).toHaveURL(`/settings/apps/${appId}`);
@@ -121,4 +123,36 @@ test("withdrawing a build stops new installations of it", async ({ page, request
     await expect(older.locator("summary").first()).toContainText("Withdrawn");
     const grant = await request.post(`/api/artifacts/${firstBuild}/installation-grants`);
     expect(grant.ok()).toBe(false);
+});
+
+test("an administrator chooses who can download an app, down to administrators only", async ({
+    page,
+    request,
+}) => {
+    const testers = await createGroup(request, "Boxie Testers");
+    await page.goto(`/settings/apps/${appId}`);
+    const access = page.getByRole("region", { name: "Who can download" });
+    await expect(access).toContainText("All members can see and download Boxie");
+    await expect(access.getByRole("checkbox", { name: "All members" })).toBeChecked();
+
+    await access.getByRole("checkbox", { name: "All members" }).uncheck();
+    await access.getByRole("checkbox", { name: "Boxie Testers" }).check();
+    await access.getByRole("button", { name: "Save" }).click();
+    await expect(
+        page.getByRole("status").filter({ hasText: "Who can download Boxie was saved." }),
+    ).toBeVisible();
+    await expect(access).toContainText("Members of Boxie Testers can see and download Boxie");
+    expect(await appGroupIds(request, appId)).toEqual([testers]);
+    await page.goto("/settings/apps");
+    await expect(page.getByRole("link", { name: /Boxie/ })).toContainText("Boxie Testers");
+
+    // Choosing no group leaves the app to administrators; it never falls back to All members.
+    await page.goto(`/settings/apps/${appId}`);
+    await access.getByRole("checkbox", { name: "Boxie Testers" }).uncheck();
+    await access.getByRole("button", { name: "Save" }).click();
+    await expect(access).toContainText("Only administrators can see and download Boxie");
+    await expect(access.getByRole("checkbox", { name: "All members" })).not.toBeChecked();
+    expect(await appGroupIds(request, appId)).toEqual([]);
+    await page.goto("/settings/apps");
+    await expect(page.getByRole("link", { name: /Boxie/ })).toContainText("Administrators only");
 });

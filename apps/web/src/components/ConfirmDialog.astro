@@ -1,8 +1,9 @@
 ---
+import FormDialog from "./FormDialog.astro";
+
 /**
- * An action that asks first: the trigger opens a native dialog, without scripts, through the
- * Invoker Commands API, and the dialog's form posts the action to the page. The default slot says
- * what the action does; `fields` are the form's hidden inputs.
+ * An action that asks first: a dialog whose form posts the action to the page. The default slot
+ * says what the action does; `fields` are the form's hidden inputs.
  */
 interface Props {
     id: string;
@@ -13,22 +14,14 @@ interface Props {
     fields: Record<string, string>;
 }
 
-const { id, trigger, triggerClass = "button button-danger", title, confirm, fields } = Astro.props;
+const { triggerClass = "button button-danger", confirm, ...dialog } = Astro.props;
 ---
 
-<button class={triggerClass} command="show-modal" commandfor={id} type="button">{trigger}</button>
-<dialog aria-labelledby={`${id}-title`} class="confirm" id={id}>
-    <form class="flex flex-col gap-4" method="post">
-        <h2 class="section-title" id={`${id}-title`}>{title}</h2>
-        <div class="muted flex flex-col gap-3"><slot /></div>
-        {Object.entries(fields).map(([name, value]) => (
-            <input name={name} type="hidden" value={value} />
-        ))}
-        <div class="flex flex-wrap justify-end gap-3">
-            <button class="button button-secondary" command="close" commandfor={id} type="button">
-                Cancel
-            </button>
-            <button class="button button-danger" type="submit">{confirm}</button>
-        </div>
-    </form>
-</dialog>
+<FormDialog
+    {...dialog}
+    submit={confirm}
+    submitClass="button button-danger"
+    triggerClass={triggerClass}
+>
+    <div class="muted flex flex-col gap-3"><slot /></div>
+</FormDialog>

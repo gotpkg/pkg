@@ -49,3 +49,29 @@ const DEVICE_FAMILIES: Record<string, string> = { iphone: "iPhone", ipad: "iPad"
 export function deviceFamiliesLabel(families: readonly string[]): string {
     return families.map(family => DEVICE_FAMILIES[family] ?? family).join(", ");
 }
+
+/** "1 address", "3 addresses". */
+export function formatCount(count: number, one: string, other: string): string {
+    return `${count} ${count === 1 ? one : other}`;
+}
+
+const listFormats = {
+    and: new Intl.ListFormat("en", { type: "conjunction" }),
+    or: new Intl.ListFormat("en", { type: "disjunction" }),
+};
+
+/** "Lantern, Kite, and Boxie", or with "or": names for a sentence. */
+export function formatList(items: readonly string[], joiner: "and" | "or" = "and"): string {
+    return listFormats[joiner].format(items);
+}
+
+const MEMBER_STATES: Record<string, string> = {
+    invited: "Invited",
+    active: "Active",
+    disabled: "Disabled",
+};
+
+/** An allow-list entry's state; an unknown one is shown as it is. */
+export function memberStateLabel(state: string): string {
+    return MEMBER_STATES[state] ?? state;
+}
