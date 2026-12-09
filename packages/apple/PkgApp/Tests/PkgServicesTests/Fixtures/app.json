@@ -40,6 +40,10 @@
         "provisionedDevices": null
     },
     "newestRelease": { "version": "0.2", "build": "1800000000" },
+    "groups": [
+        { "id": "grp_1", "name": "Beta Testers", "builtIn": false },
+        { "id": "grp_2", "name": "Family", "builtIn": false }
+    ],
     "caller": {
         "lastRequest": { "artifactId": "art_9", "requestedAt": "2026-11-29T10:00:00.000Z" },
         "lastReport": { "version": "0.1", "build": "1", "lastSeenAt": "2026-11-30T08:00:00.000Z" },

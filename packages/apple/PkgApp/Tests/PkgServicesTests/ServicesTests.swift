@@ -118,6 +118,7 @@ struct OpenAPIServerTests {
         #expect(app.caller.lastReport?.build == "1")
         #expect(app.caller.updateAvailable)
         #expect(app.hasArtwork)
+        #expect(app.audience == .groups(["Beta Testers", "Family"]))
         let request = try #require(transport.requests.withLock { $0.first })
         #expect(request.headerFields[.authorization] == "Bearer pkga_1")
         #expect(request.path == "/apps/app_1")
@@ -155,6 +156,7 @@ struct OpenAPIServerTests {
         #expect(app.description == nil)
         #expect(!app.hasArtwork)
         #expect(app.caller.lastRequest == nil)
+        #expect(app.audience == nil)
     }
 
     @Test("problem details become the stable code, and 401 ends the session")

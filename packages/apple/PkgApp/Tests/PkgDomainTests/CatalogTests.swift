@@ -22,6 +22,24 @@ struct NumericVersionTests {
     }
 }
 
+@Suite("Audience")
+struct AudienceTests {
+    @Test("All members among an app's groups means every member")
+    func allMembers() {
+        let groups: [Audience.Group] = [
+            .init(name: "All members", isBuiltIn: true), .init(name: "Family", isBuiltIn: false),
+        ]
+        #expect(Audience(groups: groups) == .allMembers)
+    }
+
+    @Test("custom groups alone name who can download, and none leaves administrators only")
+    func customGroups() {
+        let family = Audience.Group(name: "Family", isBuiltIn: false)
+        #expect(Audience(groups: [family]) == .groups(["Family"]))
+        #expect(Audience(groups: []) == .administratorsOnly)
+    }
+}
+
 @Suite("Installability")
 struct InstallabilityTests {
     let now = Date(timeIntervalSince1970: 2_000_000_000)

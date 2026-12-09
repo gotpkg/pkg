@@ -28,7 +28,10 @@ extension CatalogApp {
             teamID: app.teamId,
             hasArtwork: app.artworkUrl != nil,
             current: app.current.map(Artifact.init),
-            caller: CallerAppState(app.caller)
+            caller: CallerAppState(app.caller),
+            audience: app.groups.map { groups in
+                Audience(groups: groups.map { .init(name: $0.name, isBuiltIn: $0.builtIn) })
+            }
         )
     }
 }
