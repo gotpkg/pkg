@@ -152,10 +152,6 @@ export type OAuthDiscovery = {
  */
 export type StoreDiscovery = {
     /**
-     * The store's display name.
-     */
-    name: string;
-    /**
      * The store's canonical HTTPS origin, from its configuration.
      */
     origin: string;

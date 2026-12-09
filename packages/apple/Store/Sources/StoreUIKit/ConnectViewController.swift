@@ -6,8 +6,8 @@ import StoreDomain
 import StoreFeature
 import UIKit
 
-/// Choosing a store: the address, then the store's own name and exact origin to confirm before
-/// pkg signs in. Modally, for a link or a switch, it also names the store it would replace.
+/// Choosing a store: the address, then the store's host and exact origin to confirm before pkg
+/// signs in. Modally, for a link or a switch, it also names the store it would replace.
 final class ConnectViewController: UIViewController {
     private let model: ConnectModel
     private let isModal: Bool
@@ -27,7 +27,7 @@ final class ConnectViewController: UIViewController {
         identifier: "connect.status"
     )
     private let spinner = UIActivityIndicatorView(style: .medium)
-    private let storeName = Controls.label(.title2, identifier: "connect.storeName")
+    private let storeHost = Controls.label(.title2, identifier: "connect.storeHost")
     private let storeOrigin = Controls.label(
         .body,
         color: .secondaryLabel,
@@ -82,7 +82,7 @@ final class ConnectViewController: UIViewController {
             Controls.label(.subheadline, color: .secondaryLabel).configure {
                 $0.text = "pkg will sign in to this store and trust it with your sign-in:"
             }
-            storeName
+            storeHost
             storeOrigin
             replacingLabel
             confirmButton
@@ -121,10 +121,10 @@ final class ConnectViewController: UIViewController {
             statusLabel.text = "Asking \(origin.host)…"
         case .ready(let discovery):
             trustCard.isHidden = false
-            storeName.text = discovery.name
+            storeHost.text = discovery.origin.host
             storeOrigin.text = discovery.origin.description
             replacingLabel.text = model.replacing.map {
-                "This signs you out of \($0.storeName) (\($0.origin)) on this iPhone."
+                "This signs you out of \($0.origin.host) on this iPhone."
             }
             replacingLabel.isHidden = model.replacing == nil
         case .failed(let failure):

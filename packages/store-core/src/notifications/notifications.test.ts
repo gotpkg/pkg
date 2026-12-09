@@ -112,7 +112,7 @@ describe("drainNotifications", () => {
                     payload: {
                         aps: {
                             alert: {
-                                title: "Example Store",
+                                title: "New build",
                                 body: "A new build is available. Open pkg to see it.",
                             },
                             sound: "default",

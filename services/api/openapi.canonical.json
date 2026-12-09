@@ -8749,8 +8749,7 @@
                                     "required": [
                                         "state",
                                         "email",
-                                        "expiresAt",
-                                        "storeName"
+                                        "expiresAt"
                                     ],
                                     "properties": {
                                         "state": {
@@ -8777,9 +8776,6 @@
                                                 "null"
                                             ],
                                             "format": "date-time"
-                                        },
-                                        "storeName": {
-                                            "type": "string"
                                         }
                                     }
                                 }
@@ -10025,7 +10021,6 @@
                 "type": "object",
                 "description": "What a client needs before signing in. Contains nothing private.",
                 "required": [
-                    "name",
                     "origin",
                     "protocolVersions",
                     "updateProtocolVersions",
@@ -10033,10 +10028,6 @@
                     "oauth"
                 ],
                 "properties": {
-                    "name": {
-                        "type": "string",
-                        "description": "The store's display name."
-                    },
                     "origin": {
                         "type": "string",
                         "description": "The store's canonical HTTPS origin, from its configuration."

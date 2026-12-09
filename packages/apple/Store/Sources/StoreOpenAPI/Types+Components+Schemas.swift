@@ -953,10 +953,6 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/StoreDiscovery`.
         package struct StoreDiscovery: Codable, Hashable, Sendable {
-            /// The store's display name.
-            ///
-            /// - Remark: Generated from `#/components/schemas/StoreDiscovery/name`.
-            package var name: Swift.String
             /// - Remark: Generated from `#/components/schemas/StoreDiscovery/oauth`.
             package var oauth: Components.Schemas.OAuthDiscovery
             /// The store's canonical HTTPS origin, from its configuration.
@@ -978,21 +974,18 @@ extension Components {
             /// Creates a new `StoreDiscovery`.
             ///
             /// - Parameters:
-            ///   - name: The store's display name.
             ///   - oauth:
             ///   - origin: The store's canonical HTTPS origin, from its configuration.
             ///   - protocolVersions: Store protocol versions this server supports. This document describes version 1.
             ///   - signInMethods: The sign-in methods the website offers.
             ///   - updateProtocolVersions: Update protocol versions this server serves under /api/updates/v<version>/.
             package init(
-                name: Swift.String,
                 oauth: Components.Schemas.OAuthDiscovery,
                 origin: Swift.String,
                 protocolVersions: [Swift.Int],
                 signInMethods: [Swift.String],
                 updateProtocolVersions: [Swift.Int]
             ) {
-                self.name = name
                 self.oauth = oauth
                 self.origin = origin
                 self.protocolVersions = protocolVersions
@@ -1000,7 +993,6 @@ extension Components {
                 self.updateProtocolVersions = updateProtocolVersions
             }
             package enum CodingKeys: String, CodingKey {
-                case name
                 case oauth
                 case origin
                 case protocolVersions

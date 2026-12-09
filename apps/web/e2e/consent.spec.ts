@@ -75,6 +75,7 @@ test.describe("with a session", () => {
 
     test("the consent page names the client, and allowing it returns a code for its PKCE challenge", async ({
         page,
+        baseURL,
     }) => {
         const { verifier, challenge } = pkce();
         const callback = catchCallback(page);
@@ -83,7 +84,7 @@ test.describe("with a session", () => {
         await expect(page).toHaveURL(/\/oauth\/consent\?/);
         await expect(
             page.getByRole("heading", {
-                name: "Allow pkg on the command line to use End-to-end Store?",
+                name: `Allow pkg on the command line to use your account at ${new URL(baseURL!).host}?`,
             }),
         ).toBeVisible();
         await expect(page.getByText(`act as ${ADMIN_EMAIL}`)).toBeVisible();
@@ -105,7 +106,9 @@ test("a sign-in link opened in another browser continues the original authorizat
     await page.goto(await authorizationUrl(page, challenge, "state-2"));
     await expect(page).toHaveURL(/\/sign-in\?/);
     await expect(
-        page.getByText("Sign in to connect pkg on the command line to this store."),
+        page.getByText(
+            `Sign in to connect pkg on the command line to the store at ${new URL(baseURL!).host}.`,
+        ),
     ).toBeVisible();
 
     const before = await mailCount(harness, ADMIN_EMAIL);

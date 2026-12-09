@@ -44,7 +44,6 @@ export const PKG_BUNDLE_ID = "dev.gotpkg.store";
 
 export const STORE_VARIABLES: Readonly<Record<string, string>> = {
     STORE_ORIGIN,
-    STORE_NAME: "Test Store",
     STORE_PKG_TEAM_ID: PKG_TEAM_ID,
     STORE_PKG_BUNDLE_ID: PKG_BUNDLE_ID,
     STORE_AUTH_SECRET: "contract-suite-secret-0123456789abcdefghij",

@@ -48,7 +48,6 @@ async function storeContext(env: Env): Promise<StoreContext> {
 function storeInfo(config: StoreConfig): StoreInfo {
     return {
         origin: config.public.origin,
-        name: config.public.name,
         pkgTeamId: config.public.pkgApp.teamId,
         pkgBundleId: config.public.pkgApp.bundleId,
     };

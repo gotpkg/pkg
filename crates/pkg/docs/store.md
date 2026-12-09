@@ -18,7 +18,7 @@ Each command uses, in order:
 
 `pkg store login <url>` asks the store for its sign-in details (`GET /api/store`), checks that it speaks store protocol 1, and signs you in through your browser with the store's `pkg-cli` client: OAuth's authorization code flow with PKCE (S256) and a `state` value, returning to `http://127.0.0.1:<port>/callback` on this machine. pkg opens the sign-in page with the program in the `BROWSER` environment variable when it is set, otherwise with the system's opener (`open` on macOS, `xdg-open` on Linux, the default browser on Windows), and prints the address on stderr in case nothing opens. It waits five minutes for you to finish, refuses an answer whose `state` or issuer does not match, and then saves:
 
-- the store's address, name and your account's email and role in `store.json` in pkg's configuration directory: `$XDG_CONFIG_HOME/pkg`, else `~/.config/pkg` (`%APPDATA%\pkg` on Windows). This file never holds a credential.
+- the store's address and your account's email and role in `store.json` in pkg's configuration directory: `$XDG_CONFIG_HOME/pkg`, else `~/.config/pkg` (`%APPDATA%\pkg` on Windows). This file never holds a credential.
 - the access and refresh tokens in the system's credential store: the macOS Keychain, the Windows Credential Manager, or the Secret Service on Linux, under the service `dev.gotpkg.pkg.store` and the store's origin.
 
 The store you log in to becomes the default. pkg refreshes the access token when it expires; when the store refuses the refresh, commands fail with `UNAUTHENTICATED` and suggest logging in again.

@@ -23,9 +23,7 @@ export async function sendSignInLink(
     await supersedeOlderLinks(context, link.email, link.token);
     const minutes = Math.round(context.config.limits.signInLinkLifetimeMs / 60_000);
     try {
-        await context.email.send(
-            signInLinkMessage(link.email, context.config.public.name, link.url, minutes),
-        );
+        await context.email.send(signInLinkMessage(link.email, link.url, minutes));
     } catch (error) {
         // Never log the link: report only that delivery failed, and why.
         console.error(`sign-in link: delivery failed: ${describe(error)}`);

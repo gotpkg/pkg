@@ -2319,7 +2319,7 @@ Publish iOS apps to your private app store and manage who can install them.
 
 Log in to a store through your browser and make it the default.
 
-Reads the store's sign-in details (`GET /api/store`), checks that it speaks store protocol 1, and opens its sign-in page in your browser (`BROWSER`, else the system's opener; the address is also printed on stderr). After you sign in and allow access, pkg keeps the login in your system's credential store (the macOS Keychain, the Windows Credential Manager, or the Secret Service on Linux) and the store's address, name, and your account in `store.json` in pkg's configuration directory, never a credential. The store becomes the default for store commands. Waits up to five minutes. Without a usable credential store it fails with PRECONDITION_FAILED: set PKG_STORE_TOKEN instead. Plain `http://` works only for this machine. --dry-run checks the address, the store, the credential store, and the browser, and opens and saves nothing.
+Reads the store's sign-in details (`GET /api/store`), checks that it speaks store protocol 1, and opens its sign-in page in your browser (`BROWSER`, else the system's opener; the address is also printed on stderr). After you sign in and allow access, pkg keeps the login in your system's credential store (the macOS Keychain, the Windows Credential Manager, or the Secret Service on Linux) and the store's address and your account in `store.json` in pkg's configuration directory, never a credential. The store becomes the default for store commands. Waits up to five minutes. Without a usable credential store it fails with PRECONDITION_FAILED: set PKG_STORE_TOKEN instead. Plain `http://` works only for this machine. --dry-run checks the address, the store, the credential store, and the browser, and opens and saves nothing.
 
 - **Effect:** modifies your store login and pkg's store connections
 - **Requires:** `store`
@@ -2353,10 +2353,6 @@ Result schema:
     "store": {
       "type": "string",
       "description": "The store's origin."
-    },
-    "name": {
-      "type": "string",
-      "description": "The store's display name."
     },
     "account": {
       "anyOf": [
@@ -2392,7 +2388,6 @@ Result schema:
   "required": [
     "status",
     "store",
-    "name",
     "default",
     "config",
     "credentialStore"
@@ -4771,10 +4766,6 @@ Result schema:
           "type": "string",
           "description": "The store's origin, such as `https://pkg.example.com`."
         },
-        "name": {
-          "type": "string",
-          "description": "The store's display name."
-        },
         "email": {
           "type": "string",
           "description": "The account's email address."
@@ -4786,7 +4777,6 @@ Result schema:
       },
       "required": [
         "origin",
-        "name",
         "email",
         "role"
       ],

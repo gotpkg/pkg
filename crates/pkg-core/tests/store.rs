@@ -74,7 +74,7 @@ struct Harness {
 
 impl Harness {
     fn new() -> Harness {
-        let store = FakeStore::start("Tailstore");
+        let store = FakeStore::start();
         let (boxie, current) = {
             let mut state = store.state();
             state.add_member(ADMIN, "administrator", "active");
@@ -116,7 +116,7 @@ impl Harness {
         std::fs::create_dir_all(self.dir.path().join("config")).unwrap();
         let connections = json!({
             "default": self.store.origin(),
-            "connections": [{ "origin": self.store.origin(), "name": "Tailstore", "email": ADMIN, "role": "administrator" }],
+            "connections": [{ "origin": self.store.origin(), "email": ADMIN, "role": "administrator" }],
         });
         std::fs::write(self.dir.path().join("config/store.json"), connections.to_string()).unwrap();
         tokens

@@ -13,7 +13,6 @@ use crate::fake_store::{self, FakeStore, Response, Tokens};
 use crate::ipa_fixture::IpaFixture;
 use crate::support::{Fixture, Outcome};
 
-pub(crate) const STORE_NAME: &str = "Tailstore";
 pub(crate) const ADMIN: &str = "mark@example.com";
 pub(crate) const MEMBER: &str = "noah@example.com";
 pub(crate) const INVITED: &str = "sam@example.com";
@@ -85,7 +84,7 @@ pub(crate) struct StoreSide {
 impl StoreSide {
     /// Starts an empty store and writes the fake browser and tools into the fixture's `tools/`.
     pub(crate) fn start(fixture: &Fixture) -> StoreSide {
-        let store = FakeStore::start(STORE_NAME);
+        let store = FakeStore::start();
         let app = Arc::new(Mutex::new(IpaFixture::new("1")));
         let built = Arc::clone(&app);
         store.serve_fixtures(Box::new(move |request| {
@@ -182,9 +181,8 @@ impl Fixture {
         self.save_tokens(store.origin(), &tokens, now() + 3600);
         let mut connections =
             self.store_json().unwrap_or_else(|| json!({ "default": null, "connections": [] }));
-        let name = store.state().name.clone();
         connections["connections"].as_array_mut().expect("connections").push(json!({
-            "origin": store.origin(), "name": name, "email": email, "role": role,
+            "origin": store.origin(), "email": email, "role": role,
         }));
         if default {
             connections["default"] = json!(store.origin());

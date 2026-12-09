@@ -3,7 +3,6 @@ import Foundation
 /// What a store says about itself before sign-in (`GET /api/store`), checked against the origin
 /// pkg asked and against what this build of pkg can use.
 public struct StoreDiscovery: Equatable, Sendable {
-    public let name: String
     public let origin: StoreOrigin
     public let protocolVersions: Set<Int>
     public let oauth: OAuthConfiguration
@@ -13,7 +12,6 @@ public struct StoreDiscovery: Equatable, Sendable {
     /// endpoints at that same origin.
     public init(
         asked origin: StoreOrigin,
-        name: String,
         statedOrigin: String,
         protocolVersions: [Int],
         oauth: OAuthConfiguration
@@ -29,7 +27,6 @@ public struct StoreDiscovery: Equatable, Sendable {
             [oauth.authorizationEndpoint, oauth.tokenEndpoint, oauth.revocationEndpoint]
                 .allSatisfy(origin.contains)
         else { throw .foreignEndpoint }
-        self.name = name
         self.origin = origin
         self.protocolVersions = Set(protocolVersions)
         self.oauth = oauth

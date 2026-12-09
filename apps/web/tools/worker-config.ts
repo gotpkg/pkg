@@ -22,7 +22,6 @@ export type DeployEnvironment = "production" | "preview";
 
 const PUBLIC_VARIABLES = [
     "STORE_ORIGIN",
-    "STORE_NAME",
     "STORE_PKG_TEAM_ID",
     "STORE_PKG_BUNDLE_ID",
     "STORE_EMAIL_FROM",

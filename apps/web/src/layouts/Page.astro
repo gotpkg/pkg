@@ -1,13 +1,12 @@
 ---
 import "../styles/app.css";
 
-/** Every page's document: its title, the store's name, and nothing loaded from another origin. */
+/** Every page's document: its title after pkg's, and nothing loaded from another origin. */
 interface Props {
     title: string;
 }
 
 const { title } = Astro.props;
-const { store } = Astro.locals.page;
 ---
 
 <!doctype html>
@@ -19,7 +18,7 @@ const { store } = Astro.locals.page;
         <meta content="#161619" media="(prefers-color-scheme: dark)" name="theme-color" />
         <meta content="noindex, nofollow" name="robots" />
         <link href="/favicon.ico" rel="icon" sizes="16x16 32x32 48x48" />
-        <title>{`${title} · ${store.name}`}</title>
+        <title>{`${title} · pkg`}</title>
     </head>
     <body>
         <a class="skip-link" href="#main">Skip to content</a>

@@ -30,7 +30,6 @@ impl State {
     pub(super) fn discovery(&self) -> Value {
         let endpoint = |path: &str| format!("{}/api/auth/oauth2/{path}", self.origin);
         json!({
-            "name": self.name,
             "origin": self.origin,
             "protocolVersions": [1],
             "updateProtocolVersions": [1],

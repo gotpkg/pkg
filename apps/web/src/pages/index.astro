@@ -63,8 +63,8 @@ const requested =
         <section aria-labelledby="get-pkg-title" class="flex flex-col gap-6">
             <h1 class="display" id="get-pkg-title">Get <em>pkg</em>.</h1>
             <p class="lede">
-                pkg is {store.name}’s iPhone app. It lists the store’s apps, installs them, and
-                tells you when there’s a new build.
+                pkg is this store’s iPhone app. It lists the store’s apps, installs them, and tells
+                you when there’s a new build.
             </p>
             <p class="small flex items-center gap-2">
                 <span class="badge">iOS {PKG_MINIMUM_IOS} or later</span>
@@ -73,8 +73,7 @@ const requested =
             {tooOld ? (
                 <Notice tone="danger">
                     This device runs iOS {iosVersion}. pkg needs iOS {PKG_MINIMUM_IOS} or later, and
-                    the store’s apps install only through pkg, so this device can’t use{" "}
-                    {store.name}.
+                    the store’s apps install only through pkg, so this device can’t use this store.
                 </Notice>
             ) : null}
         </section>
@@ -140,7 +139,7 @@ const requested =
                 </li>
                 <li aria-labelledby="connect-step">
                     <h2 class="parcel-step-title" id="connect-step">
-                        <span aria-hidden="true">2</span> Connect it to {store.name}
+                        <span aria-hidden="true">2</span> Connect it to this store
                     </h2>
                     <p>
                         Once pkg is on your iPhone, open this link there. It sets pkg up for this

@@ -98,7 +98,7 @@ async function loadRecipients(
                 rows.map(row => row.id),
             ),
         );
-    const { origin, name } = context.config.public;
+    const { origin } = context.config.public;
     return new Map(
         found.map(({ row, subscription, app }) => [
             row.id,
@@ -110,7 +110,7 @@ async function loadRecipients(
                 payload: {
                     aps: {
                         alert: {
-                            title: name,
+                            title: "New build",
                             body: "A new build is available. Open pkg to see it.",
                         },
                         sound: "default",

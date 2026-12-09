@@ -10,7 +10,7 @@ import { apiAudience, OAUTH_CLIENTS, OAUTH_SCOPES, oauthIssuer } from "../../aut
 export function discoveryHandlers(
     context: StoreContext,
 ): Pick<RouteHandlers<ApiEnv>, "getHealth" | "getStore"> {
-    const { origin, name, protocolVersions, updateProtocolVersions } = context.config.public;
+    const { origin, protocolVersions, updateProtocolVersions } = context.config.public;
     const issuer = oauthIssuer(origin);
     return {
         getHealth(c) {
@@ -20,7 +20,6 @@ export function discoveryHandlers(
         getStore(c) {
             return c.json(
                 {
-                    name,
                     origin,
                     protocolVersions: [...protocolVersions],
                     updateProtocolVersions: [...updateProtocolVersions],

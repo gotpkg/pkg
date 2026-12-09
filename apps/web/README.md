@@ -39,7 +39,7 @@ An invitation link is `<STORE_ORIGIN>/join#token=<token>`. The token sits in the
 
 | Invitation state     | What the page shows                                                                                                                                                          |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| valid                | The store's name, the invited address, and a form: name (required) and a profile photo (optional).                                                                           |
+| valid                | The store's host, the invited address, and a form: name (required) and a profile photo (optional).                                                                           |
 | expired              | That the link expired, and "Send a fresh link", which always answers that a new invitation is on its way if the address is still listed (`POST /api/auth/invitation/renew`). |
 | superseded           | That a newer invitation replaced this link, and that a sign-in link from `/sign-in` brings a fresh one.                                                                      |
 | used                 | That the invitation was already used, with a link to sign in.                                                                                                                |
@@ -153,11 +153,11 @@ interface PageContext {
 
 The Worker reads the store's shared configuration (validated by `@gotpkg/store-core`):
 
-| Name                                                                                         | Kind     |
-| -------------------------------------------------------------------------------------------- | -------- |
-| `STORE_ORIGIN`, `STORE_NAME`, `STORE_PKG_TEAM_ID`, `STORE_PKG_BUNDLE_ID`, `STORE_EMAIL_FROM` | variable |
-| `STORE_AUTH_SECRET`, `STORE_ADMIN_EMAIL`                                                     | secret   |
-| `STORE_APNS_KEY_ID`, `STORE_APNS_TEAM_ID`, `STORE_APNS_PRIVATE_KEY`                          | secret   |
+| Name                                                                           | Kind     |
+| ------------------------------------------------------------------------------ | -------- |
+| `STORE_ORIGIN`, `STORE_PKG_TEAM_ID`, `STORE_PKG_BUNDLE_ID`, `STORE_EMAIL_FROM` | variable |
+| `STORE_AUTH_SECRET`, `STORE_ADMIN_EMAIL`                                       | secret   |
+| `STORE_APNS_KEY_ID`, `STORE_APNS_TEAM_ID`, `STORE_APNS_PRIVATE_KEY`            | secret   |
 
 `STORE_STORAGE` is `r2` on Workers. The APNs Container's own secret is derived from `STORE_AUTH_SECRET`, so it needs no separate setting.
 

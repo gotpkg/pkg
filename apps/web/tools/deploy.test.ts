@@ -17,7 +17,6 @@ const generated = {
 const env = {
     CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
     STORE_ORIGIN: "https://store.example.com",
-    STORE_NAME: "Example Store",
     STORE_PKG_TEAM_ID: "ABCDE12345",
     STORE_PKG_BUNDLE_ID: "com.example.pkg",
     STORE_AUTH_SECRET: "x".repeat(40),

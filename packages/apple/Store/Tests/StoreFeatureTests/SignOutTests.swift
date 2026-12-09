@@ -48,7 +48,7 @@ struct SignOutTests {
         #expect(harness.secrets.storedPending == nil)
         #expect(harness.sharedItems.current == nil)
         #expect(harness.session.api == nil)
-        #expect(harness.session.notice == .revocationUnconfirmed(storeName: "Family Apps"))
+        #expect(harness.session.notice == .revocationUnconfirmed)
     }
 
     @Test("switching stores signs out of the first before the second is asked for anything")
@@ -57,7 +57,7 @@ struct SignOutTests {
         await harness.signIn(to: "first.example")
         let first = try #require(harness.apis.last)
 
-        await harness.session.connect(to: Fixtures.discovery("second.example", name: "Other"))
+        await harness.session.connect(to: Fixtures.discovery("second.example"))
 
         #expect(first.api.arguments(of: .deleteClient) == [first.connection.clientInstallationID])
         #expect(first.api.isInvalidated)
@@ -109,7 +109,7 @@ struct SignOutTests {
         await wait { harness.session.api == nil }
         #expect(harness.secrets.allTokens.isEmpty)
         #expect(harness.sharedItems.current == nil)
-        #expect(harness.session.notice == .sessionEnded(storeName: "Family Apps"))
+        #expect(harness.session.notice == .sessionEnded)
         #expect(made.api.arguments(of: .deleteClient).isEmpty)
     }
 

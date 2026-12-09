@@ -127,12 +127,11 @@ struct StoreDiscoveryTests {
     func accepted() throws {
         let discovery = try StoreDiscovery(
             asked: origin,
-            name: "Family Apps",
             statedOrigin: "https://store.example",
             protocolVersions: [1],
             oauth: oauth()
         )
-        #expect(discovery.name == "Family Apps")
+        #expect(discovery.origin == origin)
     }
 
     @Test("a store that names another origin is refused")
@@ -140,7 +139,6 @@ struct StoreDiscoveryTests {
         #expect(throws: DiscoveryError.differentOrigin) {
             try StoreDiscovery(
                 asked: origin,
-                name: "x",
                 statedOrigin: "https://other.example",
                 protocolVersions: [1],
                 oauth: oauth()
@@ -153,7 +151,6 @@ struct StoreDiscoveryTests {
         #expect(throws: DiscoveryError.unsupportedProtocol) {
             try StoreDiscovery(
                 asked: origin,
-                name: "x",
                 statedOrigin: "https://store.example",
                 protocolVersions: [2],
                 oauth: oauth()
@@ -166,7 +163,6 @@ struct StoreDiscoveryTests {
         #expect(throws: DiscoveryError.foreignEndpoint) {
             try StoreDiscovery(
                 asked: origin,
-                name: "x",
                 statedOrigin: "https://store.example",
                 protocolVersions: [1],
                 oauth: oauth(host: "evil.example")
@@ -175,7 +171,6 @@ struct StoreDiscoveryTests {
         #expect(throws: DiscoveryError.clientMismatch) {
             try StoreDiscovery(
                 asked: origin,
-                name: "x",
                 statedOrigin: "https://store.example",
                 protocolVersions: [1],
                 oauth: oauth(clientID: "other")
@@ -184,7 +179,6 @@ struct StoreDiscoveryTests {
         #expect(throws: DiscoveryError.clientMismatch) {
             try StoreDiscovery(
                 asked: origin,
-                name: "x",
                 statedOrigin: "https://store.example",
                 protocolVersions: [1],
                 oauth: oauth(redirect: "other://cb")

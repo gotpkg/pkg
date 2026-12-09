@@ -4,7 +4,7 @@ import type { ClientAddress, FetchHandler } from "@remix-run/node-fetch-server";
 export interface PageContext {
     /** Calls the API in process, as the visitor whose request is being rendered. */
     fetchApi(request: Request): Promise<Response>;
-    store: { origin: string; name: string; pkgTeamId: string; pkgBundleId: string };
+    store: { origin: string; pkgTeamId: string; pkgBundleId: string };
 }
 
 export type PageHandler = (request: Request, context: PageContext) => Promise<Response>;

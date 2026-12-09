@@ -603,7 +603,6 @@ export const zOAuthDiscovery = z.object({
  * What a client needs before signing in. Contains nothing private.
  */
 export const zStoreDiscovery = z.object({
-    name: z.string(),
     origin: z.string(),
     protocolVersions: z.array(z.int()),
     updateProtocolVersions: z.array(z.int()),

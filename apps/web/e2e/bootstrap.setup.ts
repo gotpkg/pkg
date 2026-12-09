@@ -17,7 +17,7 @@ test("the operator joins a fresh store through a sign-in link, with a name, a ph
     // Nothing but the sign-in page before signing in.
     await page.goto("/");
     await expect(page).toHaveURL("/sign-in?redirect=%2F");
-    await expect(page.getByRole("heading", { name: "Sign in to End-to-end Store" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
 
     // An address that is not on the list gets the same answer, and no email.
     const stranger = "stranger@example.test";
@@ -40,7 +40,9 @@ test("the operator joins a fresh store through a sign-in link, with a name, a ph
     expect(new URL(joinLink).pathname).toBe("/join");
     expect(new URL(joinLink).hash).toMatch(/^#token=./);
     await page.goto(joinLink);
-    await expect(page.getByRole("heading", { name: "Join End-to-end Store" })).toBeVisible();
+    await expect(
+        page.getByRole("heading", { name: `Join the store at ${new URL(baseURL!).host}` }),
+    ).toBeVisible();
     await expect(page.getByText(`You were invited as ${ADMIN_EMAIL}.`)).toBeVisible();
     await expect(page.getByText(/Joining doesn’t register a device/)).toBeVisible();
 

@@ -17,8 +17,6 @@ pub(crate) const CONNECTIONS_FILE: &str = "store.json";
 pub struct StoreConnection {
     /// The store's origin, such as `https://pkg.example.com`.
     pub origin: String,
-    /// The store's display name.
-    pub name: String,
     /// The account's email address.
     pub email: String,
     /// The account's role when it logged in: `member` or `administrator`.
@@ -113,7 +111,6 @@ mod tests {
     fn connection(origin: &str) -> StoreConnection {
         StoreConnection {
             origin: origin.into(),
-            name: "Store".into(),
             email: "mark@example.com".into(),
             role: "administrator".into(),
         }

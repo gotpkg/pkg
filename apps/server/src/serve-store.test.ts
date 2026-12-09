@@ -8,7 +8,6 @@ import { serveStore } from "./serve-store";
 const config = parseStoreConfig(
     {
         STORE_ORIGIN: "https://store.example",
-        STORE_NAME: "Test Store",
         STORE_PKG_TEAM_ID: "ABCDE12345",
         STORE_AUTH_SECRET: "a-test-secret-that-is-long-enough-0123",
         STORE_ADMIN_EMAIL: "admin@example.com",

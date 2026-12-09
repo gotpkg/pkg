@@ -258,7 +258,9 @@ mise pins Xcode and the exact simulator runtime builds tested: iOS 27.0 (24A434)
 
 ### Configuration and deployment as one product
 
-Define a validated configuration schema shared by both deployments. Public configuration includes the canonical HTTPS origin, store name, supported protocol version, pkg app identity, and enabled storage mode. Private configuration includes auth secrets, bootstrap administrator, email delivery, storage credentials, and APNs credentials. Runtime configuration must not be compiled into browser bundles. Provision a runtime-selected origin in the native app rather than require a separate source fork for each host.
+Define a validated configuration schema shared by both deployments. Public configuration includes the canonical HTTPS origin, supported protocol version, pkg app identity, and enabled storage mode. Private configuration includes auth secrets, bootstrap administrator, email delivery, storage credentials, and APNs credentials. Runtime configuration must not be compiled into browser bundles. Provision a runtime-selected origin in the native app rather than require a separate source fork for each host.
+
+A store has no display name. The website, emails, passkeys, pkg and the command line call it pkg, and name its origin's host only where a person must know which store they are dealing with: an invitation, an authenticator app's entry, confirming a store before connecting pkg or the command line to it, and the account that is connected. No operator's name stands for a store that may later hold several developers' apps.
 
 The Workers harness provisions the web/API Worker, D1, private R2 bucket, scheduled outbox processing, and private APNs Container as one deployment. R2 has no public bucket or `r2.dev` access. Node runs the same application with SQLite and a persistent artifact directory by default; optional S3 endpoint/bucket credentials select the streaming object-store adapter. SQLite migrations are the same logical schema as D1 and run before serving traffic. Require a persistent volume, run as a nonroot user, handle termination without abandoning acknowledged publication, and document SQLite's single-server deployment boundary.
 
@@ -371,6 +373,7 @@ This proposal builds neither, because the feedback product does not exist yet. W
 - Requiring the SDK for every published app: simplifies installed-state reporting, but operators who do not want to change their apps could not use the store.
 - TanStack Start with React for the website: the first implementation used it. Most pages only read and save data, client-side form state lost text typed before hydration, and the public site already uses Astro with Redact. The human chose Astro and Redact during review.
 - A member catalog on the website as well as in pkg: would let an iPhone that cannot run pkg install apps, but duplicates pkg's catalog. The human chose a website for getting pkg and administration only, and iOS 27 or later for members.
+- A configured store name, such as "Mark's Apps": the first implementation required one. It reads confusingly beside pkg, and it would name one developer once a store holds several developers' apps. The human removed it during review.
 
 ## Open questions
 

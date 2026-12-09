@@ -111,8 +111,8 @@
 //! Credentials: `Settings::store_token`, an automation credential, when set; otherwise the
 //! tokens `store_login` saved for that origin in `Settings::secrets`, the platform credential
 //! store (macOS Keychain, Windows Credential Manager, the Linux Secret Service) unless the host
-//! supplies another [`store::SecretStore`]. Nonsecret connection details (origin, store name, account
-//! email and role, the default) are in `store.json` under `Settings::config_home`. There is no
+//! supplies another [`store::SecretStore`]. Nonsecret connection details (origin, account email
+//! and role, the default) are in `store.json` under `Settings::config_home`. There is no
 //! plaintext fallback: an unusable credential store fails with `PreconditionFailed` and
 //! `Recovery::StoreToken`. Expired access tokens are refreshed with the saved refresh token; a
 //! store that refuses it fails the operation with `Unauthenticated`. No result, error, progress

@@ -411,7 +411,7 @@ description = "Serve the store in workerd with live reload and a local D1 databa
 depends = ["deps"]
 dir = "{{config_root}}/apps/web"
 # Development values only; a localhost origin needs no email provider.
-env = { STORE_ORIGIN = "http://localhost:8790", STORE_NAME = "Development Store", STORE_PKG_TEAM_ID = "ABCDE12345", STORE_PKG_BUNDLE_ID = "dev.gotpkg.store", STORE_AUTH_SECRET = "local-development-secret-not-a-secret-0123", STORE_ADMIN_EMAIL = "admin@example.com" }
+env = { STORE_ORIGIN = "http://localhost:8790", STORE_PKG_TEAM_ID = "ABCDE12345", STORE_PKG_BUNDLE_ID = "dev.gotpkg.store", STORE_AUTH_SECRET = "local-development-secret-not-a-secret-0123", STORE_ADMIN_EMAIL = "admin@example.com" }
 run = [
     "pnpm exec wrangler d1 migrations apply pkg-store --local",
     "STORE_WEB_BUILD=dev pnpm exec astro dev --port 8790 --ignore-lock",
@@ -420,7 +420,7 @@ run = [
 [tasks."store:dev:node"]
 description = "Build and run the Node deployment at http://localhost:8791 with SQLite and artifacts in .store-dev/ (mail is printed to the terminal)"
 depends = ["store:build:node"]
-env = { STORE_ORIGIN = "http://localhost:8791", PORT = "8791", STORE_DATA_DIR = "{{config_root}}/.store-dev", STORE_STORAGE = "filesystem", STORE_NAME = "Development Store", STORE_PKG_TEAM_ID = "ABCDE12345", STORE_PKG_BUNDLE_ID = "dev.gotpkg.store", STORE_AUTH_SECRET = "local-development-secret-not-a-secret-0123", STORE_ADMIN_EMAIL = "admin@example.com" }
+env = { STORE_ORIGIN = "http://localhost:8791", PORT = "8791", STORE_DATA_DIR = "{{config_root}}/.store-dev", STORE_STORAGE = "filesystem", STORE_PKG_TEAM_ID = "ABCDE12345", STORE_PKG_BUNDLE_ID = "dev.gotpkg.store", STORE_AUTH_SECRET = "local-development-secret-not-a-secret-0123", STORE_ADMIN_EMAIL = "admin@example.com" }
 run = "node apps/server/dist/store/main.js"
 
 [tasks."store:deploy:check"]

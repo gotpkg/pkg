@@ -220,9 +220,9 @@ public final class StoreSession {
     }
 
     private func sessionDidEnd() async {
-        guard let connection else { return }
+        guard connection != nil else { return }
         await disconnect(keepingStore: true, revokingRemotely: false)
-        notice = .sessionEnded(storeName: connection.storeName)
+        notice = .sessionEnded
     }
 
     // MARK: The shared update item
@@ -317,7 +317,7 @@ public final class StoreSession {
         defer { api.invalidate() }
         guard revokingRemotely else { return }
         let confirmed = await revoke(connection, api: api, tokens: tokens)
-        if !confirmed, removed { notice = .revocationUnconfirmed(storeName: connection.storeName) }
+        if !confirmed, removed { notice = .revocationUnconfirmed }
     }
 
     private func revoke(

@@ -12,13 +12,13 @@ public enum StoreCopy {
             ("Link Not Opened", link(error))
         case .signInFailed(let message):
             ("Sign-In Failed", message)
-        case .revocationUnconfirmed(let store):
+        case .revocationUnconfirmed:
             (
                 "Signed Out on This iPhone",
-                "pkg removed your sign-in, its update credential and its notifications from this iPhone, but couldn't reach \(store) to confirm that it revoked them."
+                "pkg removed your sign-in, its update credential and its notifications from this iPhone, but couldn't reach the store to confirm that it revoked them."
             )
-        case .sessionEnded(let store):
-            ("Signed Out", "\(store) no longer accepts this sign-in. Sign in again to continue.")
+        case .sessionEnded:
+            ("Signed Out", "The store no longer accepts this sign-in. Sign in again to continue.")
         case .previousCredentialNotRevoked(let expiresAt):
             (
                 "Earlier Credential Still Active",

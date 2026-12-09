@@ -18,7 +18,6 @@ export const testNow = new Date("2026-12-08T12:00:00.000Z");
 
 export const testEnvironment = {
     STORE_ORIGIN: "https://store.example.com",
-    STORE_NAME: "Example Store",
     STORE_PKG_TEAM_ID: "PKGTEAM123",
     STORE_PKG_BUNDLE_ID: "dev.gotpkg.store",
     STORE_AUTH_SECRET: "a".repeat(32),

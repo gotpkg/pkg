@@ -13,7 +13,6 @@ export const ADMIN_EMAIL = "admin@example.test";
 
 /** Configuration shared by both stores; each adds its own origin. */
 export const STORE_SETTINGS = {
-    STORE_NAME: "End-to-end Store",
     STORE_PKG_TEAM_ID: "E2ETEAM001",
     STORE_PKG_BUNDLE_ID: "dev.gotpkg.store.e2e",
     STORE_AUTH_SECRET: "an end-to-end auth secret of at least 32 characters",

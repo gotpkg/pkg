@@ -25,7 +25,6 @@ export function offlineStoreContext(): StoreContext {
         config: parseStoreConfig(
             {
                 STORE_ORIGIN: "https://store.example",
-                STORE_NAME: "pkg store",
                 STORE_PKG_TEAM_ID: "ABCDE12345",
                 STORE_AUTH_SECRET: "offline-tool-only-not-a-secret-0123456789",
                 STORE_ADMIN_EMAIL: "admin@store.example",

@@ -144,7 +144,8 @@ describe("putMember", () => {
             "new@example.com",
             "new@example.com",
         ]);
-        expect(context.email.sent[0]?.text).toContain("Example Store");
+        expect(context.email.sent[0]?.subject).toBe("You're invited to pkg at store.example.com");
+        expect(context.email.sent[0]?.text).toContain("https://store.example.com");
     });
 
     it("returns the link only when asked to, and emails nothing then", async () => {

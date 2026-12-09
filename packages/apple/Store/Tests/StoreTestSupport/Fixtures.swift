@@ -22,12 +22,9 @@ public enum Fixtures {
         )
     }
 
-    public static func discovery(_ host: String = "store.example", name: String = "Family Apps")
-        -> StoreDiscovery
-    {
+    public static func discovery(_ host: String = "store.example") -> StoreDiscovery {
         try! StoreDiscovery(
             asked: origin(host),
-            name: name,
             statedOrigin: "https://\(host)",
             protocolVersions: [1],
             oauth: oauth(host)

@@ -5,15 +5,14 @@ import Avatar from "../components/Avatar.astro";
 import Page from "./Page.astro";
 
 /**
- * A signed-in page: the store's name beside pkg's logo, which leads home, and the member's photo
- * or initials, which open their account settings.
+ * A signed-in page: pkg's logo, which leads home, and the member's photo or initials, which open
+ * their account settings.
  */
 interface Props {
     title: string;
 }
 
 const { title } = Astro.props;
-const { store } = Astro.locals.page;
 const member = Astro.locals.member;
 ---
 
@@ -22,7 +21,6 @@ const member = Astro.locals.member;
         <a class="brand" href="/">
             <img alt="pkg" class="logo-light" height="36" src={logoLight.src} width="58" />
             <img alt="pkg" class="logo-dark" height="36" src={logoDark.src} width="58" />
-            <span class="brand-store">{store.name}</span>
         </a>
         {member === null ? null : (
             <a

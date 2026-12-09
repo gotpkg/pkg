@@ -138,10 +138,11 @@ function withStep(next: Step | null): string {
 
 <Entry title="Sign in">
     <div class="flex flex-col gap-2 text-center">
-        <h1 class="page-title">Sign in to {store.name}</h1>
+        <h1 class="page-title">Sign in</h1>
         {authorization ? (
             <p class="muted">
-                Sign in to connect {oauthClientName(query.get("client_id") ?? "")} to this store.
+                Sign in to connect {oauthClientName(query.get("client_id") ?? "")} to the store
+                at{" "} {new URL(store.origin).host}.
             </p>
         ) : null}
     </div>

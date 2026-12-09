@@ -160,7 +160,6 @@ extension StoreDiscovery {
         else { throw StoreAPIError.unexpectedResponse("an OAuth endpoint is not a URL") }
         try self.init(
             asked: origin,
-            name: document.name,
             statedOrigin: document.origin,
             protocolVersions: document.protocolVersions,
             oauth: OAuthConfiguration(

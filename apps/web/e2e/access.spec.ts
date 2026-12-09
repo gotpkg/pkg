@@ -116,10 +116,14 @@ test("the API refuses app data, artwork and downloads without a credential", asy
     expect(download.headers().location).toBeUndefined();
 });
 
-test("public discovery names the store and nothing in it", async ({ request }) => {
+test("public discovery gives the store's origin and nothing in it", async ({
+    request,
+    baseURL,
+}) => {
     const store = await (await request.get("/api/store")).json();
 
-    expect(store.name).toBe(STORE_SETTINGS.STORE_NAME);
+    expect(store.origin).toBe(baseURL);
+    expect(store).not.toHaveProperty("name");
     expect(JSON.stringify(store)).not.toContain(APP_NAME);
     expect((await request.get("/api/health")).status()).toBe(200);
 });

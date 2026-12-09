@@ -14,7 +14,7 @@ const generated = {
     no_bundle: true,
     rules: [{ type: "ESModule", globs: ["**/*.js", "**/*.mjs"] }],
     assets: { binding: "ASSETS", directory: "../client" },
-    vars: { STORE_ORIGIN: "", STORE_NAME: "" },
+    vars: { STORE_ORIGIN: "", STORE_PKG_TEAM_ID: "" },
 };
 
 const production: DeployTarget = {
@@ -24,7 +24,6 @@ const production: DeployTarget = {
     d1DatabaseId: "11111111-1111-1111-1111-111111111111",
     variables: {
         STORE_ORIGIN: "https://store.example.com",
-        STORE_NAME: "Example Store",
         STORE_PKG_TEAM_ID: "ABCDE12345",
         STORE_PKG_BUNDLE_ID: "com.example.pkg",
         STORE_EMAIL_FROM: "Example Store <store@example.com>",
@@ -213,9 +212,9 @@ describe("deployConfig", () => {
         expect(() =>
             deployConfig(generated, {
                 ...production,
-                variables: { ...production.variables, STORE_NAME: "", STORE_PKG_TEAM_ID: "" },
+                variables: { ...production.variables, STORE_PKG_TEAM_ID: "", STORE_EMAIL_FROM: "" },
             }),
-        ).toThrow(/STORE_NAME, STORE_PKG_TEAM_ID/);
+        ).toThrow(/STORE_PKG_TEAM_ID, STORE_EMAIL_FROM/);
     });
 });
 

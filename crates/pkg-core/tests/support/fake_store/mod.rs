@@ -142,7 +142,6 @@ struct Code {
 /// Everything the store knows. Tests read and arrange it through [`FakeStore::state`].
 pub(crate) struct State {
     origin: String,
-    pub(crate) name: String,
     pub(crate) members: Vec<Member>,
     pub(crate) apps: Vec<App>,
     pub(crate) uploads: Vec<Upload>,
@@ -171,13 +170,12 @@ pub(crate) struct State {
 }
 
 impl FakeStore {
-    /// A store named `name` with no members, apps, or logins.
-    pub(crate) fn start(name: &str) -> FakeStore {
+    /// A store with no members, apps, or logins.
+    pub(crate) fn start() -> FakeStore {
         let listener = TcpListener::bind("127.0.0.1:0").expect("a local port");
         let origin = format!("http://{}", listener.local_addr().expect("an address"));
         let state = Arc::new(Mutex::new(State {
             origin: origin.clone(),
-            name: name.into(),
             members: Vec::new(),
             apps: Vec::new(),
             uploads: Vec::new(),

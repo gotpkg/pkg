@@ -2,7 +2,6 @@
 export interface StoreInfo {
     /** The canonical origin, `STORE_ORIGIN`. */
     readonly origin: string;
-    readonly name: string;
     /** pkg's own app: the one the home page offers. */
     readonly pkgTeamId: string;
     readonly pkgBundleId: string;

@@ -7,7 +7,6 @@ const ORIGIN = "https://store.example";
 const ADDRESS_HEADER = "x-store-client-address";
 const store = {
     origin: ORIGIN,
-    name: "Store",
     pkgTeamId: "ABCDE12345",
     pkgBundleId: "dev.gotpkg.store",
 };

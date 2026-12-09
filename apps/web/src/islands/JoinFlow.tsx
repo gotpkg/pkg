@@ -115,7 +115,7 @@ function InvitationStep({
         case "used":
             return (
                 <Explanation title="This invitation was already used">
-                    You’ve joined {invitation.storeName}. Sign in instead.
+                    You’ve already joined this store. Sign in instead.
                 </Explanation>
             );
         default:
@@ -150,7 +150,7 @@ function ExpiredInvitation({ invitation }: { invitation: Invitation }) {
         <section className="flex flex-col gap-4">
             <h1 className="page-title">This invitation expired</h1>
             <p className="muted">
-                Invitations to {invitation.storeName} work for 7 days
+                Invitations work for 7 days
                 {invitation.expiresAt === null
                     ? "."
                     : `; this one expired on ${formatTimestamp(invitation.expiresAt)}.`}
@@ -235,7 +235,8 @@ function JoinForm({
             }}
         >
             <header className="flex flex-col gap-2">
-                <h1 className="page-title">Join {invitation.storeName}</h1>
+                {/* The invitation is read in the browser, so `location` is this store's. */}
+                <h1 className="page-title">Join the store at {location.host}</h1>
                 <p>
                     You were invited as <strong>{invitation.email}</strong>. Members get this
                     store’s apps on their iPhone through pkg.

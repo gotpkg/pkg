@@ -8,6 +8,7 @@ import UIKit
 /// The chosen store, signed out: sign in, or choose another store.
 final class SignInViewController: UIViewController {
     private let session: StoreSession
+    private let connection: StoreConnection
     private let spinner = UIActivityIndicatorView(style: .medium).configure {
         $0.accessibilityIdentifier = "signIn.progress"
     }
@@ -17,8 +18,9 @@ final class SignInViewController: UIViewController {
 
     init(session: StoreSession, connection: StoreConnection) {
         self.session = session
+        self.connection = connection
         super.init(nibName: nil, bundle: nil)
-        title = connection.storeName
+        title = "Sign In"
     }
 
     @available(*, unavailable)
@@ -33,10 +35,10 @@ final class SignInViewController: UIViewController {
         let session = session
         let stack = UIStackView(axis: .vertical, spacing: Spacing.relaxed) {
             Controls.label(.largeTitle, identifier: "signIn.store").configure {
-                $0.text = session.connection?.storeName
+                $0.text = connection.origin.host
             }
             Controls.label(.body, color: .secondaryLabel, identifier: "signIn.origin").configure {
-                $0.text = session.connection?.origin.description
+                $0.text = connection.origin.description
             }
             Controls.label(.footnote, color: .secondaryLabel).configure {
                 $0.text =

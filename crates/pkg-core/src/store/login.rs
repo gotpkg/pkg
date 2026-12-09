@@ -36,8 +36,6 @@ pub struct LoginReceipt {
     pub status: ReceiptStatus,
     /// The store's origin.
     pub store: String,
-    /// The store's display name.
-    pub name: String,
     /// The account that signed in; null in a dry run.
     pub account: Option<StoreAccount>,
     /// Whether the store is (or would become) the default for commands that name none.
@@ -104,7 +102,6 @@ impl Client {
         let receipt = |status, account| LoginReceipt {
             status,
             store: origin.to_string(),
-            name: discovery.name.clone(),
             account,
             default: true,
             config: Connections::path(&self.settings.config_home),
@@ -146,7 +143,6 @@ impl Client {
         let mut connections = Connections::load(&self.settings.config_home)?;
         connections.connect(StoreConnection {
             origin: origin.to_string(),
-            name: discovery.name.clone(),
             email: me.email.clone(),
             role: me.role.clone(),
         });

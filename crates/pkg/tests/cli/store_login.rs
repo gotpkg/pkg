@@ -6,7 +6,7 @@ use std::ffi::OsStr;
 use serde_json::Value;
 
 use crate::fake_store::{FakeStore, SignIn, Tokens};
-use crate::store_fixture::{ADMIN, STORE_NAME, TEAM};
+use crate::store_fixture::{ADMIN, TEAM};
 use crate::support::{Fixture, assert_matches_output_schema};
 
 /// A machine that has not logged in, and a store whose administrator signs in in the browser.
@@ -30,13 +30,12 @@ fn login_signs_in_through_the_browser_and_makes_the_store_the_default() {
     let origin = fixture.store().origin().to_string();
     let outcome = login(&fixture, &[]);
     let text = outcome.text();
+    let host = origin.trim_start_matches("http://");
     assert!(
-        text.starts_with(&format!(
-            "Logged in to {STORE_NAME} ({origin}) as {ADMIN} (administrator)."
-        )),
+        text.starts_with(&format!("Logged in to {host} as {ADMIN} (administrator).")),
         "{text}"
     );
-    assert!(text.contains("is now the default store"), "{text}");
+    assert!(text.contains(&format!("{origin} is now the default store")), "{text}");
     assert!(outcome.stderr.contains("Opening the store's sign-in page"), "{}", outcome.stderr);
     fixture.assert_keeps_secrets(&outcome);
 
@@ -70,12 +69,15 @@ fn login_signs_in_through_the_browser_and_makes_the_store_the_default() {
 fn login_dry_run_checks_the_store_without_opening_a_browser_or_saving_anything() {
     let fixture = not_logged_in();
     let before = fixture.snapshot();
-    let text = login(&fixture, &["--dry-run"]);
-    assert!(text.text().contains("Dry run: nothing was opened or saved."), "{}", text.stdout);
+    let outcome = login(&fixture, &["--dry-run"]);
+    let text = outcome.text();
+    let host = fixture.store().origin().trim_start_matches("http://");
+    assert!(text.starts_with(&format!("Would open {host}'s sign-in page")), "{text}");
+    assert!(text.contains("Dry run: nothing was opened or saved."), "{text}");
     let receipt = login(&fixture, &["--dry-run", "--output", "json"]).success();
     assert_eq!(receipt["status"], "dry-run");
     assert!(receipt["account"].is_null());
-    assert_eq!(receipt["name"], STORE_NAME);
+    assert_eq!(receipt["store"], fixture.store().origin());
     assert_matches_output_schema(&["store", "login"], &receipt);
 
     assert!(fixture.opened().is_empty(), "the browser opened");
@@ -217,7 +219,7 @@ fn logout_dry_run_revokes_and_deletes_nothing() {
 
 /// A second store the seeded machine is also logged in to, without making it the default.
 fn other_store(fixture: &Fixture) -> FakeStore {
-    let other = FakeStore::start("Workshop");
+    let other = FakeStore::start();
     {
         let mut state = other.state();
         state.add_member(ADMIN, "administrator", "active");
@@ -314,7 +316,7 @@ fn logout_without_a_login_is_not_found() {
 #[test]
 fn a_store_this_machine_has_no_login_for_is_unauthenticated() {
     let fixture = Fixture::seeded();
-    let other = FakeStore::start("Workshop");
+    let other = FakeStore::start();
     let error = fixture
         .json(&["store", "list", "--store", other.origin()])
         .assert_failed(4, "UNAUTHENTICATED");

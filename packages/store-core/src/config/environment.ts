@@ -25,9 +25,6 @@ export const environmentSchema = z.object({
     ).refine(value => canonicalOrigin(value) !== null, {
         error: "Use an https:// origin without a path, such as https://store.example.com. Plain http:// is accepted only for localhost development.",
     }),
-    STORE_NAME: required("Set the store's display name.").pipe(
-        z.string().max(100, { error: "Use at most 100 characters." }),
-    ),
     STORE_PKG_TEAM_ID: required("Set the Apple team ID that signs pkg, such as ABCDE12345.").refine(
         value => teamIdPattern.test(value),
         {

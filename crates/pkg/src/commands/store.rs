@@ -80,12 +80,12 @@ pub static COMMANDS: &[CommandSpec] = &[
             the system's opener; the address is also printed on stderr). After you sign in and \
             allow access, pkg keeps the login in your system's credential store (the macOS \
             Keychain, the Windows Credential Manager, or the Secret Service on Linux) and the \
-            store's address, name, and your account in `store.json` in pkg's configuration \
-            directory, never a credential. The store becomes the default for store commands. \
-            Waits up to five minutes. Without a usable credential store it fails with \
-            PRECONDITION_FAILED: set PKG_STORE_TOKEN instead. Plain `http://` works only for \
-            this machine. --dry-run checks the address, the store, the credential store, and the \
-            browser, and opens and saves nothing.",
+            store's address and your account in `store.json` in pkg's configuration directory, \
+            never a credential. The store becomes the default for store commands. Waits up to \
+            five minutes. Without a usable credential store it fails with PRECONDITION_FAILED: \
+            set PKG_STORE_TOKEN instead. Plain `http://` works only for this machine. --dry-run \
+            checks the address, the store, the credential store, and the browser, and opens and \
+            saves nothing.",
         arguments: &[
             ArgumentSpec {
                 name: "url",
@@ -258,7 +258,7 @@ fn info(invocation: &Invocation) -> Result<Response, Failure> {
 
 impl RenderOutput for LoginReceipt {
     fn render_text(&self) -> String {
-        let store = format!("{} ({})", self.name, self.store);
+        let store = host(&self.store);
         let config = for_people(&self.config);
         match (&self.status, &self.account) {
             (ReceiptStatus::Completed, Some(account)) => format!(
@@ -285,7 +285,6 @@ impl RenderOutput for LoginReceipt {
         json!({
             "status": self.status,
             "store": self.store,
-            "name": self.name,
             "account": self.account,
             "default": self.default,
             "config": self.config.to_string_lossy(),
@@ -329,6 +328,11 @@ impl RenderOutput for LogoutReceipt {
             "config": self.config.to_string_lossy(),
         })
     }
+}
+
+/// The host of a store's origin, which is how people tell stores apart: `pkg.example.com`.
+fn host(origin: &str) -> &str {
+    origin.split_once("://").map_or(origin, |(_, host)| host)
 }
 
 /// `1.2 (1796751000)`.

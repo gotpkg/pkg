@@ -186,16 +186,6 @@
         width: 58px;
         height: auto;
     }
-    .brand-store {
-        padding-left: 18px;
-        border-left: 1px solid var(--border);
-        font-size: 15px;
-        font-weight: 600;
-        line-height: 1.2;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
     .account-link {
         margin-left: auto;
         border-radius: 999px;

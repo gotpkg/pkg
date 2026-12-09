@@ -4,8 +4,6 @@ import Foundation
 /// created for signing in to it. Nothing here is secret; pkg persists it outside the keychain.
 public struct StoreConnection: Codable, Equatable, Sendable {
     public let origin: StoreOrigin
-    /// The name the store reported when the person confirmed it.
-    public let storeName: String
     public let oauth: OAuthConfiguration
     /// A random identifier for one sign-in. Each sign-in gets a new one, so stores cannot link
     /// pkg's sign-ins to each other.
@@ -15,7 +13,6 @@ public struct StoreConnection: Codable, Equatable, Sendable {
 
     public init(discovery: StoreDiscovery, clientInstallationID: String) {
         origin = discovery.origin
-        storeName = discovery.name
         oauth = discovery.oauth
         self.clientInstallationID = clientInstallationID
         notificationsEnabled = false

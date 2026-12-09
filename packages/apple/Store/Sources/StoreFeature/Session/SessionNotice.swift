@@ -11,9 +11,9 @@ public enum SessionNotice: Equatable, Sendable {
     case signInFailed(String)
     /// pkg removed the connection from this iPhone but could not confirm that the store revoked
     /// its access.
-    case revocationUnconfirmed(storeName: String)
+    case revocationUnconfirmed
     /// The store stopped accepting this connection's credentials.
-    case sessionEnded(storeName: String)
+    case sessionEnded
     /// pkg replaced an update credential it found in the shared item but could not revoke it.
     case previousCredentialNotRevoked(expiresAt: Date)
     /// pkg could not get or keep a shared update credential; it retries when it becomes active.

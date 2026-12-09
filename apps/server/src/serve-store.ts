@@ -36,7 +36,6 @@ export async function serveStore(
         origin: config.public.origin,
         store: {
             origin: config.public.origin,
-            name: config.public.name,
             pkgTeamId: config.public.pkgApp.teamId,
             pkgBundleId: config.public.pkgApp.bundleId,
         },

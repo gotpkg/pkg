@@ -192,7 +192,7 @@ final class AccountViewController: UIViewController {
     private func storeSection() -> UIView {
         let connection = scope.connection
         return UIStackView(axis: .vertical, spacing: Spacing.standard) {
-            Controls.label(.headline).configure { $0.text = connection.storeName }
+            Controls.label(.headline).configure { $0.text = connection.origin.host }
             Controls.label(.subheadline, color: .secondaryLabel, identifier: "account.store")
                 .configure {
                     $0.text = connection.origin.description
@@ -238,7 +238,7 @@ final class AccountViewController: UIViewController {
     private func confirmSignOut() {
         let session = session
         let sheet = UIAlertController(
-            title: "Sign Out of \(scope.connection.storeName)?",
+            title: "Sign Out of \(scope.connection.origin.host)?",
             message:
                 "pkg removes its sign-in, notifications, and the credential apps use to update themselves from this iPhone.",
             preferredStyle: .actionSheet

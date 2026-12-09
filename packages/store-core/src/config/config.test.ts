@@ -4,7 +4,6 @@ import { ConfigError, defaultLimits, parseStoreConfig } from "./config";
 
 const workers = {
     STORE_ORIGIN: "https://store.example.com",
-    STORE_NAME: "Example Store",
     STORE_PKG_TEAM_ID: "ABCDE12345",
     STORE_AUTH_SECRET: "a".repeat(32),
     STORE_ADMIN_EMAIL: "  Admin@Example.com ",
@@ -28,7 +27,6 @@ describe("parseStoreConfig", () => {
         const config = parseStoreConfig(workers, "workers");
         expect(config.public).toEqual({
             origin: "https://store.example.com",
-            name: "Example Store",
             pkgApp: { teamId: "ABCDE12345", bundleId: "dev.gotpkg.store" },
             storage: "r2",
             protocolVersions: [1],
@@ -124,7 +122,6 @@ describe("parseStoreConfig", () => {
         expect(issues).toEqual(
             expect.arrayContaining([
                 "STORE_ORIGIN",
-                "STORE_NAME",
                 "STORE_PKG_TEAM_ID",
                 "STORE_AUTH_SECRET",
                 "STORE_ADMIN_EMAIL",

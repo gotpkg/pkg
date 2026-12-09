@@ -28,9 +28,7 @@ export async function sendPasswordReset(
     }
     const minutes = Math.round(context.config.limits.signInLinkLifetimeMs / 60_000);
     try {
-        await context.email.send(
-            passwordResetMessage(reset.email, context.config.public.name, reset.url, minutes),
-        );
+        await context.email.send(passwordResetMessage(reset.email, reset.url, minutes));
     } catch (error) {
         console.error(
             `password reset: delivery failed: ${error instanceof Error ? error.message : "unknown error"}`,

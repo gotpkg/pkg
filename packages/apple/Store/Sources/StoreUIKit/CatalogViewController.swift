@@ -21,7 +21,7 @@ final class CatalogViewController: UITableViewController {
     init(scope: SignedInScope) {
         self.scope = scope
         super.init(style: .insetGrouped)
-        title = scope.connection.storeName
+        title = "Apps"
     }
 
     @available(*, unavailable)

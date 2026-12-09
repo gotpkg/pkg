@@ -66,7 +66,6 @@ func store(_ transport: StubTransport) throws -> OpenAPIStore {
     let connection = StoreConnection(
         discovery: try StoreDiscovery(
             asked: origin,
-            name: "Store",
             statedOrigin: "https://store.example",
             protocolVersions: [1],
             oauth: OAuthConfiguration(

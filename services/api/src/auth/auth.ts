@@ -43,11 +43,12 @@ const DAY_SECONDS = 24 * 60 * 60;
  * here: accounts come only from accepted invitations, which store-core writes itself.
  */
 export function createAuth({ context, clientAddressHeader }: AuthOptions) {
-    const { origin, name } = context.config.public;
+    const { origin } = context.config.public;
+    const hostname = new URL(origin).hostname;
     const { limits } = context.config;
     const signInLinkSeconds = Math.floor(limits.signInLinkLifetimeMs / 1000);
     return betterAuth({
-        appName: name,
+        appName: "pkg",
         secret: context.config.private.authSecret,
         baseURL: origin,
         basePath: "/api/auth",
@@ -100,7 +101,8 @@ export function createAuth({ context, clientAddressHeader }: AuthOptions) {
                 maxUsernameLength: USERNAME_LENGTH.max,
             }),
             twoFactor({
-                issuer: name,
+                // An authenticator app lists one entry per store, so its entry names the host.
+                issuer: `pkg (${hostname})`,
                 // TOTP is enrolled before a password exists; with a password, changing it asks
                 // for the password as well.
                 allowPasswordless: true,
@@ -113,8 +115,8 @@ export function createAuth({ context, clientAddressHeader }: AuthOptions) {
                     sendSignInLink(context, { email, url, token }),
             }),
             passkey({
-                rpID: new URL(origin).hostname,
-                rpName: name,
+                rpID: hostname,
+                rpName: "pkg",
                 origin,
                 registration: { requireSession: true },
             }),

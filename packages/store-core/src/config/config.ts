@@ -18,7 +18,6 @@ export type StorageKind = "r2" | "filesystem" | "s3";
 export interface PublicStoreConfig {
     /** Canonical origin: the passkey RP ID host, OAuth issuer base and every link's base. */
     readonly origin: string;
-    readonly name: string;
     /** The pkg app's identity: the APNs topic and the team update credentials are bound to. */
     readonly pkgApp: { readonly teamId: string; readonly bundleId: string };
     readonly storage: StorageKind;
@@ -114,7 +113,6 @@ function buildConfig(environment: Environment, runtime: Runtime, limits: StoreLi
     return {
         public: {
             origin: canonicalOrigin(environment.STORE_ORIGIN) ?? "",
-            name: environment.STORE_NAME,
             pkgApp: {
                 teamId: environment.STORE_PKG_TEAM_ID,
                 bundleId: environment.STORE_PKG_BUNDLE_ID ?? "dev.gotpkg.store",

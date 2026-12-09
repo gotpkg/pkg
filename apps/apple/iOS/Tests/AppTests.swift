@@ -107,7 +107,7 @@ struct Screen {
             session: session,
             dependencies: StoreRootViewController.Dependencies(
                 discovery: StubDiscovery([
-                    Fixtures.discovery(), Fixtures.discovery("other.example", name: "Other"),
+                    Fixtures.discovery(), Fixtures.discovery("other.example"),
                 ]),
                 scopeServices: SignedInScope.Services(
                     urlHandoff: FakeURLHandoff(),
@@ -166,7 +166,7 @@ struct NavigationTests {
             for: .primaryActionTriggered
         )
 
-        await wait { screen.find("connect.storeName", as: UILabel.self)?.text == "Family Apps" }
+        await wait { screen.find("connect.storeHost", as: UILabel.self)?.text == "store.example" }
         #expect(
             screen.find("connect.storeOrigin", as: UILabel.self)?.text == "https://store.example"
         )
@@ -176,7 +176,7 @@ struct NavigationTests {
 
         await wait { screen.browser.isOpen }
         await wait { screen.find("root.signIn") != nil }
-        #expect(screen.find("signIn.store", as: UILabel.self)?.text == "Family Apps")
+        #expect(screen.find("signIn.store", as: UILabel.self)?.text == "store.example")
         let pending = try #require(screen.secrets.storedPending)
         screen.browser.complete(with: Fixtures.callback(answering: pending))
         await wait { screen.find("root.signedIn") != nil }
@@ -237,7 +237,7 @@ struct NavigationTests {
         await wait { screen.find("connect.replacing", as: UILabel.self)?.text != nil }
         #expect(
             screen.find("connect.replacing", as: UILabel.self)?.text
-                == "This signs you out of Family Apps (https://store.example) on this iPhone."
+                == "This signs you out of store.example on this iPhone."
         )
         #expect(screen.session.state == .signedIn(connection))
         screen.root.dismiss(animated: false)

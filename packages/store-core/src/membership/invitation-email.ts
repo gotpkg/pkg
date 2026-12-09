@@ -21,12 +21,14 @@ export function invitationEmail(
     url: string,
     purpose: InvitationPurpose,
 ): EmailMessage {
+    // A store has no name of its own; its host tells the person which store invited them.
+    const host = new URL(store.origin).host;
     const subject =
-        purpose === "invitation" ? `You're invited to ${store.name}` : `Sign in to ${store.name}`;
+        purpose === "invitation" ? `You're invited to pkg at ${host}` : "Sign in to pkg";
     const opening =
         purpose === "invitation"
-            ? `You've been invited to ${store.name}, a private app store at ${store.origin}.`
-            : `Here is your link to join ${store.name} at ${store.origin}.`;
+            ? `You've been invited to a private app store at ${store.origin}, where pkg installs its apps on your iPhone.`
+            : `Here is your link to join the private app store at ${store.origin}.`;
     const validity =
         purpose === "invitation"
             ? "The link works once, only for this address, for 7 days."

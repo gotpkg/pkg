@@ -640,8 +640,6 @@ pub(crate) enum RoleInput {
 /// What a client needs before signing in. Contains nothing private.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct StoreDiscovery {
-    /// The store's display name.
-    pub(crate) name: String,
     pub(crate) oauth: OAuthDiscovery,
     /// The store's canonical HTTPS origin, from its configuration.
     pub(crate) origin: String,

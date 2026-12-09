@@ -43,12 +43,7 @@ export function invitationPlugin(context: StoreContext) {
                                         "application/json": {
                                             schema: {
                                                 type: "object",
-                                                required: [
-                                                    "state",
-                                                    "email",
-                                                    "expiresAt",
-                                                    "storeName",
-                                                ],
+                                                required: ["state", "email", "expiresAt"],
                                                 properties: {
                                                     state: {
                                                         type: "string",
@@ -61,7 +56,6 @@ export function invitationPlugin(context: StoreContext) {
                                                         type: ["string", "null"],
                                                         format: "date-time",
                                                     },
-                                                    storeName: { type: "string" },
                                                 },
                                             },
                                         },
@@ -77,7 +71,6 @@ export function invitationPlugin(context: StoreContext) {
                         state: invitation.state,
                         email: invitation.email,
                         expiresAt: invitation.expiresAt?.toISOString() ?? null,
-                        storeName: context.config.public.name,
                     });
                 },
             ),
