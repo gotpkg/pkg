@@ -1,6 +1,7 @@
 //! What an IPA really contains, read from its bytes rather than its name: the checks pkg makes on
 //! every operating system before uploading.
 
+mod asset_catalog;
 mod cms;
 #[cfg(test)]
 #[expect(dead_code, reason = "shared with pkg's process tests, which build archives from it too")]
@@ -25,6 +26,8 @@ use crate::{Error, ErrorDetails};
 /// Bounds on what an archive may make pkg read: entries, and the size of each metadata file.
 const MAX_ENTRIES: usize = 100_000;
 const MAX_METADATA: u64 = 4 << 20;
+/// A larger asset catalog is not searched for the icon; the loose icon files are used instead.
+const MAX_ASSET_CATALOG: u64 = 128 << 20;
 
 /// An IPA and what it says about itself.
 #[derive(Clone, Debug)]
@@ -383,18 +386,31 @@ fn compatibility(entitlements: &Dictionary) -> Compatibility {
     }
 }
 
-/// The widest icon among `CFBundleIcons`' primary icon files, as a standard PNG.
+/// The widest app icon, as a standard PNG: the asset catalog's full-size rendition when it can be
+/// read, else the widest of `CFBundleIcons`' primary icon files.
 fn largest_icon(
     archive: &mut ZipArchive<impl Read + Seek>,
     names: &[String],
     app_directory: &str,
     info: &Dictionary,
 ) -> Option<Vec<u8>> {
-    let bases: Vec<String> = info
+    let primary = info
         .get("CFBundleIcons")
         .and_then(Value::as_dictionary)
         .and_then(|icons| icons.get("CFBundlePrimaryIcon"))
-        .and_then(Value::as_dictionary)
+        .and_then(Value::as_dictionary);
+    let icon_name =
+        primary.and_then(|primary| primary.get("CFBundleIconName")).and_then(Value::as_string);
+    let catalog_icon = icon_name.and_then(|icon_name| {
+        let catalog = archive.by_name(&format!("{app_directory}Assets.car")).ok()?;
+        let mut bytes = Vec::new();
+        catalog.take(MAX_ASSET_CATALOG + 1).read_to_end(&mut bytes).ok()?;
+        if bytes.len() as u64 > MAX_ASSET_CATALOG {
+            return None;
+        }
+        asset_catalog::icon(&bytes, icon_name)
+    });
+    let bases: Vec<String> = primary
         .and_then(|primary| primary.get("CFBundleIconFiles"))
         .and_then(Value::as_array)
         .map(|files| files.iter().filter_map(Value::as_string).map(str::to_string).collect())
@@ -413,6 +429,7 @@ fn largest_icon(
         .into_iter()
         .filter_map(|name| bounded(archive, name).ok().flatten())
         .filter_map(|bytes| icon::standard_png(&bytes))
+        .chain(catalog_icon)
         .max_by_key(|png| icon::width(png).unwrap_or(0))
 }
 

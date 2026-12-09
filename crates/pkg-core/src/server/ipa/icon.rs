@@ -58,7 +58,24 @@ pub(crate) fn standard_png(png: &[u8]) -> Option<Vec<u8>> {
         return None;
     }
     let pixels = unfilter(&filtered, row)?;
-    let mut scanlines = Vec::with_capacity(expected);
+    png_from_premultiplied_bgra(width, height, &pixels)
+}
+
+/// A standard PNG of `pixels`: rows of BGRA with premultiplied alpha, `width` pixels each, as
+/// both Apple's PNGs and its asset catalogs store them.
+pub(crate) fn png_from_premultiplied_bgra(
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+) -> Option<Vec<u8>> {
+    let row = usize::try_from(width).ok()? * 4;
+    if width == 0 || width > MAX_SIDE || height > MAX_SIDE {
+        return None;
+    }
+    if pixels.len() != row * usize::try_from(height).ok()? {
+        return None;
+    }
+    let mut scanlines = Vec::with_capacity(pixels.len() + pixels.len() / row);
     for line in pixels.chunks(row) {
         scanlines.push(0);
         for pixel in line.chunks(4) {
@@ -68,6 +85,11 @@ pub(crate) fn standard_png(png: &[u8]) -> Option<Vec<u8>> {
     let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
     encoder.write_all(&scanlines).ok()?;
     let image = encoder.finish().ok()?;
+    let mut header = Vec::with_capacity(13);
+    header.extend(width.to_be_bytes());
+    header.extend(height.to_be_bytes());
+    // 8-bit RGBA, standard compression and filtering, not interlaced.
+    header.extend([8, 6, 0, 0, 0]);
     let mut output = SIGNATURE.to_vec();
     chunk(&mut output, b"IHDR", &header);
     chunk(&mut output, b"IDAT", &image);

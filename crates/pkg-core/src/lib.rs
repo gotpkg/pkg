@@ -144,7 +144,7 @@
 //! Xcode's macro validation: a build Xcode refuses because a package macro isn't trusted on this
 //! Mac fails with `BuildFailed`, names the macros, and carries `Recovery::TrustMacros`. Every IPA is
 //! inspected in Rust (ZIP bounds and paths, binary or XML `Info.plist`, the CMS-wrapped provisioning
-//! profile, the executable's signed entitlements, the app icon converted from Apple's CgBI PNG),
+//! profile, the executable's signed entitlements, the app icon, from the asset catalog's full-size rendition on macOS or Apple's CgBI PNG),
 //! and verified with `codesign` and `security` when they are on the child environment's `PATH`;
 //! the receipt says when that verification could not run. The server's read-only preflight decides
 //! the build number (`max(now, newest build + 1)` unless the request names one) and refuses reused
