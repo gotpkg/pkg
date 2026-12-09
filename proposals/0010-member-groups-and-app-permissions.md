@@ -3,7 +3,7 @@ id: proposal.0010
 title: Member Groups and Per-App Download Permissions
 authors: [Mark Malstrom]
 status: awaiting-implementation
-pull-request: https://github.com/gotpkg/pkg/pull/21
+pull-request: https://github.com/gotpkg/pkg/pull/23
 issues: []
 supersedes: []
 ---
