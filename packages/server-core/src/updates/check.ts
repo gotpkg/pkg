@@ -1,5 +1,6 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 
+import { memberAppAccess } from "../access/rule";
 import { compareRelease } from "../catalog/apps";
 import { artifactState, type ArtifactRow } from "../catalog/artifacts";
 import type { ServerContext } from "../context";
@@ -60,7 +61,10 @@ export function requireTeam(caller: UpdateCaller, teamId: string): void {
     }
 }
 
-/** Whether the server has a newer installable build than the one running. */
+/**
+ * Whether the server has a newer installable build than the one running. An app the member may
+ * not access is unknown, as one the server does not have.
+ */
 export async function checkForUpdate(
     context: ServerContext,
     caller: UpdateCaller,
@@ -76,7 +80,13 @@ export async function checkForUpdate(
     const [app] = await db
         .select()
         .from(apps)
-        .where(and(eq(apps.teamId, request.teamId), eq(apps.bundleId, request.bundleId)));
+        .where(
+            and(
+                eq(apps.teamId, request.teamId),
+                eq(apps.bundleId, request.bundleId),
+                memberAppAccess(caller.memberId, apps.id),
+            ),
+        );
     if (!app)
         return {
             outcome: "unknown-app",
@@ -132,7 +142,7 @@ function presentRelease(row: ArtifactRow): UpdateRelease {
 
 /**
  * A grant for exactly the app's current, available build, requested at installation time. Any
- * other artifact is a stale offer the SDK should refresh.
+ * other artifact, or an app the member may not access, is a stale offer the SDK should refresh.
  */
 export async function createUpdateGrant(
     context: ServerContext,
@@ -145,7 +155,13 @@ export async function createUpdateGrant(
         .select({ artifact: artifacts, currentArtifactId: apps.currentArtifactId })
         .from(apps)
         .innerJoin(artifacts, eq(artifacts.id, request.artifactId))
-        .where(and(eq(apps.teamId, request.teamId), eq(apps.bundleId, request.bundleId)));
+        .where(
+            and(
+                eq(apps.teamId, request.teamId),
+                eq(apps.bundleId, request.bundleId),
+                memberAppAccess(caller.memberId, apps.id),
+            ),
+        );
     const eligible =
         row &&
         row.currentArtifactId === request.artifactId &&

@@ -1,13 +1,14 @@
-import { and, count, eq, sql } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 
+import { memberAppAccess } from "../access/rule";
 import type { ServerContext } from "../context";
 import { notificationOutbox, pushSubscriptions } from "../db/delivery";
-import { allowList } from "../db/membership";
 import type { AtomicStatement } from "../ports";
 
 /**
- * One outbox row per push subscription of an active member, written inside the publication's
- * atomic unit. The dedupe key makes enqueueing the same publication twice a no-op.
+ * One outbox row per push subscription of an active member who may access the app, written
+ * inside the publication's atomic unit. The dedupe key makes enqueueing the same publication
+ * twice a no-op.
  */
 export function enqueuePublication(
     context: ServerContext,
@@ -40,13 +41,7 @@ export function enqueuePublication(
                     updatedAt: sql<Date>`${now}`.as("updated_at"),
                 })
                 .from(pushSubscriptions)
-                .innerJoin(
-                    allowList,
-                    and(
-                        eq(allowList.memberId, pushSubscriptions.memberId),
-                        eq(allowList.state, "active"),
-                    ),
-                ),
+                .where(memberAppAccess(pushSubscriptions.memberId, publication.appId)),
         )
         .onConflictDoNothing();
 }

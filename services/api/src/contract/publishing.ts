@@ -95,6 +95,7 @@ export type PublishOptions = {
     notes?: string;
     expectedCurrentArtifactId?: string | null;
     allowCompatibilityChanges?: boolean;
+    groupIds?: string[];
 };
 
 export async function publication(
@@ -106,6 +107,7 @@ export async function publication(
         notes: options.notes ?? "Release notes",
         expectedCurrentArtifactId: options.expectedCurrentArtifactId ?? null,
         allowCompatibilityChanges: options.allowCompatibilityChanges ?? false,
+        ...(options.groupIds === undefined ? {} : { groupIds: options.groupIds }),
     });
 }
 

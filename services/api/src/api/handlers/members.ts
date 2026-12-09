@@ -1,7 +1,7 @@
 import type { ServerContext } from "@gotpkg/server-core";
 
 import {
-    changeMemberRole,
+    changeMember,
     listMembers,
     putMember,
     readProfileImage,
@@ -84,14 +84,18 @@ export function memberHandlers(
                 email,
                 delivery: body.delivery,
                 ...(body.role === undefined ? {} : { role: body.role }),
+                ...(body.groupIds === undefined ? {} : { groupIds: body.groupIds }),
             });
             return c.json(presentInvitationReceipt(origin, receipt), 200);
         },
 
         async updateMember(c) {
             const { email } = c.req.valid("param");
-            const { role } = c.req.valid("json");
-            const entry = await changeMemberRole(context, memberOf(c), email, role);
+            const { role, groupIds } = c.req.valid("json");
+            const entry = await changeMember(context, memberOf(c), email, {
+                ...(role === undefined ? {} : { role }),
+                ...(groupIds === undefined ? {} : { groupIds }),
+            });
             return c.json(presentMember(origin, entry), 200);
         },
 

@@ -53,7 +53,7 @@ export const zSha256 = z.string().regex(/^[0-9a-f]{64}$/);
 export const zUrl = z.string().min(1).max(4096);
 
 /**
- * A member's role. Administrators publish, withdraw builds, manage the allow list and issue automation credentials. Handle values you do not know.
+ * A member's role. Administrators publish, withdraw builds, manage the allow list, groups and which groups may download each app, and issue automation credentials. Handle values you do not know.
  */
 export const zRole = z.string();
 
@@ -127,45 +127,20 @@ export const zMePatch = z.object({
 export const zMemberState = z.string();
 
 /**
- * An entry of the server's allow list.
- */
-export const zMember = z.object({
-    email: z.string(),
-    state: zMemberState,
-    role: zRole,
-    memberId: zId.nullable(),
-    name: z.string().nullable(),
-    imageUrl: zUrl.nullable(),
-    invitationExpiresAt: zTimestamp.nullable(),
-    addedAt: zTimestamp
-});
-
-export const zMemberPage = z.object({
-    items: z.array(zMember),
-    nextCursor: z.string().min(1).max(1024).nullable()
-});
-
-/**
- * Allow-list an address, or send a new invitation to one already listed. A role, when given, also sets the entry's role.
+ * Allow-list an address, or send a new invitation to one already listed. A role, when given, also sets the entry's role; groups, when given, add the address to those custom groups.
  */
 export const zMemberPut = z.object({
     role: zRoleInput.optional(),
-    delivery: z.enum(['email', 'link'])
-});
-
-export const zMemberInvitationReceipt = z.object({
-    member: zMember,
-    outcome: z.string(),
-    emailSent: z.boolean(),
-    emailFailure: z.string().nullable(),
-    invitationUrl: z.string().nullable()
+    delivery: z.enum(['email', 'link']),
+    groupIds: z.array(zId).max(100).optional()
 });
 
 /**
- * A JSON Merge Patch of the entry's role.
+ * A JSON Merge Patch of the entry's role or custom groups.
  */
 export const zMemberPatch = z.object({
-    role: zRoleInput
+    role: zRoleInput.optional(),
+    groupIds: z.array(zId).max(100).optional()
 });
 
 /**
@@ -184,6 +159,113 @@ export const zMemberRemovalReceipt = z.object({
     email: z.string(),
     outcome: z.string(),
     revoked: zRevocationCounts
+});
+
+/**
+ * A group, named.
+ */
+export const zGroupReference = z.object({
+    id: zId,
+    name: z.string(),
+    builtIn: z.boolean()
+});
+
+/**
+ * An entry of the server's allow list.
+ */
+export const zMember = z.object({
+    email: z.string(),
+    state: zMemberState,
+    role: zRole,
+    memberId: zId.nullable(),
+    name: z.string().nullable(),
+    imageUrl: zUrl.nullable(),
+    invitationExpiresAt: zTimestamp.nullable(),
+    addedAt: zTimestamp,
+    groups: z.array(zGroupReference)
+});
+
+export const zMemberPage = z.object({
+    items: z.array(zMember),
+    nextCursor: z.string().min(1).max(1024).nullable()
+});
+
+export const zMemberInvitationReceipt = z.object({
+    member: zMember,
+    outcome: z.string(),
+    emailSent: z.boolean(),
+    emailFailure: z.string().nullable(),
+    invitationUrl: z.string().nullable()
+});
+
+/**
+ * A member group. Every server has the built-in group All members, ID all-members, whose members are always every invited or active address on the allow list; it cannot be renamed, deleted or edited. Administrators create custom groups of invited or active addresses. Each app names the groups that may download it.
+ */
+export const zGroup = z.object({
+    id: zId,
+    name: z.string(),
+    description: z.string().nullable(),
+    builtIn: z.boolean(),
+    memberCount: z.int().gte(0),
+    appCount: z.int().gte(0)
+});
+
+/**
+ * An app a group may download.
+ */
+export const zGroupApp = z.object({
+    id: zId,
+    name: z.string(),
+    soleGroup: z.boolean()
+});
+
+/**
+ * A group and the apps it may download.
+ */
+export const zGroupDetails = z.object({
+    id: zId,
+    name: z.string(),
+    description: z.string().nullable(),
+    builtIn: z.boolean(),
+    memberCount: z.int().gte(0),
+    appCount: z.int().gte(0),
+    apps: z.array(zGroupApp)
+});
+
+export const zGroupPage = z.object({
+    items: z.array(zGroup),
+    nextCursor: z.string().min(1).max(1024).nullable()
+});
+
+/**
+ * A new custom group.
+ */
+export const zGroupCreate = z.object({
+    name: z.string().min(1).max(100).regex(/\S/),
+    description: z.string().max(500).nullish()
+});
+
+/**
+ * A JSON Merge Patch of a custom group's name or description.
+ */
+export const zGroupPatch = z.object({
+    name: z.string().min(1).max(100).regex(/\S/).optional(),
+    description: z.string().max(500).nullish()
+});
+
+/**
+ * What deleting a custom group did.
+ */
+export const zGroupDeletionReceipt = z.object({
+    group: zGroupReference,
+    apps: z.array(zGroupApp)
+});
+
+/**
+ * The groups that may download an app, replacing the ones it has.
+ */
+export const zAppGroupsPut = z.object({
+    groupIds: z.array(zId).max(100)
 });
 
 /**
@@ -269,6 +351,7 @@ export const zApp = z.object({
         version: zVersion,
         build: zVersion
     }).nullable(),
+    groups: z.array(zGroupReference).nullable(),
     caller: zCallerAppState,
     updatedAt: zTimestamp
 });
@@ -418,7 +501,8 @@ export const zPublicationRequest = z.object({
     notes: z.string().max(10000),
     description: z.string().max(4000).nullish(),
     expectedCurrentArtifactId: z.string().min(1).max(255).nullable(),
-    allowCompatibilityChanges: z.boolean()
+    allowCompatibilityChanges: z.boolean(),
+    groupIds: z.array(zId).max(100).optional()
 });
 
 /**
@@ -611,37 +695,42 @@ export const zServerDiscovery = z.object({
     oauth: zOAuthDiscovery
 });
 
+export const zAppId = zId;
+
+export const zArtifactId = zId;
+
 /**
- * The most items the page holds, 1 to 100. Larger values are reduced to 100.
+ * A random identifier the pkg app created for this installation of itself.
  */
-export const zLimit = z.int().gte(1).default(50);
+export const zClientInstallationId = z.string().min(1).max(128).regex(/^[A-Za-z0-9._-]+$/);
+
+export const zCredentialId = zId;
 
 /**
  * The nextCursor of the previous page. Omit it for the first page.
  */
 export const zCursor2 = zCursor;
 
-export const zAppId = zId;
+/**
+ * The group's ID; all-members for All members.
+ */
+export const zGroupId = zId;
 
-export const zArtifactId = zId;
+export const zInstallationId = zId;
 
-export const zMemberId = zId;
+/**
+ * The most items the page holds, 1 to 100. Larger values are reduced to 100.
+ */
+export const zLimit = z.int().gte(1).default(50);
 
 /**
  * The allow-listed address, percent-encoded. Matched case-insensitively after trimming.
  */
 export const zMemberEmail = zEmail;
 
+export const zMemberId = zId;
+
 export const zUploadId = zId;
-
-export const zInstallationId = zId;
-
-export const zCredentialId = zId;
-
-/**
- * A random identifier the pkg app created for this installation of itself.
- */
-export const zClientInstallationId = z.string().min(1).max(128).regex(/^[A-Za-z0-9._-]+$/);
 
 /**
  * The server is running.
@@ -720,6 +809,86 @@ export const zPutMemberPath = z.object({
  */
 export const zPutMemberResponse = zMemberInvitationReceipt;
 
+export const zListGroupsQuery = z.object({
+    limit: z.int().gte(1).optional().default(50),
+    cursor: zCursor.optional()
+});
+
+/**
+ * One page of groups.
+ */
+export const zListGroupsResponse = zGroupPage;
+
+export const zCreateGroupBody = zGroupCreate;
+
+/**
+ * The new group.
+ */
+export const zCreateGroupResponse = zGroup;
+
+export const zDeleteGroupPath = z.object({
+    groupId: zId
+});
+
+/**
+ * The deleted group and the apps it could download.
+ */
+export const zDeleteGroupResponse = zGroupDeletionReceipt;
+
+export const zGetGroupPath = z.object({
+    groupId: zId
+});
+
+/**
+ * The group.
+ */
+export const zGetGroupResponse = zGroupDetails;
+
+export const zUpdateGroupBody = zGroupPatch;
+
+export const zUpdateGroupPath = z.object({
+    groupId: zId
+});
+
+/**
+ * The changed group.
+ */
+export const zUpdateGroupResponse = zGroup;
+
+export const zListGroupMembersPath = z.object({
+    groupId: zId
+});
+
+export const zListGroupMembersQuery = z.object({
+    limit: z.int().gte(1).optional().default(50),
+    cursor: zCursor.optional()
+});
+
+/**
+ * One page of allow-list entries.
+ */
+export const zListGroupMembersResponse = zMemberPage;
+
+export const zRemoveGroupMemberPath = z.object({
+    groupId: zId,
+    email: zEmail
+});
+
+/**
+ * The address's entry, with its groups.
+ */
+export const zRemoveGroupMemberResponse = zMember;
+
+export const zAddGroupMemberPath = z.object({
+    groupId: zId,
+    email: zEmail
+});
+
+/**
+ * The address's entry, with its groups.
+ */
+export const zAddGroupMemberResponse = zMember;
+
 export const zListAppsQuery = z.object({
     limit: z.int().gte(1).optional().default(50),
     cursor: zCursor.optional()
@@ -772,6 +941,17 @@ export const zSetCurrentArtifactPath = z.object({
  * The app with its new current build.
  */
 export const zSetCurrentArtifactResponse = zApp;
+
+export const zSetAppGroupsBody = zAppGroupsPut;
+
+export const zSetAppGroupsPath = z.object({
+    appId: zId
+});
+
+/**
+ * The app with its new groups.
+ */
+export const zSetAppGroupsResponse = zApp;
 
 export const zListAppInstallationsPath = z.object({
     appId: zId

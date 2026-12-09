@@ -8,7 +8,7 @@ import { session } from "../db/auth-schema";
 import { artifacts, apps } from "../db/catalog";
 import { grants, launchReports, pushSubscriptions, updateCredentials } from "../db/delivery";
 import { acceptInvitation, inspectInvitation } from "./invitations";
-import { changeMemberRole, getActiveMember, listMembers, putMember } from "./members";
+import { changeMember, getActiveMember, listMembers, putMember } from "./members";
 import { removeMember } from "./removal";
 
 async function server() {
@@ -284,7 +284,7 @@ describe("removeMember", () => {
             code: "member.last-administrator",
         });
         await expect(
-            changeMemberRole(context, admin, "admin@example.com", "member"),
+            changeMember(context, admin, "admin@example.com", { role: "member" }),
         ).rejects.toMatchObject({
             code: "member.last-administrator",
         });
@@ -302,7 +302,7 @@ describe("removeMember", () => {
             code: "member.not-found",
         });
         await expect(
-            changeMemberRole(context, admin, "nobody@example.com", "member"),
+            changeMember(context, admin, "nobody@example.com", { role: "member" }),
         ).rejects.toMatchObject({
             code: "member.not-found",
         });

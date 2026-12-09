@@ -1,5 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
+import { memberAppAccess } from "../access/rule";
 import type { ServerContext } from "../context";
 import { apps, artifacts } from "../db/catalog";
 import { grants } from "../db/delivery";
@@ -28,8 +29,9 @@ const privateHeaders = {
 
 /**
  * Answers a `/dl/<token>/…` request. The capability is checked on every request, HEAD and
- * conditional ones included: the grant must be unexpired, its member active, and the artifact
- * neither withdrawn nor expired. Bytes stream from storage; nothing is buffered.
+ * conditional ones included: the grant must be unexpired, its member active and still allowed to
+ * access the app, and the artifact neither withdrawn nor expired. Bytes stream from storage;
+ * nothing is buffered.
  */
 export async function serveDownload(
     context: ServerContext,
@@ -81,7 +83,16 @@ export async function serveDownload(
 async function authorizeDownload(context: ServerContext, token: string) {
     const now = context.clock.now();
     const [row] = await context.persistence.db
-        .select({ grant: grants, artifact: artifacts, app: apps, memberState: allowList.state })
+        .select({
+            grant: grants,
+            artifact: artifacts,
+            app: apps,
+            memberState: allowList.state,
+            allowed:
+                sql<number>`case when ${memberAppAccess(grants.memberId, apps.id)} then 1 else 0 end`.mapWith(
+                    Number,
+                ),
+        })
         .from(grants)
         .innerJoin(artifacts, eq(artifacts.id, grants.artifactId))
         .innerJoin(apps, eq(apps.id, artifacts.appId))
@@ -93,7 +104,7 @@ async function authorizeDownload(context: ServerContext, token: string) {
             "download.expired",
             "This download link has expired. Request the installation again.",
         );
-    if (row.memberState !== "active")
+    if (row.memberState !== "active" || row.allowed !== 1)
         throw new ServerError("download.revoked", "This download link was revoked.");
     refuseUnavailable(row.artifact, now);
     return row;

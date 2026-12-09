@@ -1,5 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
+import { memberAppAccess } from "../access/rule";
 import { artifactState, type ArtifactRow } from "../catalog/artifacts";
 import type { ActiveMember, ServerContext } from "../context";
 import { artifacts } from "../db/catalog";
@@ -77,7 +78,10 @@ export async function grantStatements(
     };
 }
 
-/** A grant for an available build, from the catalog. Not evidence of installation. */
+/**
+ * A grant for an available build, from the catalog. Not evidence of installation. A build of an
+ * app the member may not access answers as a missing one.
+ */
 export async function createInstallationGrant(
     context: ServerContext,
     member: ActiveMember,
@@ -86,7 +90,9 @@ export async function createInstallationGrant(
     const [artifact] = await context.persistence.db
         .select()
         .from(artifacts)
-        .where(eq(artifacts.id, artifactId));
+        .where(
+            and(eq(artifacts.id, artifactId), memberAppAccess(member.memberId, artifacts.appId)),
+        );
     if (!artifact) throw new ServerError("artifact.not-found", "No build has this ID.");
     refuseUnavailable(artifact, context.clock.now());
     const issued = await grantStatements(context, {
