@@ -2,7 +2,7 @@
 id: proposal.0008
 title: pkg server
 authors: [Mark Malstrom]
-status: awaiting-implementation
+status: active-review
 pull-request: https://github.com/gotpkg/pkg/pull/19
 issues: []
 supersedes: []
