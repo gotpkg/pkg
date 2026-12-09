@@ -9,6 +9,7 @@ import Testing
 import UIKit
 
 @testable import Pkg
+@testable import PkgContent
 
 @MainActor
 @Suite("The app's configuration")
@@ -41,6 +42,12 @@ struct ConfigurationTests {
         let codeFont = try #require(text.attribute(.font, at: code, effectiveRange: nil) as? UIFont)
         #expect(codeFont.fontDescriptor.symbolicTraits.contains(.traitMonoSpace))
         #expect(string.components(separatedBy: "\n").count >= 3)
+    }
+
+    @Test("apps without an icon show the blank icon iOS itself draws, at full size")
+    func blankIcon() throws {
+        let image = try #require(SystemBlankIcon.image)
+        #expect(image.size == CGSize(width: 1024, height: 1024))
     }
 
     @Test("pkg's tokens stay in its private keychain group, never the shared update group")

@@ -48,56 +48,6 @@ public struct AppIcon: View {
     }
 }
 
-/// SpringBoard's icon for an app without one: a blank tile with Apple's icon grid on it.
-struct BlankIcon: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let dark = colorScheme == .dark
-        ZStack {
-            LinearGradient(
-                colors: dark
-                    ? [Color(white: 0.30), Color(white: 0.22)]
-                    : [Color(white: 1), Color(white: 0.9)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            Canvas { context, size in
-                let side = size.width
-                let rect = CGRect(origin: .zero, size: size)
-                func centered(_ width: CGFloat, _ height: CGFloat) -> CGRect {
-                    CGRect(
-                        x: (side - width) / 2,
-                        y: (side - height) / 2,
-                        width: width,
-                        height: height
-                    )
-                }
-                var grid = Path()
-                grid.move(to: .zero)
-                grid.addLine(to: CGPoint(x: side, y: side))
-                grid.move(to: CGPoint(x: side, y: 0))
-                grid.addLine(to: CGPoint(x: 0, y: side))
-                grid.move(to: CGPoint(x: side / 2, y: 0))
-                grid.addLine(to: CGPoint(x: side / 2, y: side))
-                grid.move(to: CGPoint(x: 0, y: side / 2))
-                grid.addLine(to: CGPoint(x: side, y: side / 2))
-                grid.addEllipse(in: centered(side * 0.81, side * 0.81))
-                grid.addEllipse(in: centered(side * 0.375, side * 0.375))
-                grid.addRect(centered(side * 0.645, side * 0.645))
-                grid.addRect(centered(side * 0.81, side * 0.543))
-                grid.addRect(centered(side * 0.543, side * 0.81))
-                context.clip(to: Path(rect))
-                context.stroke(
-                    grid,
-                    with: .color(dark ? Color(white: 0.42) : Color(white: 0.78)),
-                    lineWidth: max(0.5, side / 140)
-                )
-            }
-        }
-    }
-}
-
 extension UIImage {
     /// The artwork's average color, for tinting what surrounds it.
     public var averageColor: UIColor? {
