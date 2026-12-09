@@ -155,10 +155,10 @@ const requested =
                     <p class="parcel-fine-print">
                         If the link doesn’t open pkg, enter this address in it:
                     </p>
-                    <p class="flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <code class="parcel-address">{server.origin}</code>
                         <CopyButton client:load label="Copy address" text={server.origin} />
-                    </p>
+                    </div>
                 </li>
             </ol>
         </div>

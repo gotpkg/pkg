@@ -33,6 +33,15 @@ test("before pkg is published, the page states its iOS requirement and offers on
         `pkg-server://connect?origin=${encodeURIComponent(baseURL!)}&protocol=1`,
     );
     await expect(page.locator("code").filter({ hasText: baseURL! })).toHaveText(baseURL!);
+
+    // Hydration adopts the server's button rather than adding a second one beside it.
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    const copy = page.getByRole("button", { name: "Copy address" });
+    await expect(copy).toHaveCount(1);
+    await expect(copy).toBeEnabled();
+    await copy.click();
+    await expect(page.getByRole("button", { name: "Copied" })).toHaveCount(1);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(baseURL);
 });
 
 test("once pkg is published, the page requests its installation through a grant", async ({

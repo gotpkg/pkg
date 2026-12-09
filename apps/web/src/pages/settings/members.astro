@@ -137,9 +137,9 @@ function roleLabel(member: Member): string {
                     earlier link. Send it privately.
                 </span>
                 <code class="mono">{receipt.invitationUrl}</code>
-                <span
-                    ><CopyButton client:load label="Copy link" text={receipt.invitationUrl}
-                /></span>
+                <div>
+                    <CopyButton client:load label="Copy link" text={receipt.invitationUrl} />
+                </div>
             </div>
         </Notice>
     ) : receipt.emailSent ? (

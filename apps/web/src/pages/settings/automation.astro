@@ -88,7 +88,7 @@ const secret = typeof flashed === "string" ? flashed : null;
                     <code class="mono">pkg server publish</code> runs.
                 </span>
                 <code class="mono">{secret}</code>
-                <span><CopyButton client:load label="Copy secret" text={secret} /></span>
+                <div><CopyButton client:load label="Copy secret" text={secret} /></div>
             </div>
         </Notice>
     )}
