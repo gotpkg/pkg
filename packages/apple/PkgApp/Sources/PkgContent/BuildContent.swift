@@ -147,6 +147,7 @@ struct BuildRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            BuildBadges(isCurrent: artifact.isCurrent, isYourCopy: isYourCopy)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(artifact.version)
                     .font(.pkgHeading(22, relativeTo: .title3))
@@ -154,12 +155,6 @@ struct BuildRow: View {
                 Text("(\(artifact.build))")
                     .font(.subheadline)
                     .foregroundStyle(Color.pkgSecondaryLabel)
-                if artifact.isCurrent {
-                    Badge("CURRENT", color: .pkgSecondaryLabel)
-                }
-                if isYourCopy {
-                    Badge("YOUR COPY", color: .pkgSuccess)
-                }
                 Spacer(minLength: 8)
                 Text(artifact.publishedAt.formatted(.relative(presentation: .named)))
                     .font(.subheadline)
@@ -190,7 +185,22 @@ struct BuildRow: View {
     }
 }
 
-/// A short uppercase tag beside a build's version.
+/// A build's tags, on a line of their own above its version so a narrow row never wraps them.
+struct BuildBadges: View {
+    let isCurrent: Bool
+    let isYourCopy: Bool
+
+    var body: some View {
+        if isCurrent || isYourCopy {
+            HStack(spacing: 6) {
+                if isCurrent { Badge("CURRENT", color: .pkgSecondaryLabel) }
+                if isYourCopy { Badge("YOUR COPY", color: .pkgSuccess) }
+            }
+        }
+    }
+}
+
+/// A short uppercase tag about a build.
 struct Badge: View {
     let text: String
     let color: Color
@@ -259,17 +269,11 @@ public struct BuildContent: View {
                             .foregroundStyle(Color.pkgLabel)
                             .lineLimit(1)
                             .accessibilityAddTraits(.isHeader)
-                        HStack(spacing: 8) {
-                            Text("Version \(artifact.version) (\(artifact.build))")
-                                .font(.subheadline)
-                                .foregroundStyle(Color.pkgSecondaryLabel)
-                            if artifact.isCurrent {
-                                Badge("CURRENT", color: .pkgSecondaryLabel)
-                            }
-                            if isYourCopy {
-                                Badge("YOUR COPY", color: .pkgSuccess)
-                            }
-                        }
+                        BuildBadges(isCurrent: artifact.isCurrent, isYourCopy: isYourCopy)
+                            .padding(.vertical, 2)
+                        Text("Version \(artifact.version) (\(artifact.build))")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.pkgSecondaryLabel)
                         Spacer(minLength: 10)
                         if action != .unavailable {
                             ActionCapsule(action, size: .large) {
@@ -312,15 +316,13 @@ public struct BuildContent: View {
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     SectionTitle("Information")
-                    InformationRows(rows: [
-                        ("Signing", PkgCopy.signingMode(artifact.signingMode)),
-                        (
+                    InformationList([
+                        .init("Signing", PkgCopy.signingMode(artifact.signingMode)),
+                        .init(
                             "Published",
                             artifact.publishedAt.formatted(date: .abbreviated, time: .shortened)
                         ),
                     ])
-                    .padding(.horizontal, 16)
-                    .background(Color.pkgSurface, in: .rect(cornerRadius: 18, style: .continuous))
                 }
                 .padding(.top, 28)
                 Text(PkgCopy.replacesCopy)

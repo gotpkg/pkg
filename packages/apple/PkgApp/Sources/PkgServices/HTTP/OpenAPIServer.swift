@@ -131,34 +131,6 @@ final class OpenAPIServer: ServerAPI {
         }
     }
 
-    func installations(after cursor: String?) async throws -> Page<ReportedInstallation> {
-        try await call("GET /me/installations") {
-            let query = Operations.ListMyInstallations.Input.Query(
-                limit: Self.pageSize,
-                cursor: cursor
-            )
-            guard case .ok(let ok) = try await client.listMyInstallations(query: query) else {
-                return nil
-            }
-            let page = try ok.body.json
-            return Page(
-                items: page.items.map(ReportedInstallation.init),
-                nextCursor: page.nextCursor
-            )
-        }
-    }
-
-    func deleteInstallation(_ installationID: String) async throws {
-        try await call("DELETE /me/installations/{installationId}") { () async throws -> Void? in
-            guard
-                case .noContent = try await client.deleteMyInstallation(
-                    path: .init(installationId: installationID)
-                )
-            else { return nil }
-            return ()
-        }
-    }
-
     func issueUpdateCredential(client installation: String) async throws -> IssuedUpdateCredential {
         try await call("PUT /clients/{clientInstallationId}/update-credential") {
             guard

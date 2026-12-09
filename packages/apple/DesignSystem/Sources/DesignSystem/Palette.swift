@@ -16,8 +16,9 @@ public enum Palette {
     public static let secondaryLabel = dynamic(light: 0x55544D, dark: 0xB8B7B0)
     public static let tertiaryLabel = dynamic(light: 0x7B7970, dark: 0x8E8D87)
     public static let separator = dynamic(light: 0xD2CEC0, dark: 0x34343A)
-    /// Links, selected tabs and glyphs: yellow on ink; on paper a dark amber that reads as a link.
-    public static let tint = dynamic(light: 0x9A5800, dark: 0xFED90A)
+    /// Links, selected tabs, switches and glyphs: yellow on ink, and ink on paper, where yellow
+    /// has too little contrast and darkened yellow turns muddy.
+    public static let tint = dynamic(light: 0x161619, dark: 0xFED90A)
     /// Text and glyphs on yellow.
     public static let onYellow = ink
     public static let warning = dynamic(light: 0xB4470C, dark: 0xFF8F57)

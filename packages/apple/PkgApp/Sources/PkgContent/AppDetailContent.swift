@@ -219,8 +219,8 @@ struct AppHeader: View {
     }
 }
 
-/// The current build's numbers in a row of columns, like the App Store's ratings strip. A
-/// narrow screen sets them in two rows rather than clipping a column.
+/// The current build's numbers in one row of columns that scrolls sideways when it doesn't fit,
+/// like the App Store's ratings strip.
 struct FactsStrip: View {
     let artifact: Artifact
     var versionCaption = "VERSION"
@@ -234,42 +234,44 @@ struct FactsStrip: View {
     }
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            row(facts)
-            VStack(spacing: 16) {
-                row(Array(facts.prefix(2)))
-                row(Array(facts.dropFirst(2)))
+        let facts = facts
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(Array(facts.enumerated()), id: \.element.id) { index, fact in
+                    column(fact)
+                        .containerRelativeFrame(.horizontal) { length, _ in
+                            max(108, length / CGFloat(facts.count))
+                        }
+                        .overlay(alignment: .leading) {
+                            if index > 0 {
+                                Rectangle().fill(Color.pkgSeparator).frame(width: 1 / 3, height: 44)
+                            }
+                        }
+                }
             }
         }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
         .padding(.vertical, 14)
     }
 
-    private func row(_ facts: [Fact]) -> some View {
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(Array(facts.enumerated()), id: \.element.id) { index, fact in
-                if index > 0 {
-                    Rectangle().fill(Color.pkgSeparator).frame(width: 1 / 3, height: 44)
-                        .padding(.top, 6)
-                }
-                VStack(spacing: 4) {
-                    Text(fact.caption)
-                        .font(.pkgEyebrow(13, relativeTo: .caption))
-                        .tracking(0.8)
-                        .foregroundStyle(Color.pkgTertiaryLabel)
-                    Text(fact.value)
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(fact.warns ? Color.pkgWarning : Color.pkgSecondaryLabel)
-                    Text(fact.detail)
-                        .font(.footnote)
-                        .foregroundStyle(fact.warns ? Color.pkgWarning : Color.pkgSecondaryLabel)
-                }
-                .lineLimit(1)
-                .fixedSize()
-                .frame(minWidth: 76, maxWidth: .infinity)
-                .padding(.horizontal, 4)
-                .accessibilityElement(children: .combine)
-            }
+    private func column(_ fact: Fact) -> some View {
+        VStack(spacing: 4) {
+            Text(fact.caption)
+                .font(.pkgEyebrow(13, relativeTo: .caption))
+                .tracking(0.8)
+                .foregroundStyle(Color.pkgTertiaryLabel)
+            Text(fact.value)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(fact.warns ? Color.pkgWarning : Color.pkgSecondaryLabel)
+            Text(fact.detail)
+                .font(.footnote)
+                .foregroundStyle(fact.warns ? Color.pkgWarning : Color.pkgSecondaryLabel)
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .padding(.horizontal, 6)
+        .accessibilityElement(children: .combine)
     }
 
     private var facts: [Fact] {
@@ -427,50 +429,17 @@ struct BuildInformation: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionTitle("Information")
-            InformationRows(rows: [
-                ("Team ID", app.teamID),
-                ("Bundle ID", app.bundleID),
-                ("Signing", PkgCopy.signingMode(artifact.signingMode)),
-                ("Published", artifact.publishedAt.formatted(date: .abbreviated, time: .shortened)),
+            InformationList([
+                .init("Team ID", app.teamID, monospaced: true),
+                .init("Bundle ID", app.bundleID, monospaced: true),
+                .init("Signing", PkgCopy.signingMode(artifact.signingMode)),
+                .init(
+                    "Published",
+                    artifact.publishedAt.formatted(date: .abbreviated, time: .shortened)
+                ),
             ])
-            .padding(.horizontal, 16)
-            .background(Color.pkgSurface, in: .rect(cornerRadius: 18, style: .continuous))
         }
         .padding(.top, 24)
-    }
-}
-
-/// Label and value rows divided by hairlines.
-public struct InformationRows: View {
-    let rows: [(String, String)]
-
-    public init(rows: [(String, String)]) {
-        self.rows = rows
-    }
-
-    public var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                HStack(alignment: .firstTextBaseline, spacing: 16) {
-                    Text(row.0).foregroundStyle(Color.pkgSecondaryLabel)
-                    Spacer(minLength: 8)
-                    Text(row.1)
-                        .foregroundStyle(Color.pkgLabel)
-                        .multilineTextAlignment(.trailing)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .layoutPriority(1)
-                        .textSelection(.enabled)
-                }
-                .font(.body)
-                .padding(.vertical, 11)
-                .overlay(alignment: .bottom) {
-                    if index < rows.count - 1 {
-                        Rectangle().fill(Color.pkgSeparator).frame(height: 1 / 3)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
     }
 }
 

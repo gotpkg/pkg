@@ -28,6 +28,21 @@ struct ConfigurationTests {
         #expect(text.contains("## Swift packages in the pkg iOS app"))
     }
 
+    @Test("Acknowledgements set the notices' Markdown rather than showing its syntax")
+    func renderedNotices() throws {
+        let text = MarkdownText.attributed(
+            "# Notices\n\nUsed by: `adler2`.\n\n```text\nPermission is hereby granted\n```\n"
+        )
+        let string = text.string
+        #expect(!string.contains("#") && !string.contains("`"))
+        let heading = try #require(text.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)
+        #expect(heading.fontDescriptor.symbolicTraits.contains(.traitBold))
+        let code = try #require(string.range(of: "Permission")).lowerBound.utf16Offset(in: string)
+        let codeFont = try #require(text.attribute(.font, at: code, effectiveRange: nil) as? UIFont)
+        #expect(codeFont.fontDescriptor.symbolicTraits.contains(.traitMonoSpace))
+        #expect(string.components(separatedBy: "\n").count >= 3)
+    }
+
     @Test("pkg's tokens stay in its private keychain group, never the shared update group")
     func keychainIsolation() throws {
         let configuration = AppConfiguration()

@@ -42,7 +42,7 @@ final class AccountViewController: UIViewController, UICollectionViewDelegate {
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>?
     private let notificationsSwitch = UISwitch().configure {
         $0.accessibilityIdentifier = "account.notifications"
-        $0.onTintColor = Palette.yellow
+        $0.onTintColor = Palette.tint
     }
 
     init(
@@ -134,13 +134,7 @@ final class AccountViewController: UIViewController, UICollectionViewDelegate {
         collectionView.deselectItem(at: indexPath, animated: true)
         switch dataSource?.itemIdentifier(for: indexPath) {
         case .openSettings: dependencies.openSystemSettings()
-        case .selfUpdate:
-            guard let selfUpdate = dependencies.selfUpdate else { return }
-            if case .available = selfUpdate.summary {
-                selfUpdate.installUpdate()
-            } else {
-                selfUpdate.checkForUpdates()
-            }
+        case .selfUpdate: runSelfUpdate()
         case .switchServer: switchServer()
         case .signOut: confirmSignOut(from: collectionView.cellForItem(at: indexPath))
         case .acknowledgements: showAcknowledgements()
@@ -255,14 +249,12 @@ final class AccountViewController: UIViewController, UICollectionViewDelegate {
             content.image = UIImage(systemName: "shippingbox.fill")
             content.imageProperties.tintColor = Palette.tint
             let available = if case .available = summary { true } else { false }
+            let button = Controls.capsuleButton(
+                available ? "Install" : "Check",
+                prominent: available
+            ) { [weak self] in self?.runSelfUpdate() }
             cell.accessories = [
-                .label(
-                    text: available ? "Install" : "Check",
-                    options: .init(
-                        tintColor: Palette.tint,
-                        font: .preferredFont(forTextStyle: .body).semibold
-                    )
-                )
+                .customView(configuration: .init(customView: button, placement: .trailing()))
             ]
             cell.accessibilityIdentifier =
                 available ? "account.updateInstall" : "account.updateCheck"
@@ -277,10 +269,14 @@ final class AccountViewController: UIViewController, UICollectionViewDelegate {
         case .switchServer:
             content.text = "Switch Server"
             content.textProperties.color = Palette.tint
+            // Every row of the section has an icon, so its separators line up.
+            content.image = UIImage(systemName: "arrow.left.arrow.right")
             cell.accessibilityIdentifier = "account.switchServer"
         case .signOut:
             content.text = "Sign Out"
             content.textProperties.color = Palette.danger
+            content.image = UIImage(systemName: "rectangle.portrait.and.arrow.right")
+            content.imageProperties.tintColor = Palette.danger
             cell.accessibilityIdentifier = "account.signOut"
         case .acknowledgements:
             content.text = "Acknowledgements"
@@ -290,14 +286,21 @@ final class AccountViewController: UIViewController, UICollectionViewDelegate {
         cell.contentConfiguration = content
     }
 
+    /// The profile's menu behind a Liquid Glass "…" button, as menus are shown across iOS.
     private func editButton() -> UIButton {
-        var configuration = UIButton.Configuration.gray()
-        configuration.title = "Edit"
+        var configuration = UIButton.Configuration.glass()
+        configuration.image = UIImage(systemName: "ellipsis")
         configuration.cornerStyle = .capsule
-        configuration.baseForegroundColor = Palette.tint
-        configuration.baseBackgroundColor = Palette.fill
+        configuration.baseForegroundColor = Palette.label
+        configuration.contentInsets = NSDirectionalEdgeInsets(
+            top: 10,
+            leading: 10,
+            bottom: 10,
+            trailing: 10
+        )
         let button = UIButton(configuration: configuration)
         button.accessibilityIdentifier = "account.edit"
+        button.accessibilityLabel = "Edit Profile"
         button.showsMenuAsPrimaryAction = true
         button.menu = UIMenu(children: [
             UIDeferredMenuElement.uncached { [weak self] completion in
@@ -309,6 +312,15 @@ final class AccountViewController: UIViewController, UICollectionViewDelegate {
             }
         ])
         return button
+    }
+
+    private func runSelfUpdate() {
+        guard let selfUpdate = dependencies.selfUpdate else { return }
+        if case .available = selfUpdate.summary {
+            selfUpdate.installUpdate()
+        } else {
+            selfUpdate.checkForUpdates()
+        }
     }
 
     private func editName() {

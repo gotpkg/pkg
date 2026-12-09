@@ -27,45 +27,6 @@ public struct Member: Equatable, Sendable {
     }
 }
 
-/// A build that the server's update protocol reported running in one of the member's app
-/// installations.
-public struct ReportedInstallation: Identifiable, Equatable, Sendable {
-    public let id: String
-    public let appID: String?
-    public let appName: String?
-    public let bundleID: String
-    public let version: String
-    public let build: String
-    public let osVersion: String
-    public let firstSeenAt: Date
-    public let lastSeenAt: Date
-    public let updateAvailable: Bool
-
-    public init(
-        id: String,
-        appID: String?,
-        appName: String?,
-        bundleID: String,
-        version: String,
-        build: String,
-        osVersion: String,
-        firstSeenAt: Date,
-        lastSeenAt: Date,
-        updateAvailable: Bool
-    ) {
-        self.id = id
-        self.appID = appID
-        self.appName = appName
-        self.bundleID = bundleID
-        self.version = version
-        self.build = build
-        self.osVersion = osVersion
-        self.firstSeenAt = firstSeenAt
-        self.lastSeenAt = lastSeenAt
-        self.updateAvailable = updateAvailable
-    }
-}
-
 /// A short-lived capability to install one artifact. Opening its URL hands the request to iOS;
 /// it is not evidence of installation.
 public struct InstallationGrant: Equatable, Sendable {

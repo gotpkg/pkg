@@ -51,6 +51,33 @@ enum Controls {
         return button
     }
 
+    /// A row's capsule action, as the app's lists draw theirs: a yellow tint with yellow type when
+    /// it is the thing to do, otherwise a gray fill with tint-colored type.
+    static func capsuleButton(
+        _ title: String,
+        prominent: Bool,
+        action: @escaping @MainActor () -> Void
+    ) -> UIButton {
+        var configuration = UIButton.Configuration.filled()
+        configuration.title = title
+        configuration.cornerStyle = .capsule
+        configuration.baseBackgroundColor =
+            prominent ? Palette.yellow.withAlphaComponent(0.2) : Palette.fill
+        configuration.baseForegroundColor = Palette.tint
+        configuration.contentInsets = NSDirectionalEdgeInsets(
+            top: 6,
+            leading: 16,
+            bottom: 6,
+            trailing: 16
+        )
+        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
+            var attributes = $0
+            attributes.font = UIFont.preferredFont(forTextStyle: .subheadline).bold
+            return attributes
+        }
+        return UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
+    }
+
     /// A secondary action in tint-colored type, without a background.
     static func plainButton(
         _ title: String,

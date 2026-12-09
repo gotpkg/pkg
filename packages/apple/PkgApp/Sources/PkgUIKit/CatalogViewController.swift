@@ -38,8 +38,6 @@ final class CatalogViewController: UIViewController, UICollectionViewDelegate {
         super.init(nibName: nil, bundle: nil)
         title = "Apps"
         navigationItem.subtitle = scope.connection.origin.host
-        // The title shares a row with the avatar, as the App Store's does.
-        navigationItem.largeTitleDisplayMode = .inline
     }
 
     @available(*, unavailable)

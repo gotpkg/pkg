@@ -137,7 +137,7 @@ let project = Project(
             deploymentTargets: deploymentTarget,
             infoPlist: infoPlist(displayName: "pkg Gallery", [:]),
             sources: ["Gallery/Sources/**"],
-            resources: ["Resources/**"],
+            resources: ["Resources/**", "../../LICENSE", "../../THIRD_PARTY_NOTICES.md"],
             dependencies: [
                 .package(product: "PkgDomain"),
                 .package(product: "PkgFeature"),

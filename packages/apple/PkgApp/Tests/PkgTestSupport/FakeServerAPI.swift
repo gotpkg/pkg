@@ -8,7 +8,7 @@ import Synchronization
 public final class FakeServerAPI: ServerAPI {
     public enum Operation: Hashable, Sendable {
         case me, updateName, uploadImage, deleteImage, memberImage
-        case apps, app, artwork, releases, requestInstallation, installations, deleteInstallation
+        case apps, app, artwork, releases, requestInstallation
         case issueUpdateCredential, revokeFoundUpdateCredential, subscribeToPush
         case unsubscribeFromPush, deleteClient
     }
@@ -24,7 +24,6 @@ public final class FakeServerAPI: ServerAPI {
         /// One app's first page of builds, ahead of ``releasePages``.
         public var appReleases: [String: Page<Artifact>] = [:]
         public var artworks: [String: Data] = [:]
-        public var installationPages: [String: Page<ReportedInstallation>] = [:]
         public var grant: InstallationGrant?
         public var origin = Fixtures.origin()
         public var credentialLifetime: TimeInterval = 30 * 86_400
@@ -153,19 +152,6 @@ public final class FakeServerAPI: ServerAPI {
             guard let grant = state.grant else { throw Self.missing("grant") }
             return grant
         }
-    }
-
-    public func installations(after cursor: String?) async throws -> Page<ReportedInstallation> {
-        try record(.installations, cursor ?? "") { state in
-            guard let page = state.installationPages[cursor ?? ""] else {
-                throw Self.missing("page")
-            }
-            return page
-        }
-    }
-
-    public func deleteInstallation(_ installationID: String) async throws {
-        try record(.deleteInstallation, installationID) { _ in () }
     }
 
     public func issueUpdateCredential(client: String) async throws -> IssuedUpdateCredential {

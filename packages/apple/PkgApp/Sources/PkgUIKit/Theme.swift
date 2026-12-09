@@ -45,8 +45,10 @@ enum Theme {
         } else {
             appearance.configureWithTransparentBackground()
         }
+        // The system's large-title size, so the bar keeps its standard large and collapsed
+        // heights.
         appearance.largeTitleTextAttributes = [
-            .font: Typography.display(36),
+            .font: Typography.display(34),
             .foregroundColor: Palette.label,
         ]
         appearance.titleTextAttributes = [

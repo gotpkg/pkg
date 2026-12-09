@@ -13,7 +13,6 @@ struct GalleryCatalog {
     private let now: Date
     private let apps: [CatalogApp]
     private let histories: [String: [Artifact]]
-    private let installations: [ReportedInstallation]
     private let artworks: [String: Artwork]
 
     init(now: Date) {
@@ -21,23 +20,11 @@ struct GalleryCatalog {
         let fixtures = Self.fixtures(now: now)
         apps = fixtures.map(\.app)
         histories = Dictionary(uniqueKeysWithValues: fixtures.map { ($0.app.id, $0.history) })
-        artworks = Dictionary(uniqueKeysWithValues: fixtures.map { ($0.app.id, $0.artwork) })
-        installations = fixtures.compactMap { fixture in
-            fixture.app.caller.lastReport.map { report in
-                ReportedInstallation(
-                    id: "installation-\(fixture.app.id)",
-                    appID: fixture.app.id,
-                    appName: fixture.app.name,
-                    bundleID: fixture.app.bundleID,
-                    version: report.version,
-                    build: report.build,
-                    osVersion: "27.2",
-                    firstSeenAt: report.lastSeenAt.addingTimeInterval(-40 * 86_400),
-                    lastSeenAt: report.lastSeenAt,
-                    updateAvailable: fixture.app.caller.updateAvailable
-                )
+        artworks = Dictionary(
+            uniqueKeysWithValues: fixtures.compactMap { fixture in
+                fixture.artwork.map { (fixture.app.id, $0) }
             }
-        }
+        )
     }
 
     func configure(_ api: FakeServerAPI) {
@@ -57,7 +44,6 @@ struct GalleryCatalog {
             }
             // Drawn when the session asks, after pkg's screens registered their fonts.
             state.artworks = artworks.mapValues { $0.png(side: 512) }
-            state.installationPages[""] = Page(items: installations, nextCursor: nil)
             state.grant = InstallationGrant(
                 artifactID: "any",
                 itmsServicesURL: URL(string: "itms-services://?action=download-manifest")!,
@@ -71,7 +57,7 @@ extension GalleryCatalog {
     private struct Fixture {
         let app: CatalogApp
         let history: [Artifact]
-        let artwork: Artwork
+        let artwork: Artwork?
     }
 
     private struct Release {
@@ -103,7 +89,7 @@ extension GalleryCatalog {
             _ name: String,
             _ description: String,
             bundle: String,
-            artwork: Artwork,
+            artwork: Artwork?,
             size: Int,
             signing: Artifact.SigningMode = .adHoc,
             minimumOS: String = "27.0",
@@ -136,7 +122,7 @@ extension GalleryCatalog {
                     description: description,
                     bundleID: bundle,
                     teamID: team,
-                    hasArtwork: true,
+                    hasArtwork: artwork != nil,
                     current: history.first,
                     caller: caller
                 ),
@@ -334,7 +320,8 @@ extension GalleryCatalog {
                 "Plain Sample",
                 "The same app, without in-app updates",
                 bundle: "me.malstrom.pkg.plain-sample",
-                artwork: Artwork(symbol: "doc.text.fill", colors: [0xB7B2A3, 0x77736A]),
+                // No icon, so the gallery shows SpringBoard's blank one.
+                artwork: nil,
                 size: 3_900_000,
                 signing: .development,
                 releases: [

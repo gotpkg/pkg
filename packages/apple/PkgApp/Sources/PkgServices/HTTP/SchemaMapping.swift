@@ -110,23 +110,6 @@ extension CompatibilityChange.Kind {
     }
 }
 
-extension ReportedInstallation {
-    init(_ installation: Components.Schemas.Installation) {
-        self.init(
-            id: installation.id,
-            appID: installation.appId,
-            appName: installation.appName,
-            bundleID: installation.bundleId,
-            version: installation.version,
-            build: installation.build,
-            osVersion: installation.osVersion,
-            firstSeenAt: installation.firstSeenAt,
-            lastSeenAt: installation.lastSeenAt,
-            updateAvailable: installation.updateAvailable
-        )
-    }
-}
-
 extension InstallationGrant {
     init(_ grant: Components.Schemas.InstallationGrant) throws {
         guard let url = URL(string: grant.itmsServicesUrl), url.scheme == "itms-services" else {

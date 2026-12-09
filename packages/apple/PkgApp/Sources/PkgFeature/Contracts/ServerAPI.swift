@@ -18,8 +18,6 @@ public protocol ServerAPI: Sendable {
     func releases(of appID: String, after cursor: String?) async throws -> Page<Artifact>
     /// Creates a grant for one artifact; the server records an installation request.
     func requestInstallation(of artifactID: String) async throws -> InstallationGrant
-    func installations(after cursor: String?) async throws -> Page<ReportedInstallation>
-    func deleteInstallation(_ installationID: String) async throws
 
     func issueUpdateCredential(client: String) async throws -> IssuedUpdateCredential
     /// Revokes an update credential pkg found in the shared item from an earlier installation.

@@ -72,7 +72,14 @@ final class Gallery {
                 ),
                 selfUpdate: GallerySelfUpdate(),
                 openSystemSettings: {},
-                acknowledgements: { "MIT License\n\nCopyright (c) 2026 Mark Malstrom" }
+                acknowledgements: {
+                    ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+                        .compactMap { name in
+                            Bundle.main.url(forResource: name, withExtension: nil)
+                                .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+                        }
+                        .joined(separator: "\n")
+                }
             )
         )
     }
