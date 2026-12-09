@@ -253,7 +253,9 @@ function parseName(input: string): { name: string; nameKey: string } {
     if (name === "" || name.length > 100)
         throw new ServerError("request.invalid", "Name the group in 1 to 100 characters.");
     const nameKey = name.toLowerCase();
-    if (nameKey === ALL_MEMBERS.name.toLowerCase()) throw nameTaken(name);
+    // All members' name and ID both stay unambiguous wherever a group is named by either.
+    if (nameKey === ALL_MEMBERS.name.toLowerCase() || nameKey === ALL_MEMBERS.id)
+        throw nameTaken(name);
     return { name, nameKey };
 }
 

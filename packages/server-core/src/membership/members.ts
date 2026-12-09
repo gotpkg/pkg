@@ -2,6 +2,7 @@ import { and, eq, ne, sql } from "drizzle-orm";
 
 import {
     addToGroups,
+    anyGroupMissing,
     existingGroupIds,
     leaveAllGroups,
     memberDisabled,
@@ -130,7 +131,7 @@ export async function putMember(
             details: { role, delivery: input.delivery, groupIds },
         }),
     ]);
-    if (!committed) throw groupsChanged();
+    if (!committed) throw await refusal(context, email, groupIds, false);
     const emailSent =
         input.delivery === "email" &&
         (await deliverInvitation(context, email, issued.url, "invitation"));
@@ -203,9 +204,7 @@ export async function changeMember(
         );
     }
     if (statements.length > 0 && !(await commit(context.persistence, statements))) {
-        if (groupIds?.length && (await loadEntry(context, email))?.state === "disabled")
-            throw memberDisabled(email);
-        throw demotesAdministrator ? lastAdministrator() : groupsChanged();
+        throw await refusal(context, email, groupIds ?? [], demotesAdministrator);
     }
     return (await loadEntry(context, email)) ?? existing;
 }
@@ -226,11 +225,25 @@ async function joinGroups(
             details: { groupIds },
         }),
     ]);
-    if (!committed) throw groupsChanged();
+    if (!committed) throw await refusal(context, email, groupIds, false);
 }
 
-const groupsChanged = () =>
-    new ServerError(
-        "group.unknown",
-        "A group was deleted meanwhile. Check the groups and try again.",
-    );
+/** Why the database refused a change to an address's listing, role or groups. */
+async function refusal(
+    context: ServerContext,
+    email: string,
+    groupIds: readonly string[],
+    demotesAdministrator: boolean,
+): Promise<Error> {
+    const entry = await loadEntry(context, email);
+    if (!entry) return new ServerError("member.not-found", `${email} is not on the allow list.`);
+    if (groupIds.length > 0 && entry.state === "disabled") return memberDisabled(email);
+    if (await anyGroupMissing(context, groupIds)) {
+        return new ServerError(
+            "group.unknown",
+            "A group was deleted meanwhile. Check the groups and try again.",
+        );
+    }
+    if (demotesAdministrator) return lastAdministrator();
+    return new Error(`Another change to ${email} happened at the same time; nothing was written.`);
+}

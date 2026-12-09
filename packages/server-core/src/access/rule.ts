@@ -2,16 +2,19 @@
 // the members who may download one, asks it here: a caller may access an app exactly when they are
 // an administrator, or an active member and the app is assigned to All members or to a custom
 // group that lists their address.
-import { and, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import type { Role, ServerContext } from "../context";
 import { appGroups, groupMembers } from "../db/access";
-import { apps } from "../db/catalog";
 import { allowList } from "../db/membership";
 
 /** The built-in group every invited or active address belongs to. It has no row. */
 export const ALL_MEMBERS = { id: "all-members", name: "All members" } as const;
+
+// A literal rather than a parameter: D1 binds at most 100 parameters to a statement, and the rule
+// joins queries that already bind many.
+const allMembersId = sql.raw(`'${ALL_MEMBERS.id}'`);
 
 // Aliased, so the rule's subqueries never bind to a table the enclosing query also reads.
 const entry = alias(allowList, "access_entry");
@@ -19,7 +22,7 @@ const assignment = alias(appGroups, "access_assignment");
 const listing = alias(groupMembers, "access_listing");
 
 /** An allow-list entry the rule judges: values, or columns of the enclosing query. */
-export interface AccessEntry {
+interface AccessEntry {
     readonly role: Role | SQLWrapper;
     readonly email: string | SQLWrapper;
 }
@@ -28,9 +31,9 @@ export interface AccessEntry {
  * The rule for one allow-list entry, as an SQL condition over the app whose ID is `appId`. The
  * caller makes sure the entry is active; `memberAppAccess` does that itself.
  */
-export function entryAppAccess(entryOf: AccessEntry, appId: SQLWrapper | string): SQL {
+function entryAppAccess(entryOf: AccessEntry, appId: SQLWrapper | string): SQL {
     return sql`(${entryOf.role} = 'administrator' or exists (select 1 from ${appGroups} as ${assignment}
-        where ${assignment.appId} = ${appId} and (${assignment.groupId} = ${ALL_MEMBERS.id}
+        where ${assignment.appId} = ${appId} and (${assignment.groupId} = ${allMembersId}
         or exists (select 1 from ${groupMembers} as ${listing} where ${listing.groupId} = ${assignment.groupId}
             and ${listing.email} = ${entryOf.email}))))`;
 }
@@ -43,19 +46,6 @@ export function entryAppAccess(entryOf: AccessEntry, appId: SQLWrapper | string)
 export function memberAppAccess(memberId: SQLWrapper | string, appId: SQLWrapper | string): SQL {
     return sql`exists (select 1 from ${allowList} as ${entry} where ${entry.memberId} = ${memberId}
         and ${entry.state} = 'active' and ${entryAppAccess({ role: entry.role, email: entry.email }, appId)})`;
-}
-
-/** Whether the member may access the app now; false when either does not exist. */
-export async function memberMayAccessApp(
-    context: ServerContext,
-    memberId: string,
-    appId: string,
-): Promise<boolean> {
-    const [row] = await context.persistence.db
-        .select({ id: apps.id })
-        .from(apps)
-        .where(and(eq(apps.id, appId), memberAppAccess(memberId, apps.id)));
-    return row !== undefined;
 }
 
 /** The rule over one reading of the database, for code that judges many members and apps at once. */

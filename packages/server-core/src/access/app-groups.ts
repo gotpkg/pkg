@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { auditStatement } from "../audit";
 import { type App, getApp } from "../catalog/apps";
@@ -10,7 +10,7 @@ import { ServerError } from "../errors";
 import { memberActor, requireAdministrator } from "../membership/authorization";
 import { commit, guard } from "../persistence/atomic";
 import type { AtomicStatement } from "../ports";
-import { existingGroupIds } from "./memberships";
+import { existingGroupIds, jsonValues } from "./memberships";
 import { ALL_MEMBERS } from "./rule";
 
 /**
@@ -84,11 +84,13 @@ export function assignGroups(
             ? [
                   guard(
                       db,
-                      sql`(select count(*) from ${groups} where ${inArray(groups.id, custom)}) = ${custom.length}`,
+                      sql`(select count(*) from ${groups} where ${groups.id} in ${jsonValues(custom)}) = ${custom.length}`,
                   ),
               ]
             : []),
-        db.insert(appGroups).values(groupIds.map(groupId => ({ appId, groupId }))),
+        db
+            .insert(appGroups)
+            .select(sql`select ${appId}, value from json_each(${JSON.stringify(groupIds)})`),
     ];
 }
 

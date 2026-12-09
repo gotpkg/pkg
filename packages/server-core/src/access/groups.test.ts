@@ -84,6 +84,9 @@ describe("groups", () => {
         expect(await code(createGroup(context, admin, { name: "ALL MEMBERS" }))).toBe(
             "group.name-taken",
         );
+        expect(await code(createGroup(context, admin, { name: "All-Members" }))).toBe(
+            "group.name-taken",
+        );
         expect(await code(createGroup(context, admin, { name: "   " }))).toBe("request.invalid");
         expect(await code(createGroup(context, admin, { name: "x".repeat(101) }))).toBe(
             "request.invalid",
@@ -232,6 +235,21 @@ describe("group members", () => {
         expect(listed.items.find(item => item.email === "jo@example.com")?.groups).toEqual([
             { id: friends.id, name: "Friends", builtIn: false },
         ]);
+    });
+
+    it("blames a deleted group only when one is gone", async () => {
+        const { context, admin } = await server();
+        const results = await Promise.allSettled([
+            putMember(context, admin, { email: "jo@example.com", delivery: "link" }),
+            putMember(context, admin, { email: "jo@example.com", delivery: "link" }),
+        ]);
+        const outcomes = results.map(result =>
+            result.status === "fulfilled"
+                ? "accepted"
+                : ((result.reason as { code?: string }).code ?? "error"),
+        );
+        expect(outcomes.filter(outcome => outcome !== "accepted")).toHaveLength(1);
+        expect(outcomes).not.toContain("group.unknown");
     });
 
     it("refuses unknown groups and All members when inviting or changing an address", async () => {

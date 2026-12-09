@@ -95,15 +95,7 @@ export {
     type UpdateCheckRequest,
     type UpdateRelease,
 } from "./updates/check";
-export {
-    ALL_MEMBERS,
-    entryAppAccess,
-    loadAppAccess,
-    memberAppAccess,
-    memberMayAccessApp,
-    type AccessEntry,
-    type AppAccess,
-} from "./access/rule";
+export { ALL_MEMBERS, loadAppAccess, memberAppAccess, type AppAccess } from "./access/rule";
 export type { GroupReference } from "./access/memberships";
 export {
     createGroup,

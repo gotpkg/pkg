@@ -12,13 +12,15 @@ import { notificationOutbox } from "../db/delivery";
 import { serveDownload } from "../downloads/downloads";
 import { createInstallationGrant } from "../downloads/grants";
 import { listMyInstallations, recordLaunchReport } from "../installations/installations";
+import { changeMember } from "../membership/members";
+import { removeMember } from "../membership/removal";
 import { drainNotifications } from "../notifications/drain";
 import { checkForUpdate, createUpdateGrant } from "../updates/check";
 import { authenticateUpdateCredential, issueUpdateCredential } from "../updates/credentials";
 import { setAppGroups } from "./app-groups";
 import { addGroupMember, removeGroupMember } from "./group-members";
 import { createGroup } from "./groups";
-import { ALL_MEMBERS, loadAppAccess, memberMayAccessApp } from "./rule";
+import { ALL_MEMBERS, loadAppAccess } from "./rule";
 
 const code = (promise: Promise<unknown>) =>
     promise.then(
@@ -129,9 +131,6 @@ describe("the app-access rule", () => {
                     expect(seen.sort()).toEqual(expected.sort());
                     for (const appId of assigned.keys()) {
                         const allowed = reference(viewer, appId);
-                        expect(await memberMayAccessApp(context, viewer.memberId, appId)).toBe(
-                            allowed,
-                        );
                         expect(access.mayAccess(viewer, appId)).toBe(allowed);
                         expect(await code(getApp(context, viewer, appId))).toBe(
                             allowed ? "accepted" : "app.not-found",
@@ -143,12 +142,26 @@ describe("the app-access rule", () => {
         );
     });
 
-    it("treats a member whose account is no longer active as having no access", async () => {
-        const { context, insider, receipt } = await restricted();
+    it("gives a member whose account is no longer active no access", async () => {
+        const { context, admin, insider, receipt } = await restricted();
+        await removeMember(context, admin, insider.email);
+        expect(await code(getApp(context, insider, receipt.app.id))).toBe("app.not-found");
         const access = await loadAppAccess(context);
+        expect(access.mayAccess(insider, receipt.app.id)).toBe(false);
         expect(access.mayAccess({ memberId: "mem_unknown" }, receipt.app.id)).toBe(false);
-        expect(await memberMayAccessApp(context, "mem_unknown", receipt.app.id)).toBe(false);
-        expect(await memberMayAccessApp(context, insider.memberId, "app_missing")).toBe(false);
+    });
+
+    it("takes administrator-only apps and their download links from a demoted administrator", async () => {
+        const context = await testContext({ uploadPartBytes: 4096 });
+        const owner = await seedMember(context, "owner@example.com", "administrator");
+        const helper = await seedMember(context, "helper@example.com", "administrator");
+        const receipt = await publishFixture(context, asPublisher(owner));
+        await setAppGroups(context, owner, receipt.app.id, []);
+        const grant = await createInstallationGrant(context, helper, receipt.artifact.id);
+        await changeMember(context, owner, helper.email, { role: "member" });
+        const demoted = { ...helper, role: "member" as const };
+        expect((await listApps(context, demoted, {})).items).toEqual([]);
+        expect(await code(download(context, tokenOf(grant.manifestUrl)))).toBe("download.revoked");
     });
 });
 

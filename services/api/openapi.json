@@ -4609,7 +4609,7 @@
                         "minLength": 1,
                         "maxLength": 100,
                         "pattern": "\\S",
-                        "description": "Trimmed. Refused with 409 group.name-taken when another group, All members included, has it without regard to case."
+                        "description": "Trimmed. Refused with 409 group.name-taken when another group, All members included, has it without regard to case, and for all-members, All members' ID."
                     },
                     "description": {
                         "type": [
@@ -4630,7 +4630,7 @@
                         "minLength": 1,
                         "maxLength": 100,
                         "pattern": "\\S",
-                        "description": "Trimmed. Refused with 409 group.name-taken when another group has it without regard to case."
+                        "description": "Trimmed. Refused with 409 group.name-taken when another group has it without regard to case, and for all-members, All members' ID."
                     },
                     "description": {
                         "type": [

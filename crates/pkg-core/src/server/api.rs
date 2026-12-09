@@ -551,7 +551,7 @@ pub(crate) struct GroupCreate {
     /// Trimmed; empty or null for none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) description: Option<Option<String>>,
-    /// Trimmed. Refused with 409 group.name-taken when another group, All members included, has it without regard to case.
+    /// Trimmed. Refused with 409 group.name-taken when another group, All members included, has it without regard to case, and for all-members, All members' ID.
     pub(crate) name: String,
 }
 

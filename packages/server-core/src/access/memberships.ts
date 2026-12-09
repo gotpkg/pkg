@@ -1,6 +1,6 @@
 // Which groups list an address, and which groups may download an app: the lookups that present
 // them and the statements that change them, shared by the members, groups and catalog operations.
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { asc, eq, type SQL, sql } from "drizzle-orm";
 
 import type { ServerContext } from "../context";
 import { appGroups, groupMembers, groups } from "../db/access";
@@ -89,7 +89,7 @@ export async function existingGroupIds(
         ? await context.persistence.db
               .select({ id: groups.id })
               .from(groups)
-              .where(inArray(groups.id, custom))
+              .where(sql`${groups.id} in ${jsonValues(custom)}`)
         : [];
     const missing = custom.filter(id => !found.some(row => row.id === id));
     if (missing.length > 0) {
@@ -107,11 +107,14 @@ export function addToGroups(
     groupIds: readonly string[],
 ): AtomicStatement[] {
     if (groupIds.length === 0) return [];
-    const addedAt = context.clock.now();
+    const addedAt = context.clock.now().getTime();
     return [
         context.persistence.db
             .insert(groupMembers)
-            .values(groupIds.map(groupId => ({ groupId, email, addedAt })))
+            .select(
+                // `where true` lets SQLite tell the upsert clause from a join's ON.
+                sql`select value, ${email}, ${addedAt} from json_each(${JSON.stringify(groupIds)}) where true`,
+            )
             .onConflictDoNothing(),
     ];
 }
@@ -135,4 +138,26 @@ export function memberDisabled(email: string): ServerError {
         "member.disabled",
         `${email}'s account is disabled, so it cannot join a group. Invite it again first.`,
     );
+}
+
+/**
+ * The IDs as a subquery over one bound JSON array, however many there are: D1 binds at most 100
+ * parameters to a statement.
+ */
+export function jsonValues(ids: readonly string[]): SQL {
+    return sql`(select value from json_each(${JSON.stringify(ids)}))`;
+}
+
+/** Whether a group among `groupIds` no longer exists. */
+export async function anyGroupMissing(
+    context: ServerContext,
+    groupIds: readonly string[],
+): Promise<boolean> {
+    const custom = groupIds.filter(id => id !== ALL_MEMBERS.id);
+    if (custom.length === 0) return false;
+    const found = await context.persistence.db
+        .select({ id: groups.id })
+        .from(groups)
+        .where(sql`${groups.id} in ${jsonValues(custom)}`);
+    return found.length < new Set(custom).size;
 }

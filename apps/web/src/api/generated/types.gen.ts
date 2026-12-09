@@ -404,7 +404,7 @@ export type GroupPage = {
  */
 export type GroupCreate = {
     /**
-     * Trimmed. Refused with 409 group.name-taken when another group, All members included, has it without regard to case.
+     * Trimmed. Refused with 409 group.name-taken when another group, All members included, has it without regard to case, and for all-members, All members' ID.
      */
     name: string;
     /**
@@ -418,7 +418,7 @@ export type GroupCreate = {
  */
 export type GroupPatch = {
     /**
-     * Trimmed. Refused with 409 group.name-taken when another group has it without regard to case.
+     * Trimmed. Refused with 409 group.name-taken when another group has it without regard to case, and for all-members, All members' ID.
      */
     name?: string;
     /**

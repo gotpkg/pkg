@@ -175,6 +175,36 @@ export function groupCases(open: OpenServer): void {
             expect(await unknown.json()).toMatchObject({ code: "group.unknown" });
         });
 
+        it("accepts as many groups in one request as the document allows", async () => {
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const member = await server.member(admin, "many@example.test");
+            const groupIds: string[] = [];
+            for (let index = 0; index < 100; index++) {
+                groupIds.push((await createGroup(admin, `Group ${index}`)).id);
+            }
+            const address = encodeURIComponent(member.email);
+            const replaced = await admin.browser.patch(`/api/members/${address}`, { groupIds });
+            expect(replaced.status).toBe(200);
+            const invited = await admin.browser.put("/api/members/new%40example.test", {
+                delivery: "link",
+                groupIds,
+            });
+            expect(invited.status).toBe(200);
+            const boxie = await publish(admin.browser);
+            const assigned = await admin.browser.put(`/api/apps/${boxie.app.id}/groups`, {
+                groupIds,
+            });
+            expect(assigned.status).toBe(200);
+            expect((await json<App>(assigned)).groups).toHaveLength(100);
+            const fresh = await publish(
+                admin.browser,
+                { bundleId: "com.example.fresh", name: "Fresh" },
+                { groupIds },
+            );
+            expect(fresh.outcome).toBe("published");
+        });
+
         it("keeps All members on pkg and lets only new apps choose groups when published", async () => {
             const server = await open();
             const admin = await server.bootstrapAdministrator();

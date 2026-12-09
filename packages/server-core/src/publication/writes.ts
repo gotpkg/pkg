@@ -96,7 +96,17 @@ export async function publishNew(
                   createdAt: now,
                   updatedAt: now,
               }),
-        ...(decision.app ? [] : assignGroups(context, appId, decision.groupIds)),
+        ...(decision.app
+            ? []
+            : [
+                  ...assignGroups(context, appId, decision.groupIds),
+                  auditStatement(context, {
+                      action: "app.groups-changed",
+                      actor: publisherActor(publisher),
+                      subject: appId,
+                      details: { groupIds: decision.groupIds, previous: [] },
+                  }),
+              ]),
         db.insert(artifacts).values(
             artifactValues(publisher, upload, inspection, input, decision, {
                 appId,
