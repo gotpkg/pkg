@@ -119,6 +119,7 @@ public final class AppDetailModel {
         switch error {
         case ServerAPIError.offline: .offline
         case ServerAPIError.sessionEnded: .sessionEnded
+        case ServerAPIError.unexpectedResponse: .incompatible
         case let error as ServerAPIError
         where error.code == "artifact.withdrawn" || error.code == "artifact.expired"
             || error.code == "artifact.not-found":

@@ -105,6 +105,16 @@ struct HandoffTests {
         #expect(handoff.opened.isEmpty)
         #expect(model.handoff == .failed(artifactID: artifact.id, .offline))
     }
+
+    @Test("an answer pkg doesn't understand fails as incompatible, not as the error's type")
+    func incompatible() async {
+        api.fail(.requestInstallation, with: .unexpectedResponse("a missing field"))
+        let model = model()
+        await model.install(artifact)
+
+        #expect(handoff.opened.isEmpty)
+        #expect(model.handoff == .failed(artifactID: artifact.id, .incompatible))
+    }
 }
 
 @MainActor
@@ -131,6 +141,12 @@ struct CatalogTests {
         model.refresh()
         await wait { model.status == .failed(.offline) }
         #expect(model.apps.map(\.id) == ["a", "b"])
+
+        // An answer this pkg doesn't understand, such as from a newer server, says so rather
+        // than showing the error's type.
+        api.fail(.apps, with: .unexpectedResponse("a missing field"))
+        model.refresh()
+        await wait { model.status == .failed(.incompatible) }
     }
 }
 

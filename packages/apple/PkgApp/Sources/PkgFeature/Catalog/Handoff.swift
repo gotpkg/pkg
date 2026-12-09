@@ -27,5 +27,7 @@ public enum HandoffFailure: Equatable, Sendable {
     case buildUnavailable
     case offline
     case sessionEnded
+    /// The server's answer didn't match what this version of pkg understands.
+    case incompatible
     case failed(String)
 }

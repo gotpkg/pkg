@@ -65,6 +65,7 @@ public enum PkgCopy {
         case .offline: "pkg couldn't reach the server. Check your connection and try again."
         case .notFound: "The server no longer offers this."
         case .sessionEnded: "Sign in again to continue."
+        case .incompatible: incompatible
         case .refused(_, let detail): detail.isEmpty ? "The server refused the request." : detail
         case .failed(let message): message
         }
@@ -96,10 +97,17 @@ public enum PkgCopy {
             "pkg couldn't reach the server. Check your connection and try again."
         case .sessionEnded:
             "Sign in again to request installation."
+        case .incompatible:
+            incompatible
         case .failed(let message):
             message
         }
     }
+
+    /// An answer from the server that this pkg doesn't understand, usually because one of them
+    /// is newer than the other.
+    static let incompatible =
+        "pkg didn't understand the server's answer. Install the newest pkg from the server's website, then try again."
 
     public static let requested =
         "Installation requested. Confirm in the iOS prompt, then watch the Home Screen. If iOS says it can't install the app, request it again; if it still can't, this iPhone is probably not in the build's provisioning profile."
