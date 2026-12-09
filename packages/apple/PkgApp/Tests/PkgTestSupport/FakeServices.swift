@@ -83,6 +83,8 @@ public final class FakeTokenEndpoint: OAuthTokenEndpoint {
 public final class FakeWebAuthentication: WebAuthenticating {
     public private(set) var openedURLs: [URL] = []
     public private(set) var cancellations = 0
+    /// Runs as the browser opens, where `ASWebAuthenticationSession` would present itself.
+    public var whenOpened: (@MainActor () -> Void)?
     private var continuation: CheckedContinuation<URL, any Error>?
 
     public init() {}
@@ -91,6 +93,7 @@ public final class FakeWebAuthentication: WebAuthenticating {
 
     public func authenticate(at url: URL) async throws -> URL {
         openedURLs.append(url)
+        whenOpened?()
         return try await withCheckedThrowingContinuation { continuation = $0 }
     }
 

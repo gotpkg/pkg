@@ -137,7 +137,7 @@ struct Screen {
             ?? root.topmostViewController.view.flatMap { Self.find(identifier, in: $0) } as? View
     }
 
-    private static func find(_ identifier: String, in view: UIView) -> UIView? {
+    static func find(_ identifier: String, in view: UIView) -> UIView? {
         if view.accessibilityIdentifier == identifier { return view }
         for subview in view.subviews {
             if let found = find(identifier, in: subview) { return found }
@@ -181,6 +181,34 @@ struct NavigationTests {
         screen.browser.complete(with: Fixtures.callback(answering: pending))
         await wait { screen.find("root.signedIn") != nil }
         #expect(screen.find("root.signedIn") != nil)
+    }
+
+    @Test("a connection link's sheet is gone before sign-in opens its browser over pkg")
+    func linkThenSignIn() async throws {
+        let screen = try Screen()
+        await wait { screen.find("root.connect") != nil }
+        await screen.session.handle(
+            URL(string: "pkg-server://connect?origin=https%3A%2F%2Fserver.example&protocol=1")!
+        )
+        await wait { screen.root.presentedViewController?.isBeingPresented == false }
+        let sheet = try #require(screen.root.presentedViewController?.view)
+        await wait {
+            (Screen.find("connect.serverHost", in: sheet) as? UILabel)?.text == "server.example"
+        }
+        var openedOverSheet: Bool?
+        screen.browser.whenOpened = {
+            openedOverSheet =
+                screen.root.presentedViewController != nil
+                || screen.root.transitionCoordinator != nil
+        }
+        try #require(Screen.find("connect.confirm", in: sheet) as? UIButton).sendActions(
+            for: .primaryActionTriggered
+        )
+
+        // ASWebAuthenticationSession can't present while the sheet is still leaving, and then
+        // never calls back: sign-in would wait forever.
+        await wait { screen.browser.isOpen }
+        #expect(openedOverSheet == false)
     }
 
     @Test("an address pkg cannot reach is explained on the connect screen")

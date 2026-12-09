@@ -137,7 +137,11 @@ final class ConnectViewController: UIViewController {
         let model = model
         confirmButton.isEnabled = false
         Task { [weak self] in
-            if self?.isModal == true { self?.dismiss(animated: true) }
+            // Sign-in presents its browser over pkg's window, which it can't do while this sheet
+            // is still leaving; it would then wait forever for a callback.
+            if let self, isModal {
+                await withCheckedContinuation { gone in dismiss(animated: true) { gone.resume() } }
+            }
             await model.confirm()
         }
     }
