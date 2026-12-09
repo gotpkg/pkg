@@ -85,12 +85,15 @@ public enum ConnectFailure: Equatable, Sendable {
     case unreachable
     /// The server answered, but pkg will not connect to it.
     case refused(DiscoveryError)
+    /// Something answered at the address, but not as a pkg server pkg understands.
+    case notAServer
     case failed(String)
 
     init(_ error: any Error) {
         switch error {
         case let error as DiscoveryError: self = .refused(error)
         case ServerAPIError.offline: self = .unreachable
+        case ServerAPIError.unexpectedResponse: self = .notAServer
         default: self = .failed(error.localizedDescription)
         }
     }

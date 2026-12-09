@@ -142,6 +142,7 @@ test("a member signs in with an emailed link and lands where they were going", a
 });
 
 test("a member resets a forgotten password from an emailed link", async ({
+    page,
     browser,
     harness,
     baseURL,
@@ -173,6 +174,23 @@ test("a member resets a forgotten password from an emailed link", async ({
     await expect(member.getByRole("alert")).toHaveCount(0);
 
     await signInWithPassword(member);
+
+    // A link opened where another member is signed in still says the password changed, and
+    // that member stays signed in.
+    const again = await mailCount(harness, MEMBER);
+    await member.context().clearCookies();
+    await member.goto("/sign-in?step=forgot");
+    await form.getByLabel("Your email address").fill(MEMBER);
+    await form.getByRole("button", { name: "Email me a reset link" }).click();
+    await expect(form.getByRole("status")).toContainText("a reset link is on its way");
+    await page.goto(linkIn(await waitForMail(harness, MEMBER, again), baseURL!));
+    await page.getByLabel("New password", { exact: true }).fill(PASSWORD);
+    await page.getByLabel("Repeat the new password").fill(PASSWORD);
+    await page.getByRole("button", { name: "Change password" }).click();
+    await expect(page).toHaveURL("/sign-in");
+    await expect(page.getByRole("status").filter({ hasText: "Password changed" })).toBeVisible();
+    await page.goto("/sign-in");
+    await expect(page).toHaveURL("/");
     await member.context().close();
 });
 

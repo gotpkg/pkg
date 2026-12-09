@@ -81,6 +81,8 @@ public enum PkgCopy {
         case .refused(.unsupportedProtocol): "That server needs a newer version of pkg."
         case .refused(.clientMismatch), .refused(.foreignEndpoint):
             "That server isn't set up for pkg's sign-in."
+        case .notAServer:
+            "That address doesn't answer as a pkg server. Check it, or install the newest pkg from the server's website."
         case .failed(let message): message
         }
     }

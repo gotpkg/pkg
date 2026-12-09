@@ -30,15 +30,6 @@ const authorization = isAuthorizationRequest(search);
 // each sign-in from the page carries it, so signing in continues the authorization.
 const oauthQuery = authorization ? { oauth_query: search.slice(1) } : {};
 
-if (
-    Astro.request.method === "GET" &&
-    Astro.locals.member !== null &&
-    query.get("reauthenticate") !== "true" &&
-    !authorization
-) {
-    return Astro.redirect(target, 303);
-}
-
 // What a form here or on the reset page did reaches this page after a redirect, so reloading it
 // never sends another link, which would make the first one stop working.
 const Sent = z.union([
@@ -50,6 +41,18 @@ const sent =
     Astro.request.method === "GET"
         ? Sent.safeParse(takeFlash(Astro.cookies, "/sign-in", "sent")).data
         : undefined;
+
+// A signed-in member has nothing to do here, unless the page is saying what happened: a password
+// reset for another account leaves the browser's own session in place.
+if (
+    Astro.request.method === "GET" &&
+    Astro.locals.member !== null &&
+    query.get("reauthenticate") !== "true" &&
+    !authorization &&
+    sent === undefined
+) {
+    return Astro.redirect(target, 303);
+}
 
 let step: Step = query.get("step") === "forgot" ? "forgot" : "password";
 let email = "";

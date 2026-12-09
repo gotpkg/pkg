@@ -150,6 +150,20 @@ struct ConnectionLinkHandlingTests {
         #expect(harness.session.notice == .linkRefused(.unexpectedParameter("token")))
         #expect(harness.session.linkRequest == nil)
     }
+
+    @Test(
+        "an address that answers but not as a pkg server is explained, not shown as an error type"
+    )
+    func notAServer() async {
+        let harness = SessionHarness()
+        let model = ConnectModel(
+            session: harness.session,
+            discovery: StubDiscovery(failure: ServerAPIError.unexpectedResponse("an HTML page")),
+            origin: Fixtures.origin("www.example")
+        )
+        await wait { model.status == .failed(.notAServer) }
+        #expect(model.status == .failed(.notAServer))
+    }
 }
 
 @MainActor
