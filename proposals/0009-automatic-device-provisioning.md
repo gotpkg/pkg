@@ -3,7 +3,7 @@ id: proposal.0009
 title: Automatic Device Provisioning and Local Re-Signing
 authors: [Mark Malstrom]
 status: awaiting-implementation
-pull-request: https://github.com/gotpkg/pkg/pull/21
+pull-request: https://github.com/gotpkg/pkg/pull/22
 issues: []
 supersedes: []
 ---
