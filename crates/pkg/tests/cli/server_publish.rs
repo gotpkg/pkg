@@ -335,6 +335,34 @@ fn a_failing_tool_is_build_failed_and_leaves_the_server_unchanged() {
 }
 
 #[test]
+fn a_macro_xcode_has_not_enabled_is_named_with_how_to_trust_it() {
+    let fixture = Fixture::seeded();
+    let refusal = "error: Macro \"StateMachineMacros\" from package \"StateMachine\" must be \
+                   enabled before it can be used";
+    std::fs::write(
+        fixture.path("tools/fail-archive"),
+        format!("{refusal}\n** ARCHIVE FAILED **\n"),
+    )
+    .unwrap();
+    let cause = "failed: Xcode has not enabled the macro StateMachineMacros from package \
+                 StateMachine on this Mac";
+    let hint = "Open the project in Xcode on this Mac, build it once, and choose Trust & Enable \
+                for each macro; then run the same command again";
+
+    let outcome = fixture.json(&["server", "publish"]);
+    let error = outcome.assert_failed(6, "BUILD_FAILED");
+    assert!(error["message"].as_str().unwrap().ends_with(cause), "{error}");
+    assert_eq!(error["suggestions"], serde_json::json!([hint]), "{error}");
+    assert!(outcome.stderr.contains(refusal), "Xcode's own output reaches stderr");
+
+    let outcome = fixture.run(&["server", "publish"]);
+    assert_eq!(outcome.status, 6, "{}", outcome.stderr);
+    assert!(outcome.stderr.contains(&format!("{cause}\nhint: {hint}\n")), "{}", outcome.stderr);
+    assert!(calls(&fixture, "xcodebuild -exportArchive").is_empty());
+    assert!(fixture.server().requests_to("POST", "/api/uploads").is_empty());
+}
+
+#[test]
 fn without_xcodebuild_building_is_a_precondition_and_ipa_remains_available() {
     let fixture = Fixture::seeded();
     let path = Some(OsStr::new("/nowhere"));

@@ -31,7 +31,8 @@ pub(crate) const PROJECT: &str =
 /// A stand-in for xcodebuild. It logs each call and its environment, answers
 /// `-showBuildSettings` from `build-settings.json`, and archives and exports the fixture app the
 /// fake server's `/_fixture/` routes build at the build number pkg passes, or the one in
-/// `archived-build`. A file `fail-<action>` makes that action fail.
+/// `archived-build`. A file `fail-<action>` makes that action fail, printing the file's contents
+/// as Xcode's output when it has any.
 const XCODEBUILD: &str = r#"#!/bin/sh
 tools='@TOOLS@'
 fixtures='@SERVER@/_fixture'
@@ -39,7 +40,10 @@ curl='@CURL@'
 printf 'xcodebuild %s\n' "$*" >> "$tools/calls"
 { echo "== xcodebuild $1"; env; } >> "$tools/env"
 action=$1
-if [ -f "$tools/fail-$action" ]; then echo "xcodebuild: $action failed" >&2; exit 65; fi
+if [ -f "$tools/fail-$action" ]; then
+  if [ -s "$tools/fail-$action" ]; then cat "$tools/fail-$action" >&2; else echo "xcodebuild: $action failed" >&2; fi
+  exit 65
+fi
 while [ $# -gt 0 ]; do
   case "$1" in
     -archivePath) archive=$2; shift;;

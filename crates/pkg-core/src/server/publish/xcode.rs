@@ -82,21 +82,7 @@ impl<'a> Tools<'a> {
         if status.success() {
             return Ok(stdout);
         }
-        let combined = format!("{stdout}\n{stderr}");
-        let lines: Vec<&str> = combined.lines().filter(|line| !line.trim().is_empty()).collect();
-        let tail = lines[lines.len().saturating_sub(OUTPUT_LINES)..]
-            .iter()
-            .map(|line| (*line).to_string())
-            .collect();
-        Err(Error::new(ErrorKind::BuildFailed, format!("{command_line} failed")).with_details(
-            ErrorDetails {
-                command: Some(command_line),
-                status: Some(status.code()),
-                output: Some(tail),
-                output_streamed: true,
-                ..Default::default()
-            },
-        ))
+        Err(failed(command_line, status.code(), &format!("{stdout}\n{stderr}")))
     }
 
     /// Runs `program` and reports only whether it succeeded, its output passed on as progress.
@@ -117,6 +103,63 @@ fn describe(program: &Path, arguments: &[OsString]) -> String {
         .chain(arguments.iter().map(|argument| argument.to_string_lossy().into_owned()))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// `BuildFailed` for a tool that exited with `status`, keeping the last lines of its output. When
+/// Xcode refused a package macro nobody trusted on this Mac, the error names each macro and says
+/// how to trust it; the whole output is searched, since the refusal may come long before the end.
+fn failed(command_line: String, status: Option<i32>, output: &str) -> Error {
+    let lines: Vec<&str> = output.lines().filter(|line| !line.trim().is_empty()).collect();
+    let tail = lines[lines.len().saturating_sub(OUTPUT_LINES)..]
+        .iter()
+        .map(|line| (*line).to_string())
+        .collect();
+    let untrusted = untrusted_macros(output);
+    let message = match name_macros(&untrusted) {
+        None => format!("{command_line} failed"),
+        Some(macros) => {
+            format!("{command_line} failed: Xcode has not enabled {macros} on this Mac")
+        }
+    };
+    let error = Error::new(ErrorKind::BuildFailed, message).with_details(ErrorDetails {
+        command: Some(command_line),
+        status: Some(status),
+        output: Some(tail),
+        output_streamed: true,
+        ..Default::default()
+    });
+    if untrusted.is_empty() { error } else { error.recover(Recovery::TrustMacros) }
+}
+
+/// Each macro and its package that Xcode would not run, once each in the order Xcode named them,
+/// from its `Macro "<name>" from package "<package>" must be enabled before it can be used`.
+fn untrusted_macros(output: &str) -> Vec<(&str, &str)> {
+    let mut found = Vec::new();
+    for line in output.lines() {
+        let refused = line.split_once("Macro \"").and_then(|(_, rest)| {
+            let (name, rest) = rest.split_once("\" from package \"")?;
+            let (package, rest) = rest.split_once('"')?;
+            rest.trim_start()
+                .starts_with("must be enabled before it can be used")
+                .then_some((name, package))
+        });
+        if let Some(refused) = refused
+            && !found.contains(&refused)
+        {
+            found.push(refused);
+        }
+    }
+    found
+}
+
+/// "the macro A from package P", or "the macros A from package P, B from package Q and …".
+fn name_macros(macros: &[(&str, &str)]) -> Option<String> {
+    let named: Vec<String> =
+        macros.iter().map(|(name, package)| format!("{name} from package {package}")).collect();
+    match named.split_last()? {
+        (only, []) => Some(format!("the macro {only}")),
+        (last, rest) => Some(format!("the macros {} and {last}", rest.join(", "))),
+    }
 }
 
 fn words(words: &[&str]) -> Vec<OsString> {
@@ -390,5 +433,57 @@ mod tests {
         assert_eq!(settings.version.as_deref(), Some("1.2"));
         assert!(settings.uses_icloud);
         assert_eq!(read_build_settings("not json"), BuildSettings::default());
+    }
+
+    /// Xcode's refusal of a macro, as `xcodebuild archive` prints it for one target.
+    fn refusal(name: &str, package: &str, target: &str) -> String {
+        format!(
+            "/work/Boxie/Boxie.xcodeproj: error: Macro \"{name}\" from package \"{package}\" must be enabled before it can be used (in target '{target}' from project 'Boxie')"
+        )
+    }
+
+    #[test]
+    fn an_untrusted_macro_is_named_with_how_to_trust_it_even_before_the_tail() {
+        let mut output = vec![refusal("StateMachineMacros", "StateMachine", "Boxie")];
+        output.extend((1..=OUTPUT_LINES).map(|line| format!("note: line {line}")));
+        let error = failed("xcodebuild archive".into(), Some(65), &output.join("\n"));
+        assert_eq!(error.kind, ErrorKind::BuildFailed);
+        assert_eq!(
+            error.message,
+            "xcodebuild archive failed: Xcode has not enabled the macro StateMachineMacros from package StateMachine on this Mac"
+        );
+        assert_eq!(error.recovery, [Recovery::TrustMacros]);
+        assert_eq!(error.details.output.as_deref(), Some(&output[1..]), "the same tail as before");
+        assert_eq!(error.details.status, Some(Some(65)));
+    }
+
+    #[test]
+    fn several_untrusted_macros_are_each_named_once() {
+        let output = [
+            refusal("StateMachineMacros", "StateMachine", "Boxie"),
+            refusal("CasePathsMacros", "swift-case-paths", "Boxie"),
+            refusal("StateMachineMacros", "StateMachine", "BoxieWidget"),
+            "** ARCHIVE FAILED **".into(),
+        ];
+        let error = failed("xcodebuild archive".into(), Some(65), &output.join("\n"));
+        assert_eq!(
+            error.message,
+            "xcodebuild archive failed: Xcode has not enabled the macros StateMachineMacros from package StateMachine and CasePathsMacros from package swift-case-paths on this Mac"
+        );
+        assert_eq!(error.recovery, [Recovery::TrustMacros]);
+    }
+
+    #[test]
+    fn other_build_failures_keep_the_plain_message() {
+        let output = "error: Signing for \"Boxie\" requires a development team.\n\
+                      warning: Macro \"StateMachineMacros\" from package \"StateMachine\" is deprecated\n\
+                      ** ARCHIVE FAILED **";
+        let error = failed("xcodebuild archive".into(), Some(65), output);
+        assert_eq!(error.message, "xcodebuild archive failed");
+        assert!(error.recovery.is_empty());
+        assert_eq!(
+            error.details.output.as_deref(),
+            Some(&output.lines().map(str::to_string).collect::<Vec<_>>()[..])
+        );
     }
 }

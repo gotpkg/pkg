@@ -46,6 +46,25 @@ pkg builds exactly what the file says. It never picks among several schemes, run
 
 `export-method = "ad-hoc"` uses Xcode's ad hoc export: a distribution certificate and an ad hoc profile, which also lists registered devices. Ad hoc builds use Apple's production push environment. Either kind installs only on devices in its profile, and either expires on its profile's date.
 
+### Get Xcode ready on the Mac that builds
+
+pkg archives with `xcodebuild`, so the project must build on that Mac the way it does in Xcode. The only build settings pkg sets are the team and the build number; everything else, signing included, comes from the project.
+
+Xcode runs a Swift package's macros only after you trust them on that Mac. Open the project in Xcode, build it once, and choose Trust & Enable for each macro Xcode asks about. Until you do, publishing stops with `BUILD_FAILED`, names each macro and its package, and says how to trust them. pkg never skips Xcode's macro validation: whether a package's code runs on your Mac is your decision.
+
+A project that turns off signing for everyday builds, for example with `CODE_SIGN_STYLE = Manual` and `CODE_SIGN_IDENTITY = -`, archives unsigned, and pkg cannot publish the result. Instead of changing the project, supply signing overrides. pkg runs `xcodebuild` with your environment, so `XCODE_XCCONFIG_FILE` can name a file of build settings that override the project's, such as this `Signing.xcconfig`:
+
+```text
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = Apple Development
+```
+
+```sh
+XCODE_XCCONFIG_FILE="$PWD/Signing.xcconfig" pkg server publish
+```
+
+Leave `DEVELOPMENT_TEAM` and `CURRENT_PROJECT_VERSION` out of that file: its settings override even the ones pkg passes on the command line.
+
 ### Preview, then publish
 
 ```sh

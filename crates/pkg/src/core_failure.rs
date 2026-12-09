@@ -133,5 +133,9 @@ fn hint(recovery: Recovery) -> String {
         Recovery::InstallXcode => format!(
             "Install Xcode, or publish an IPA built elsewhere: {NAME} server publish --ipa <path>"
         ),
+        Recovery::TrustMacros => "Open the project in Xcode on this Mac, build it once, and \
+                                  choose Trust & Enable for each macro; then run the same \
+                                  command again"
+            .into(),
     }
 }

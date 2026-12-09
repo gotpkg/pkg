@@ -189,6 +189,8 @@ pub enum Recovery {
     SetICloudEnvironment,
     /// Install Xcode, or publish an IPA built elsewhere.
     InstallXcode,
+    /// Trust the project's package macros in Xcode on this Mac, then run the command again.
+    TrustMacros,
 }
 
 impl Error {

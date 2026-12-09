@@ -140,7 +140,9 @@
 //! directory, overridden field by field by the request). Building runs the configured `prepare`
 //! argv, `xcodebuild archive` with `DEVELOPMENT_TEAM` and `CURRENT_PROJECT_VERSION`, and
 //! `xcodebuild -exportArchive`, passing `-allowProvisioningUpdates` only when the request asks;
-//! it writes archives under `Settings::cache_dir` and never edits project files. Every IPA is
+//! it writes archives under `Settings::cache_dir` and never edits project files. It never skips
+//! Xcode's macro validation: a build Xcode refuses because a package macro isn't trusted on this
+//! Mac fails with `BuildFailed`, names the macros, and carries `Recovery::TrustMacros`. Every IPA is
 //! inspected in Rust (ZIP bounds and paths, binary or XML `Info.plist`, the CMS-wrapped provisioning
 //! profile, the executable's signed entitlements, the app icon converted from Apple's CgBI PNG),
 //! and verified with `codesign` and `security` when they are on the child environment's `PATH`;

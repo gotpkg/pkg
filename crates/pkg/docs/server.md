@@ -81,6 +81,10 @@ prepare = ["tuist", "generate", "--no-open"] # optional program and arguments, r
 
 Xcode's own output goes to stderr. Only `--allow-provisioning-updates` passes `-allowProvisioningUpdates` to `xcodebuild`, letting Xcode create or update provisioning profiles; pkg never registers devices. A failing tool stops the publish with `BUILD_FAILED` and leaves the server unchanged. Building needs `xcodebuild` on `PATH`; without it, publishing from Xcode fails with `PRECONDITION_FAILED` and `--ipa` remains available.
 
+The tools run with pkg's own environment, less `PKG_SERVER_TOKEN`, in the current directory. The only build settings pkg passes are `DEVELOPMENT_TEAM` and `CURRENT_PROJECT_VERSION`; signing otherwise follows the project, so a project that signs everyday builds with `CODE_SIGN_IDENTITY = -` archives unsigned unless the environment supplies overrides, such as an `XCODE_XCCONFIG_FILE`, whose settings take precedence over the project's and over pkg's.
+
+Xcode runs a Swift package's macros only once they are trusted on the Mac that builds. When `xcodebuild` refuses one (`Macro "<name>" from package "<package>" must be enabled before it can be used`), the `BUILD_FAILED` error names every macro and package it refused, wherever the refusal appears in Xcode's output, and suggests opening the project in Xcode, building once, and choosing Trust & Enable for each macro. pkg never passes `-skipMacroValidation`.
+
 ### Build numbers
 
 Building from Xcode sets the build number to the current Unix time in seconds, or to one more than the first part of the newest build the server has published for the app when that is larger. `--build-number <n>` uses `n` instead and is refused with `PRECONDITION_FAILED` unless the release would be newer than the newest one published. The marketing version is the project's. An existing IPA keeps its own version and build and is refused the same way when they are not newer.
