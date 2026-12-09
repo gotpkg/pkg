@@ -12,7 +12,7 @@ final class SignInViewController: UIViewController {
     private let spinner = UIActivityIndicatorView(style: .medium).configure {
         $0.accessibilityIdentifier = "signIn.progress"
     }
-    private lazy var signInButton = Controls.button("Sign In", identifier: "signIn.button") {
+    private lazy var signInButton = Controls.primaryButton("Sign In", identifier: "signIn.button") {
         [session] in session.signIn()
     }
 
@@ -30,29 +30,55 @@ final class SignInViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = Palette.background
         view.accessibilityIdentifier = "root.signIn"
         let session = session
-        let stack = UIStackView(axis: .vertical, spacing: Spacing.relaxed) {
-            Controls.label(.largeTitle, identifier: "signIn.server").configure {
+        let server = UIStackView(axis: .vertical, spacing: Spacing.tight) {
+            UILabel().configure {
+                $0.text = "SIGN IN TO"
+                $0.font = Typography.eyebrow(13)
+                $0.adjustsFontForContentSizeCategory = true
+                $0.textColor = Palette.secondaryLabel
+            }
+            Controls.displayLabel(34, identifier: "signIn.server").configure {
                 $0.text = connection.origin.host
+                $0.numberOfLines = 1
+                $0.adjustsFontSizeToFitWidth = true
+                $0.minimumScaleFactor = 0.55
             }
-            Controls.label(.body, color: .secondaryLabel, identifier: "signIn.origin").configure {
-                $0.text = connection.origin.description
+            Controls.label(.subheadline, color: Palette.secondaryLabel, identifier: "signIn.origin")
+                .configure { $0.text = connection.origin.description }
+        }.configure {
+            $0.backgroundColor = Palette.surface
+            $0.layer.cornerRadius = 24
+            $0.layer.cornerCurve = .continuous
+            $0.isLayoutMarginsRelativeArrangement = true
+            $0.directionalLayoutMargins = NSDirectionalEdgeInsets(
+                top: 20,
+                leading: 20,
+                bottom: 22,
+                trailing: 20
+            )
+        }
+        let stack = UIStackView(axis: .vertical, spacing: Spacing.relaxed) {
+            UIStackView(axis: .vertical, alignment: .leading, spacing: 0) {
+                Controls.wordmark(height: 58)
             }
-            Controls.label(.footnote, color: .secondaryLabel).configure {
+            server
+            Controls.label(.subheadline, color: Palette.secondaryLabel).configure {
                 $0.text =
                     "You sign in on the server's own page with a passkey, an emailed sign-in link, or your password and authenticator code."
             }
-            signInButton
             spinner
-            Controls.button(
-                "Use a Different Server",
-                style: .borderless(),
-                identifier: "signIn.forget"
-            ) { Task { await session.forgetServer() } }
         }
-        Controls.scrollingStack(in: self, stack: stack)
+        stack.setCustomSpacing(28, after: stack.arrangedSubviews[0])
+        let actions = UIStackView(axis: .vertical, spacing: Spacing.standard) {
+            signInButton
+            Controls.plainButton("Use a Different Server", identifier: "signIn.forget") {
+                Task { await session.forgetServer() }
+            }
+        }
+        Controls.scrollingStack(in: self, stack: stack, footer: actions)
     }
 
     override func updateProperties() {

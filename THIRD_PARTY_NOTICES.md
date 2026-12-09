@@ -4861,9 +4861,9 @@ Used by: swift-collections 1.7.7.
     otherwise be required by Sections 4(a), 4(b) and 4(d) of the License.
 ```
 
-## Fonts on the websites
+## Fonts on the websites and in the pkg iOS app
 
-The website at gotpkg.dev and every pkg server's website serve the Barlow and JetBrains Mono typefaces from the Fontsource packages `@fontsource/barlow` 5.3.0 and `@fontsource-variable/jetbrains-mono` 5.3.0, both under the SIL Open Font License, Version 1.1. The `server` image carries the font files with the website's other browser assets.
+The website at gotpkg.dev and every pkg server's website serve the Barlow and JetBrains Mono typefaces from the Fontsource packages `@fontsource/barlow` 5.3.0 and `@fontsource-variable/jetbrains-mono` 5.3.0, both under the SIL Open Font License, Version 1.1. The `server` image carries the font files with the website's other browser assets. The pkg iOS app bundles Barlow's SemiBold, Bold and ExtraBold Italic styles under the same license.
 
 ### Barlow
 

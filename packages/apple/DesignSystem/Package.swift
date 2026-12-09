@@ -2,8 +2,8 @@
 
 import PackageDescription
 
-// Shared spacing for SwiftUI content and the native UIKit views around it. It imports nothing
-// beyond UIKit's geometry types, so every target can depend on it.
+// pkg's look, shared by SwiftUI content and the native UIKit views around it: spacing, the brand
+// palette, Barlow for display type, and the wordmark.
 let package = Package(
     name: "DesignSystem",
     platforms: [.iOS(.v27)],
@@ -11,7 +11,11 @@ let package = Package(
         .library(name: "DesignSystem", targets: ["DesignSystem"])
     ],
     targets: [
-        .target(name: "DesignSystem", swiftSettings: [.treatAllWarnings(as: .error)])
+        .target(
+            name: "DesignSystem",
+            resources: [.process("Resources")],
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        )
     ],
     swiftLanguageModes: [.v6]
 )

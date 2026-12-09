@@ -7,49 +7,43 @@ import PkgFeature
 import SwiftUI
 import UIKit
 
-/// The member's profile, notifications, pkg's own updates, the server connection, and pkg's
-/// acknowledgements.
-final class AccountViewController: UIViewController {
+/// The member's account, as a sheet from their avatar: profile, notifications, pkg's own
+/// updates, the server connection, and pkg's acknowledgements.
+final class AccountViewController: UIViewController, UICollectionViewDelegate {
+    private enum Section: Hashable {
+        case profile
+        case notifications
+        case pkg
+        case server
+        case about
+    }
+
+    private enum Item: Hashable {
+        case profile
+        case notifications
+        case openSettings
+        case selfUpdate
+        case server
+        case switchServer
+        case signOut
+        case acknowledgements
+    }
+
     private let scope: SignedInScope
     private let session: ServerSession
     private let dependencies: RootViewController.Dependencies
     private let photos: ProfilePhotoFlow
     private var profile: ProfileModel { scope.profile }
     private var notifications: NotificationsModel { scope.notifications }
-
-    private let avatar: UIHostingController<MemberAvatar>
-    private let nameLabel = Controls.label(.title2, identifier: "account.name")
-    private let emailLabel = Controls.label(.subheadline, color: .secondaryLabel)
-    private let profileStatus = Controls.label(
-        .footnote,
-        color: .systemRed,
-        identifier: "account.profileStatus"
+    private lazy var collectionView = UICollectionView(
+        frame: .zero,
+        collectionViewLayout: makeLayout()
     )
+    private var dataSource: UICollectionViewDiffableDataSource<Section, Item>?
     private let notificationsSwitch = UISwitch().configure {
         $0.accessibilityIdentifier = "account.notifications"
+        $0.onTintColor = Palette.yellow
     }
-    private let notificationsStatus = Controls.label(
-        .footnote,
-        color: .secondaryLabel,
-        identifier: "account.notificationsStatus"
-    )
-    private lazy var openSettings = Controls.button(
-        "Open Settings",
-        style: .borderless(),
-        identifier: "account.openSettings"
-    ) { [dependencies] in dependencies.openSystemSettings() }
-    private let updateStatus = Controls.label(.body, identifier: "account.update")
-    private lazy var updateInstall = Controls.button(
-        "Install Update",
-        identifier: "account.updateInstall"
-    ) {
-        [dependencies] in dependencies.selfUpdate?.installUpdate()
-    }
-    private lazy var updateCheck = Controls.button(
-        "Check for Updates",
-        style: .gray(),
-        identifier: "account.updateCheck"
-    ) { [dependencies] in dependencies.selfUpdate?.checkForUpdates() }
 
     init(
         scope: SignedInScope,
@@ -60,7 +54,6 @@ final class AccountViewController: UIViewController {
         self.session = session
         self.dependencies = dependencies
         photos = ProfilePhotoFlow(model: scope.profile)
-        avatar = UIHostingController(rootView: MemberAvatar(model: scope.profile))
         super.init(nibName: nil, bundle: nil)
         title = "Account"
     }
@@ -72,10 +65,11 @@ final class AccountViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
-        avatar.sizingOptions = .intrinsicContentSize
-        avatar.view.backgroundColor = .clear
-        addChild(avatar)
+        view.backgroundColor = Palette.background
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            systemItem: .close,
+            primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }
+        )
         let notifications = notifications
         notificationsSwitch.addAction(
             UIAction { [weak notificationsSwitch] _ in
@@ -84,19 +78,11 @@ final class AccountViewController: UIViewController {
             },
             for: .valueChanged
         )
-        let stack = UIStackView(axis: .vertical, spacing: Spacing.relaxed) {
-            profileSection()
-            notificationsSection()
-            if dependencies.selfUpdate != nil { updateSection() }
-            serverSection()
-            Controls.button(
-                "Acknowledgements",
-                style: .borderless(),
-                identifier: "account.acknowledgements"
-            ) { [weak self] in self?.showAcknowledgements() }
-        }
-        Controls.scrollingStack(in: self, stack: stack)
-        avatar.didMove(toParent: self)
+        collectionView.backgroundColor = .clear
+        collectionView.delegate = self
+        view.addSubview(collectionView)
+        collectionView.pin(to: view)
+        dataSource = makeDataSource()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -111,9 +97,87 @@ final class AccountViewController: UIViewController {
 
     override func updateProperties() {
         super.updateProperties()
-        nameLabel.text = profile.member?.name
-        emailLabel.text = profile.member?.email
-        profileStatus.text =
+        let status = notifications.status
+        notificationsSwitch.isOn = status == .on || status == .turningOn
+        notificationsSwitch.isEnabled =
+            status != .turningOn && status != .turningOff && status != .unavailableInThisBuild
+        var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
+        snapshot.appendSections([.profile, .notifications])
+        snapshot.appendItems([.profile], toSection: .profile)
+        snapshot.appendItems(
+            status == .denied ? [.notifications, .openSettings] : [.notifications],
+            toSection: .notifications
+        )
+        if dependencies.selfUpdate != nil {
+            snapshot.appendSections([.pkg])
+            snapshot.appendItems([.selfUpdate], toSection: .pkg)
+        }
+        snapshot.appendSections([.server, .about])
+        snapshot.appendItems([.server, .switchServer, .signOut], toSection: .server)
+        snapshot.appendItems([.acknowledgements], toSection: .about)
+        // Read what the rows show, so a change reconfigures them.
+        _ = (profile.member, profile.change, profile.status, dependencies.selfUpdate?.summary)
+        snapshot.reconfigureItems(snapshot.itemIdentifiers)
+        dataSource?.apply(snapshot, animatingDifferences: false)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath)
+        -> Bool
+    {
+        switch dataSource?.itemIdentifier(for: indexPath) {
+        case .openSettings, .selfUpdate, .switchServer, .signOut, .acknowledgements: true
+        default: false
+        }
+    }
+
+    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        collectionView.deselectItem(at: indexPath, animated: true)
+        switch dataSource?.itemIdentifier(for: indexPath) {
+        case .openSettings: dependencies.openSystemSettings()
+        case .selfUpdate:
+            guard let selfUpdate = dependencies.selfUpdate else { return }
+            if case .available = selfUpdate.summary {
+                selfUpdate.installUpdate()
+            } else {
+                selfUpdate.checkForUpdates()
+            }
+        case .switchServer: switchServer()
+        case .signOut: confirmSignOut(from: collectionView.cellForItem(at: indexPath))
+        case .acknowledgements: showAcknowledgements()
+        default: break
+        }
+    }
+
+    private func makeLayout() -> UICollectionViewCompositionalLayout {
+        UICollectionViewCompositionalLayout { [weak self] index, environment in
+            var configuration = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
+            configuration.backgroundColor = .clear
+            configuration.footerMode =
+                self?.footer(for: self?.dataSource?.sectionIdentifier(for: index)) == nil
+                ? .none : .supplementary
+            configuration.separatorConfiguration.color = Palette.separator
+            let section = NSCollectionLayoutSection.list(
+                using: configuration,
+                layoutEnvironment: environment
+            )
+            let width = environment.container.effectiveContentSize.width
+            if width > 700 {
+                let inset = (width - 640) / 2
+                section.contentInsets.leading = inset
+                section.contentInsets.trailing = inset
+            }
+            return section
+        }
+    }
+
+    private func footer(for section: Section?) -> String? {
+        switch section {
+        case .notifications:
+            PkgCopy.notifications(notifications.status)
+                ?? "Get a notification when this server publishes a build."
+        case .server:
+            "pkg trusts \(scope.connection.origin.description) with your sign-in."
+        case .profile:
             if case .failed(let failure) = profile.change {
                 PkgCopy.failure(failure)
             } else if case .failed(let failure) = profile.status {
@@ -121,89 +185,130 @@ final class AccountViewController: UIViewController {
             } else {
                 nil
             }
-        let status = notifications.status
-        notificationsSwitch.isOn = status == .on || status == .turningOn
-        notificationsSwitch.isEnabled =
-            status != .turningOn && status != .turningOff && status != .unavailableInThisBuild
-        notificationsStatus.text =
-            PkgCopy.notifications(status)
-            ?? "Get a notification when this server publishes a build."
-        openSettings.isHidden = status != .denied
-        if let selfUpdate = dependencies.selfUpdate {
-            let summary = selfUpdate.summary
-            updateStatus.text = PkgCopy.selfUpdate(summary)
-            updateInstall.isHidden = !Self.isAvailable(summary)
+        default: nil
         }
     }
 
-    private static func isAvailable(_ summary: SelfUpdateSummary) -> Bool {
-        if case .available = summary { true } else { false }
-    }
-
-    private func profileSection() -> UIView {
-        UIStackView(axis: .vertical, alignment: .center, spacing: Spacing.standard) {
-            avatar.view
-            nameLabel
-            emailLabel
-            UIStackView(axis: .horizontal, spacing: Spacing.standard) {
-                Controls.button("Edit Name", style: .gray(), identifier: "account.editName") {
-                    [weak self] in self?.editName()
-                }
-                photoButton()
-            }
-            profileStatus
+    private func makeDataSource() -> UICollectionViewDiffableDataSource<Section, Item> {
+        let row = UICollectionView.CellRegistration<UICollectionViewListCell, Item> {
+            [weak self] cell, _, item in
+            self?.configure(cell, for: item)
         }
+        let footer = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
+            elementKind: UICollectionView.elementKindSectionFooter
+        ) { [weak self] cell, _, indexPath in
+            var content = UIListContentConfiguration.footer()
+            content.text = self?.footer(
+                for: self?.dataSource?.sectionIdentifier(for: indexPath.section)
+            )
+            content.textProperties.color = Palette.secondaryLabel
+            cell.contentConfiguration = content
+        }
+        let dataSource = UICollectionViewDiffableDataSource<Section, Item>(
+            collectionView: collectionView
+        ) { collectionView, indexPath, item in
+            collectionView.dequeueConfiguredReusableCell(using: row, for: indexPath, item: item)
+        }
+        dataSource.supplementaryViewProvider = { collectionView, _, indexPath in
+            collectionView.dequeueConfiguredReusableSupplementary(using: footer, for: indexPath)
+        }
+        return dataSource
     }
 
-    private func photoButton() -> UIButton {
+    private func configure(_ cell: UICollectionViewListCell, for item: Item) {
+        var background = UIBackgroundConfiguration.listCell()
+        background.backgroundColor = Palette.surface
+        cell.backgroundConfiguration = background
+        cell.accessories = []
+        var content = UIListContentConfiguration.cell()
+        content.textProperties.color = Palette.label
+        content.secondaryTextProperties.color = Palette.secondaryLabel
+        content.imageProperties.tintColor = Palette.tint
+        switch item {
+        case .profile:
+            let profile = profile
+            cell.contentConfiguration = UIHostingConfiguration { ProfileSummary(model: profile) }
+            cell.accessories = [
+                .customView(
+                    configuration: .init(customView: editButton(), placement: .trailing())
+                )
+            ]
+            return
+        case .notifications:
+            content.text = "New Build Notifications"
+            content.image = UIImage(systemName: "bell.badge.fill")
+            cell.accessories = [
+                .customView(
+                    configuration: .init(customView: notificationsSwitch, placement: .trailing())
+                )
+            ]
+        case .openSettings:
+            content.text = "Open Settings"
+            content.textProperties.color = Palette.tint
+            cell.accessibilityIdentifier = "account.openSettings"
+        case .selfUpdate:
+            let summary = dependencies.selfUpdate?.summary ?? .notChecked
+            content = .subtitleCell()
+            content.text = "pkg Updates"
+            content.secondaryText = PkgCopy.selfUpdate(summary)
+            content.secondaryTextProperties.color = Palette.secondaryLabel
+            content.image = UIImage(systemName: "shippingbox.fill")
+            content.imageProperties.tintColor = Palette.tint
+            let available = if case .available = summary { true } else { false }
+            cell.accessories = [
+                .label(
+                    text: available ? "Install" : "Check",
+                    options: .init(
+                        tintColor: Palette.tint,
+                        font: .preferredFont(forTextStyle: .body).semibold
+                    )
+                )
+            ]
+            cell.accessibilityIdentifier =
+                available ? "account.updateInstall" : "account.updateCheck"
+        case .server:
+            content = .subtitleCell()
+            content.text = scope.connection.origin.host
+            content.secondaryText = "Signed in"
+            content.secondaryTextProperties.color = Palette.secondaryLabel
+            content.image = UIImage(systemName: "server.rack")
+            content.imageProperties.tintColor = Palette.tint
+            cell.accessibilityIdentifier = "account.server"
+        case .switchServer:
+            content.text = "Switch Server"
+            content.textProperties.color = Palette.tint
+            cell.accessibilityIdentifier = "account.switchServer"
+        case .signOut:
+            content.text = "Sign Out"
+            content.textProperties.color = Palette.danger
+            cell.accessibilityIdentifier = "account.signOut"
+        case .acknowledgements:
+            content.text = "Acknowledgements"
+            cell.accessories = [.disclosureIndicator()]
+            cell.accessibilityIdentifier = "account.acknowledgements"
+        }
+        cell.contentConfiguration = content
+    }
+
+    private func editButton() -> UIButton {
         var configuration = UIButton.Configuration.gray()
-        configuration.title = "Photo"
+        configuration.title = "Edit"
+        configuration.cornerStyle = .capsule
+        configuration.baseForegroundColor = Palette.tint
+        configuration.baseBackgroundColor = Palette.fill
         let button = UIButton(configuration: configuration)
-        button.accessibilityIdentifier = "account.photo"
+        button.accessibilityIdentifier = "account.edit"
         button.showsMenuAsPrimaryAction = true
         button.menu = UIMenu(children: [
             UIDeferredMenuElement.uncached { [weak self] completion in
-                completion(self?.photos.menuActions(presenter: self) ?? [])
+                guard let self else { return completion([]) }
+                let rename = UIAction(title: "Edit Name", image: UIImage(systemName: "pencil")) {
+                    [weak self] _ in self?.editName()
+                }
+                completion([rename] + photos.menuActions(presenter: self))
             }
         ])
         return button
-    }
-
-    private func notificationsSection() -> UIView {
-        UIStackView(axis: .vertical, spacing: Spacing.standard) {
-            UIStackView(axis: .horizontal, alignment: .center, spacing: Spacing.standard) {
-                Controls.label(.headline).configure { $0.text = "New Build Notifications" }
-                notificationsSwitch
-            }
-            notificationsStatus
-            openSettings
-        }
-    }
-
-    private func updateSection() -> UIView {
-        UIStackView(axis: .vertical, spacing: Spacing.standard) {
-            Controls.label(.headline).configure { $0.text = "pkg Updates" }
-            updateStatus
-            updateInstall
-            updateCheck
-        }
-    }
-
-    private func serverSection() -> UIView {
-        let connection = scope.connection
-        return UIStackView(axis: .vertical, spacing: Spacing.standard) {
-            Controls.label(.headline).configure { $0.text = connection.origin.host }
-            Controls.label(.subheadline, color: .secondaryLabel, identifier: "account.server")
-                .configure {
-                    $0.text = connection.origin.description
-                }
-            Controls.button("Switch Server", style: .gray(), identifier: "account.switchServer") {
-                [weak self] in self?.switchServer()
-            }
-            Controls.button("Sign Out", style: .tinted(), identifier: "account.signOut") {
-                [weak self] in self?.confirmSignOut()
-            }
-        }
     }
 
     private func editName() {
@@ -221,11 +326,19 @@ final class AccountViewController: UIViewController {
     }
 
     private func switchServer() {
-        let connect = ConnectViewController(
-            model: ConnectModel(session: session, discovery: dependencies.discovery),
-            isModal: true
-        )
-        present(UINavigationController(rootViewController: connect), animated: true)
+        let session = session
+        let discovery = dependencies.discovery
+        let presenter = presentingViewController
+        dismiss(animated: true) {
+            let connect = ConnectViewController(
+                model: ConnectModel(session: session, discovery: discovery),
+                isModal: true
+            )
+            presenter?.present(
+                Theme.navigationController(connect, largeTitles: false),
+                animated: true
+            )
+        }
     }
 
     private func showAcknowledgements() {
@@ -235,7 +348,7 @@ final class AccountViewController: UIViewController {
         )
     }
 
-    private func confirmSignOut() {
+    private func confirmSignOut(from source: UIView?) {
         let session = session
         let sheet = UIAlertController(
             title: "Sign Out of \(scope.connection.origin.host)?",
@@ -244,12 +357,43 @@ final class AccountViewController: UIViewController {
             preferredStyle: .actionSheet
         )
         sheet.addAction(
-            UIAlertAction(title: "Sign Out", style: .destructive) { _ in
-                Task { await session.signOut() }
+            UIAlertAction(title: "Sign Out", style: .destructive) { [weak self] _ in
+                self?.dismiss(animated: true) {
+                    Task { await session.signOut() }
+                }
             }
         )
         sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        sheet.popoverPresentationController?.sourceView = view
+        sheet.popoverPresentationController?.sourceView = source ?? view
         present(sheet, animated: true)
+    }
+}
+
+/// The member's avatar, name and address at the top of their account.
+struct ProfileSummary: View {
+    let model: ProfileModel
+
+    var body: some View {
+        HStack(spacing: 14) {
+            MemberAvatar(model: model, side: 60)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.member?.name ?? " ")
+                    .font(.pkgHeading(22, relativeTo: .title3))
+                    .foregroundStyle(Color.pkgLabel)
+                    .accessibilityIdentifier("account.name")
+                Text(model.member?.email ?? " ")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.pkgSecondaryLabel)
+                if model.member?.isAdministrator == true {
+                    Text("ADMINISTRATOR")
+                        .font(.pkgEyebrow(12, relativeTo: .caption))
+                        .tracking(0.8)
+                        .foregroundStyle(Color.pkgTint)
+                        .padding(.top, 2)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 6)
     }
 }

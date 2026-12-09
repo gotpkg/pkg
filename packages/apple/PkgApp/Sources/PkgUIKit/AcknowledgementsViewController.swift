@@ -20,14 +20,14 @@ final class AcknowledgementsViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = Palette.background
         // A text view rather than a label: it lays out only the visible part of the long text.
         let textView = UITextView().configure {
             $0.text = text
             $0.isEditable = false
             $0.font = .preferredFont(forTextStyle: .footnote)
             $0.adjustsFontForContentSizeCategory = true
-            $0.textColor = .label
+            $0.textColor = Palette.label
             $0.backgroundColor = .clear
             $0.textContainerInset = UIEdgeInsets(
                 top: Spacing.relaxed,

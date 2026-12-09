@@ -1,4 +1,3 @@
-import Configurable
 import DesignSystem
 import Layout
 import PkgContent
@@ -7,23 +6,18 @@ import PkgFeature
 import SwiftUI
 import UIKit
 
-/// One build: its facts, the install action, and where its installation request stands. With no
-/// build given it shows the app's current build.
+/// One build from the history: its facts, the install action, and where its request stands.
 final class ReleaseViewController: UIViewController {
     private let model: AppDetailModel
-    private let fixedArtifact: Artifact?
-    private let summary = UIHostingController(rootView: AnyView(EmptyView()))
-    private let handoffLabel = Controls.label(.footnote, identifier: "release.handoff")
-    private lazy var installButton = Controls.button("Install", identifier: "release.install") {
-        [weak self] in self?.install()
-    }
-    private let stack = UIStackView(axis: .vertical, spacing: Spacing.standard) {}
+    private let artifact: Artifact
+    private let scope: SignedInScope
 
-    init(model: AppDetailModel, artifact: Artifact?) {
+    init(model: AppDetailModel, artifact: Artifact, scope: SignedInScope) {
         self.model = model
-        fixedArtifact = artifact
+        self.artifact = artifact
+        self.scope = scope
         super.init(nibName: nil, bundle: nil)
-        if let artifact { title = "\(artifact.version) (\(artifact.build))" }
+        navigationItem.largeTitleDisplayMode = .never
     }
 
     @available(*, unavailable)
@@ -31,67 +25,32 @@ final class ReleaseViewController: UIViewController {
         fatalError("init(coder:) is not supported")
     }
 
-    /// The build this screen shows.
-    private var artifact: Artifact? { fixedArtifact ?? model.app?.current }
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if contentScrollView(for: .top) == nil { adoptContentScrollView(in: view) }
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
-        summary.sizingOptions = .intrinsicContentSize
-        summary.view.backgroundColor = .clear
-        addChild(summary)
-        stack.addArrangedSubviews {
-            summary.view
-            Controls.label(.footnote, color: .secondaryLabel).configure {
-                $0.text = PkgCopy.replacesCopy
-            }
-            installButton
-            handoffLabel
-        }
-        summary.didMove(toParent: self)
-        if fixedArtifact == nil {
-            view.addSubview(stack)
-            stack.pin(to: view)
-        } else {
-            Controls.scrollingStack(in: self, stack: stack)
-        }
-    }
-
-    override func updateProperties() {
-        super.updateProperties()
-        guard let artifact else {
-            stack.isHidden = true
-            return
-        }
-        stack.isHidden = false
-        let installability = model.installability(of: artifact)
-        summary.rootView = AnyView(
-            ReleaseSummary(artifact: artifact, installability: installability)
-        )
-        let handoff = model.handoff.artifactID == artifact.id ? model.handoff : .idle
-        installButton.isEnabled =
-            installability == .installable && !Self.isRequesting(model.handoff)
-        installButton.configuration?.showsActivityIndicator =
-            handoff == .requestingGrant(artifactID: artifact.id)
-        handoffLabel.textColor = .secondaryLabel
-        switch handoff {
-        case .idle, .requestingGrant:
-            handoffLabel.text = nil
-        case .requested:
-            handoffLabel.text = PkgCopy.requested
-        case .failed(_, let failure):
-            handoffLabel.text = PkgCopy.handoff(failure)
-            handoffLabel.textColor = .systemRed
-        }
-    }
-
-    private static func isRequesting(_ handoff: HandoffState) -> Bool {
-        if case .requestingGrant = handoff { true } else { false }
-    }
-
-    private func install() {
-        guard let artifact else { return }
+        view.backgroundColor = Palette.background
         let model = model
-        Task { await model.install(artifact) }
+        let artifact = artifact
+        let content = UIHostingController(
+            rootView: BuildContent(
+                model: model,
+                artifact: artifact,
+                artworks: scope.artwork,
+                scrolled: { [weak self] in
+                    guard let self else { return }
+                    Theme.setScrolled($0, on: navigationItem)
+                },
+                install: { Task { await model.install(artifact) } }
+            )
+        )
+        content.view.backgroundColor = .clear
+        addChild(content)
+        view.addSubview(content.view)
+        content.view.fill(self)
+        content.didMove(toParent: self)
     }
 }

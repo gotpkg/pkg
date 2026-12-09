@@ -1,18 +1,22 @@
-import Configurable
+import DesignSystem
+import Layout
 import PkgContent
 import PkgDomain
 import PkgFeature
+import SwiftUI
 import UIKit
 
 /// Every retained build of an app, newest first.
-final class ReleaseHistoryViewController: UITableViewController {
+final class ReleaseHistoryViewController: UIViewController {
     private let model: AppDetailModel
-    private var rows: [Artifact] = []
+    private let scope: SignedInScope
 
-    init(model: AppDetailModel) {
+    init(model: AppDetailModel, scope: SignedInScope) {
         self.model = model
-        super.init(style: .insetGrouped)
+        self.scope = scope
+        super.init(nibName: nil, bundle: nil)
         title = "Build History"
+        navigationItem.largeTitleDisplayMode = .always
     }
 
     @available(*, unavailable)
@@ -20,10 +24,32 @@ final class ReleaseHistoryViewController: UITableViewController {
         fatalError("init(coder:) is not supported")
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if contentScrollView(for: .top) == nil { adoptContentScrollView(in: view) }
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
-        tableView.accessibilityIdentifier = "history.list"
-        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "build")
+        view.backgroundColor = Palette.background
+        let content = UIHostingController(
+            rootView: BuildHistoryContent(
+                model: model,
+                artworks: scope.artwork,
+                scrolled: { [weak self] in
+                    guard let self else { return }
+                    Theme.setScrolled($0, on: navigationItem)
+                },
+                open: { [weak self] artifact in self?.show(artifact) },
+                install: { [model] artifact in Task { await model.install(artifact) } }
+            )
+        )
+        content.view.backgroundColor = .clear
+        addChild(content)
+        view.addSubview(content.view)
+        content.view.fill(self)
+        content.didMove(toParent: self)
+        view.accessibilityIdentifier = "history.list"
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -31,55 +57,9 @@ final class ReleaseHistoryViewController: UITableViewController {
         if model.historyStatus != .loaded { model.loadHistory() }
     }
 
-    override func updateProperties() {
-        super.updateProperties()
-        if rows != model.history {
-            rows = model.history
-            tableView.reloadData()
-        }
-    }
-
-    override func tableView(
-        _ tableView: UITableView,
-        titleForFooterInSection section: Int
-    ) -> String? {
-        if case .failed(let failure) = model.historyStatus { return PkgCopy.failure(failure) }
-        return "An older build may not work with data a newer build saved."
-    }
-
-    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        rows.count
-    }
-
-    override func tableView(
-        _ tableView: UITableView,
-        cellForRowAt indexPath: IndexPath
-    ) -> UITableViewCell {
-        let artifact = rows[indexPath.row]
-        let cell = tableView.dequeueReusableCell(withIdentifier: "build", for: indexPath)
-        let reason = PkgCopy.installability(model.installability(of: artifact))
-        cell.contentConfiguration = UIListContentConfiguration.subtitleCell().configured {
-            $0.text =
-                "Version \(artifact.version) (\(artifact.build))\(artifact.isCurrent ? " · Current" : "")"
-            $0.secondaryText =
-                reason ?? artifact.publishedAt.formatted(date: .abbreviated, time: .shortened)
-            $0.secondaryTextProperties.color = reason == nil ? .secondaryLabel : .systemOrange
-        }
-        cell.accessoryType = .disclosureIndicator
-        return cell
-    }
-
-    override func tableView(
-        _ tableView: UITableView,
-        willDisplay cell: UITableViewCell,
-        forRowAt indexPath: IndexPath
-    ) {
-        if indexPath.row == rows.count - 1, model.hasMoreHistory { model.loadHistory() }
-    }
-
-    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+    private func show(_ artifact: Artifact) {
         navigationController?.pushViewController(
-            ReleaseViewController(model: model, artifact: rows[indexPath.row]),
+            ReleaseViewController(model: model, artifact: artifact, scope: scope),
             animated: true
         )
     }

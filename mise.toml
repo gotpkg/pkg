@@ -560,6 +560,22 @@ depends = ["ios:generate"]
 wait_for = ["ios:test:app"]
 run = "for scheme in Pkg UpdatesSample PlainSample; do xcodebuild build -quiet -workspace apps/apple/Pkg.xcworkspace -scheme \"$scheme\" -configuration Release -destination generic/platform=iOS -derivedDataPath .derived-data/device CODE_SIGNING_ALLOWED=NO || exit 1; done"
 
+[tasks."ios:gallery"]
+description = "Build the design gallery, pkg's screens over fixture apps and in-memory services, and open it on a booted simulator"
+usage = '''
+arg "<simulator>" help="The booted simulator's UDID"
+arg "[scenario]" help="signedIn, connect, signIn or link" default="signedIn"
+'''
+depends = ["ios:generate"]
+run = '''
+xcodebuild build -quiet -workspace apps/apple/Pkg.xcworkspace -scheme PkgGallery -destination "id=$usage_simulator" -derivedDataPath .derived-data/gallery || exit 1
+app="$(find .derived-data/gallery/Build/Products -maxdepth 2 -name 'PkgGallery.app' | head -1)"
+bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+xcrun simctl install "$usage_simulator" "$app"
+xcrun simctl terminate "$usage_simulator" "$bundle" 2>/dev/null || true
+xcrun simctl launch "$usage_simulator" "$bundle" -galleryScenario "$usage_scenario"
+'''
+
 # ── Releases ─────────────────────────────────────────────────────────────────
 
 [tasks.package]

@@ -103,6 +103,24 @@ let project = Project(
                 .package(product: "PkgTestSupport"),
             ]
         ),
+        // pkg's screens over fixture apps and in-memory services, for design review in
+        // Simulator (`mise run ios:gallery`). Never shipped.
+        .target(
+            name: "PkgGallery",
+            destinations: [.iPhone, .iPad],
+            product: .app,
+            bundleId: "$(PKG_BUNDLE_ID).gallery",
+            deploymentTargets: deploymentTarget,
+            infoPlist: infoPlist(displayName: "pkg Gallery", [:]),
+            sources: ["Gallery/Sources/**"],
+            resources: ["Resources/**"],
+            dependencies: [
+                .package(product: "PkgDomain"),
+                .package(product: "PkgFeature"),
+                .package(product: "PkgUIKit"),
+                .package(product: "PkgTestSupport"),
+            ]
+        ),
         .target(
             name: "UpdatesSample",
             destinations: [.iPhone],

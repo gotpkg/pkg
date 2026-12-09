@@ -92,7 +92,7 @@ Signing out keeps the server selected, so the person can sign in again. Switchin
 
 ## Notifications
 
-Notifications are opt-in per connection, from the Settings screen, and the person can turn them off there.
+Notifications are opt-in per connection, from the Account sheet that the person's avatar opens, and the person can turn them off there.
 
 - **Opting in.** pkg asks iOS for permission, registers for remote notifications, and subscribes the APNs token with `PUT /api/clients/{clientInstallationId}/push-subscription` and `{token, environment, topic}`. The topic is pkg's bundle ID. The environment is the `aps-environment` of the running build's embedded provisioning profile (`development` or `production`), which Xcode's export method sets. A build without a readable profile, such as a simulator build, cannot subscribe and says so.
 - **Refusals.** If iOS permission is denied, pkg explains how to allow it in Settings. If the server answers `push.unsupported`, pkg explains that this server cannot send notifications to this build of pkg. Catalog browsing and installation work either way.
@@ -107,7 +107,7 @@ For each app, pkg shows its name, description, and current build: version and bu
 - **Compatibility notices.** A build whose iCloud containers or environment, push environment, app groups, keychain groups, or associated domains changed from the previous build shows the server's notice of what the change affects.
 - **Device coverage.** pkg cannot tell whether the build's profile includes this iPhone. When iOS refuses an installation, the likely cause is that the profile does not cover the device; the operator must register it and publish a new build.
 - **Not offered.** Withdrawn builds, builds whose profile has expired, and builds that need a newer iOS than this iPhone runs are shown but cannot be installed, each with its reason.
-- **Requests and launch reports.** For each app, pkg shows the person's latest installation request as "Requested" with its time. For apps that embed `PkgAppUpdates`, the server also reports the newest build that ran on the person's devices: pkg shows "Version V (B) ran" with the time last seen, and "Update available" when the server says that build is older than the current one. For other apps the state stays "Requested". The Installations screen lists every reported installation, and the person can delete one.
+- **Requests and launch reports.** For each app, pkg shows the person's latest installation request as "Requested" with its time. For apps that embed `PkgAppUpdates`, the server also reports the newest build that ran on the person's devices: pkg shows "Version V (B) ran" with the time last seen, and marks the update when the server says that build is older than the current one. For other apps the state stays "Requested". The Updates tab lists the apps with an update, then every reported installation under Recently Run, and the person can delete one.
 
 ## Installation handoff
 
@@ -132,7 +132,7 @@ pkg embeds `PkgAppUpdates`, configured with the shared group, so it learns about
 
 ## Acknowledgements
 
-The Account tab opens Acknowledgements: pkg's license and the repository's `THIRD_PARTY_NOTICES.md`, both copied into the app bundle at build time, which reproduce the notices of the Swift packages linked into the app.
+The Account sheet opens Acknowledgements: pkg's license and the repository's `THIRD_PARTY_NOTICES.md`, both copied into the app bundle at build time, which reproduce the notices of the Swift packages linked into the app.
 
 ## Sample apps
 

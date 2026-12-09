@@ -1,4 +1,5 @@
 import Configurable
+import DesignSystem
 import PkgContent
 import PkgDomain
 import PkgFeature
@@ -54,6 +55,7 @@ public final class RootViewController: UIViewController {
         self.session = session
         self.dependencies = dependencies
         super.init(nibName: nil, bundle: nil)
+        Typography.registerFonts()
     }
 
     @available(*, unavailable)
@@ -67,7 +69,7 @@ public final class RootViewController: UIViewController {
 
     override public func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = Palette.background
         let session = session
         effects = [
             Task { [weak self] in
@@ -81,6 +83,11 @@ public final class RootViewController: UIViewController {
                 }
             },
         ]
+    }
+
+    override public func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        view.window?.tintColor = Palette.tint
     }
 
     /// Swaps the content when the session moves to another screen. Signing in again with a new
@@ -133,6 +140,9 @@ public final class RootViewController: UIViewController {
     }
 
     private func show(_ next: UIViewController) {
+        if presentedViewController is AccountSheet {
+            dismiss(animated: true)
+        }
         if let content {
             content.willMove(toParent: nil)
             content.view.removeFromSuperview()
@@ -171,7 +181,7 @@ public final class RootViewController: UIViewController {
             isModal: true
         )
         topmostPresented.present(
-            UINavigationController(rootViewController: connect),
+            Theme.navigationController(connect, largeTitles: false),
             animated: true
         )
     }

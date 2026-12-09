@@ -21,6 +21,9 @@ public final class FakeServerAPI: ServerAPI {
         public var appPages: [String: Page<CatalogApp>] = [:]
         public var apps: [String: CatalogApp] = [:]
         public var releasePages: [String: Page<Artifact>] = [:]
+        /// One app's first page of builds, ahead of ``releasePages``.
+        public var appReleases: [String: Page<Artifact>] = [:]
+        public var artworks: [String: Data] = [:]
         public var installationPages: [String: Page<ReportedInstallation>] = [:]
         public var grant: InstallationGrant?
         public var origin = Fixtures.origin()
@@ -131,11 +134,15 @@ public final class FakeServerAPI: ServerAPI {
     }
 
     public func artwork(of appID: String) async throws -> Data {
-        try record(.artwork, appID) { _ in throw Self.missing("artwork") }
+        try record(.artwork, appID) { state in
+            guard let artwork = state.artworks[appID] else { throw Self.missing("artwork") }
+            return artwork
+        }
     }
 
     public func releases(of appID: String, after cursor: String?) async throws -> Page<Artifact> {
         try record(.releases, appID) { state in
+            if cursor == nil, let page = state.appReleases[appID] { return page }
             guard let page = state.releasePages[cursor ?? ""] else { throw Self.missing("page") }
             return page
         }

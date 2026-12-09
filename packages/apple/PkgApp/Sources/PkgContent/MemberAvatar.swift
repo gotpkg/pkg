@@ -1,3 +1,4 @@
+import DesignSystem
 import PkgFeature
 import SwiftUI
 import UIKit
@@ -19,9 +20,9 @@ public struct MemberAvatar: View {
             } else {
                 Text(model.member?.initials ?? "")
                     .font(.system(size: side * 0.4, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.pkgInk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.accentColor.gradient)
+                    .background(Color.pkgYellow.gradient)
             }
         }
         .frame(width: side, height: side)

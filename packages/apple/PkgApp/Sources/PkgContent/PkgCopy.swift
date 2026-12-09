@@ -114,6 +114,11 @@ public enum PkgCopy {
     public static let requested =
         "Installation requested. Confirm in the iOS prompt, then watch the Home Screen. If iOS says it can't install the app, request it again; if it still can't, this iPhone is probably not in the build's provisioning profile."
 
+    /// The request's outcome in a sentence, for a list where the app's page isn't showing.
+    public static func requestedBriefly(_ name: String) -> String {
+        "Installation of \(name) requested. Confirm in the iOS prompt."
+    }
+
     public static func installability(_ installability: Installability) -> String? {
         switch installability {
         case .installable: nil
@@ -122,6 +127,17 @@ public enum PkgCopy {
             "This build's provisioning profile expired \(date.formatted(date: .abbreviated, time: .omitted)). The operator must publish a new build."
         case .requiresNewerOS(let version): "This build needs iOS \(version) or later."
         case .unavailable: "This build isn't available for installation."
+        }
+    }
+
+    /// The reason in a few words, for a list row.
+    public static func shortInstallability(_ installability: Installability) -> String? {
+        switch installability {
+        case .installable: nil
+        case .withdrawn: "Withdrawn"
+        case .profileExpired: "Profile expired"
+        case .requiresNewerOS(let version): "Needs iOS \(version)"
+        case .unavailable: "Unavailable"
         }
     }
 
@@ -152,8 +168,29 @@ public enum PkgCopy {
         }
     }
 
+    /// The member's copy as the server knows it: the newest build that ran, else the request.
+    public static func yourCopy(_ caller: CallerAppState) -> String? {
+        if let report = caller.lastReport {
+            let ran = report.lastSeenAt.formatted(.relative(presentation: .named))
+            return "Version \(report.version) (\(report.build)) ran \(ran)"
+        }
+        return caller.lastRequest.map {
+            "Requested \($0.requestedAt.formatted(.relative(presentation: .named)))"
+        }
+    }
+
+    public static let earlierBuild = "An older build may not work with data a newer build saved."
+
     public static let replacesCopy =
-        "Installing replaces a copy of this app from the same developer on your iPhone and keeps its data. A build can only be installed on iPhones the operator registered for it."
+        "Installing replaces a copy of this app from the same developer on your iPhone and keeps its data. A build installs only on iPhones registered for it."
+
+    /// A size in one precision everywhere, such as "63.0 MB".
+    public static func size(_ bytes: Int) -> String {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        formatter.zeroPadsFractionDigits = true
+        return formatter.string(fromByteCount: Int64(bytes))
+    }
 
     public static func notifications(_ status: NotificationsModel.Status) -> String? {
         switch status {

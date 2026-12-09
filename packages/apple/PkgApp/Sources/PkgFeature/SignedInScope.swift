@@ -42,6 +42,7 @@ public final class SignedInScope {
 
     public let connection: ServerConnection
     public let catalog: CatalogModel
+    public let artwork: ArtworkStore
     public let installations: InstallationsModel
     public let profile: ProfileModel
     public let notifications: NotificationsModel
@@ -59,6 +60,7 @@ public final class SignedInScope {
         self.api = api
         self.services = services
         catalog = CatalogModel(api: api)
+        artwork = ArtworkStore(api: api)
         installations = InstallationsModel(api: api)
         profile = ProfileModel(api: api, encoder: services.imageEncoder)
         notifications = NotificationsModel(

@@ -13,36 +13,66 @@ final class ConnectViewController: UIViewController {
     private let isModal: Bool
     private let addressField = UITextField().configure {
         $0.placeholder = "pkg.example.com"
-        $0.borderStyle = .roundedRect
         $0.keyboardType = .URL
         $0.textContentType = .URL
         $0.autocapitalizationType = .none
         $0.autocorrectionType = .no
         $0.returnKeyType = .go
+        $0.clearButtonMode = .whileEditing
+        $0.font = .preferredFont(forTextStyle: .body)
+        $0.adjustsFontForContentSizeCategory = true
+        $0.textColor = Palette.label
+        $0.backgroundColor = Palette.surface
+        $0.layer.cornerRadius = 16
+        $0.layer.cornerCurve = .continuous
+        $0.layer.borderColor = Palette.separator.cgColor
+        $0.layer.borderWidth = 1
+        let globe = UIImageView(image: UIImage(systemName: "globe")).configure {
+            $0.tintColor = Palette.secondaryLabel
+            $0.contentMode = .center
+            $0.frame = CGRect(x: 14, y: 0, width: 22, height: 24)
+        }
+        let padding = UIView(frame: CGRect(x: 0, y: 0, width: 46, height: 24))
+        padding.addSubview(globe)
+        $0.leftView = padding
+        $0.leftViewMode = .always
         $0.accessibilityIdentifier = "connect.address"
     }
     private let statusLabel = Controls.label(
         .footnote,
-        color: .secondaryLabel,
+        color: Palette.secondaryLabel,
         identifier: "connect.status"
     )
     private let spinner = UIActivityIndicatorView(style: .medium)
-    private let serverHost = Controls.label(.title2, identifier: "connect.serverHost")
+    private let serverHost = UILabel().configure {
+        $0.font = Typography.heading(26, relativeTo: .title2)
+        $0.adjustsFontForContentSizeCategory = true
+        $0.textColor = Palette.label
+        $0.numberOfLines = 1
+        $0.adjustsFontSizeToFitWidth = true
+        $0.minimumScaleFactor = 0.55
+        $0.accessibilityIdentifier = "connect.serverHost"
+    }
     private let serverOrigin = Controls.label(
-        .body,
-        color: .secondaryLabel,
+        .subheadline,
+        color: Palette.secondaryLabel,
         identifier: "connect.serverOrigin"
     )
     private let replacingLabel = Controls.label(
         .footnote,
-        color: .secondaryLabel,
+        color: Palette.warning,
         identifier: "connect.replacing"
     )
     private let trustCard = UIStackView(axis: .vertical, spacing: Spacing.standard) {}
-    private lazy var checkButton = Controls.button("Continue", identifier: "connect.continue") {
+    /// The confirming button, shown with the trust card once the server answers.
+    private let confirmHolder = UIStackView(axis: .vertical, spacing: 0) {}
+    private lazy var checkButton = Controls.primaryButton(
+        "Continue",
+        identifier: "connect.continue"
+    ) {
         [model] in model.check()
     }
-    private lazy var confirmButton = Controls.button(
+    private lazy var confirmButton = Controls.primaryButton(
         "Connect and Sign In",
         identifier: "connect.confirm"
     ) {
@@ -63,14 +93,14 @@ final class ConnectViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = Palette.background
         view.accessibilityIdentifier = "root.connect"
         if isModal {
-            navigationItem.leftBarButtonItem = UIBarButtonItem(
-                systemItem: .cancel,
+            navigationItem.rightBarButtonItem = UIBarButtonItem(
+                systemItem: .close,
                 primaryAction: UIAction { [weak self] _ in self?.cancel() }
             )
-            navigationItem.leftBarButtonItem?.accessibilityIdentifier = "connect.cancel"
+            navigationItem.rightBarButtonItem?.accessibilityIdentifier = "connect.cancel"
         }
         let model = model
         addressField.addAction(
@@ -78,30 +108,73 @@ final class ConnectViewController: UIViewController {
             for: .editingChanged
         )
         addressField.addAction(UIAction { _ in model.check() }, for: .primaryActionTriggered)
+        addressField.frame(height: 56)
+        trustCard.configure {
+            $0.backgroundColor = Palette.surface
+            $0.layer.cornerRadius = 24
+            $0.layer.cornerCurve = .continuous
+            $0.isLayoutMarginsRelativeArrangement = true
+            $0.directionalLayoutMargins = NSDirectionalEdgeInsets(
+                top: 20,
+                leading: 20,
+                bottom: 20,
+                trailing: 20
+            )
+        }
         trustCard.addArrangedSubviews {
-            Controls.label(.subheadline, color: .secondaryLabel).configure {
-                $0.text = "pkg will sign in to this server and trust it with your sign-in:"
+            UIStackView(axis: .horizontal, alignment: .center, spacing: Spacing.standard) {
+                UIImageView(image: UIImage(systemName: "checkmark.shield.fill")).configure {
+                    $0.tintColor = Palette.tint
+                    $0.setContentHuggingPriority(.required, for: .horizontal)
+                }
+                UILabel().configure {
+                    $0.text = "PKG WILL TRUST THIS SERVER"
+                    $0.font = Typography.eyebrow(13)
+                    $0.adjustsFontForContentSizeCategory = true
+                    $0.textColor = Palette.secondaryLabel
+                }
             }
             serverHost
             serverOrigin
             replacingLabel
-            confirmButton
+            Controls.label(.footnote, color: Palette.secondaryLabel).configure {
+                $0.text =
+                    "You'll sign in on the server's own page; pkg keeps the sign-in on this iPhone."
+            }
         }
-        let intro = Controls.label(.body, color: .secondaryLabel).configure {
-            $0.text =
-                "Enter your server's address, or open the connection link from the server's website."
-        }
+        trustCard.setCustomSpacing(4, after: serverHost)
+        trustCard.setCustomSpacing(16, after: serverOrigin)
+        confirmHolder.addArrangedSubview(confirmButton)
         let stack = UIStackView(axis: .vertical, spacing: Spacing.relaxed) {
-            intro
+            header()
             addressField
-            checkButton
             UIStackView(axis: .horizontal, spacing: Spacing.standard) {
                 spinner
                 statusLabel
             }
             trustCard
         }
-        Controls.scrollingStack(in: self, stack: stack)
+        let actions = UIStackView(axis: .vertical, spacing: 0) {
+            checkButton
+            confirmHolder
+        }
+        Controls.scrollingStack(in: self, stack: stack, footer: actions)
+    }
+
+    private func header() -> UIView {
+        let intro = Controls.label(.body, color: Palette.secondaryLabel).configure {
+            $0.text =
+                "Enter your server's address, or open the connection link from the server's website."
+        }
+        guard !isModal else { return intro }
+        let headline = Controls.displayLabel(38).configure {
+            $0.text = "Connect to your pkg server"
+        }
+        return UIStackView(axis: .vertical, alignment: .leading, spacing: 14) {
+            Controls.wordmark(height: 58)
+            headline
+            intro
+        }.configure { $0.setCustomSpacing(26, after: $0.arrangedSubviews[0]) }
     }
 
     override func updateProperties() {
@@ -110,9 +183,12 @@ final class ConnectViewController: UIViewController {
             addressField.text = model.address
         }
         trustCard.isHidden = true
+        confirmHolder.isHidden = true
+        checkButton.isHidden = false
+        checkButton.isEnabled = !model.address.trimmingCharacters(in: .whitespaces).isEmpty
         spinner.stopAnimating()
         statusLabel.text = nil
-        statusLabel.textColor = .secondaryLabel
+        statusLabel.textColor = Palette.secondaryLabel
         switch model.status {
         case .editing:
             break
@@ -121,6 +197,8 @@ final class ConnectViewController: UIViewController {
             statusLabel.text = "Asking \(origin.host)…"
         case .ready(let discovery):
             trustCard.isHidden = false
+            confirmHolder.isHidden = false
+            checkButton.isHidden = true
             serverHost.text = discovery.origin.host
             serverOrigin.text = discovery.origin.description
             replacingLabel.text = model.replacing.map {
@@ -129,7 +207,7 @@ final class ConnectViewController: UIViewController {
             replacingLabel.isHidden = model.replacing == nil
         case .failed(let failure):
             statusLabel.text = PkgCopy.connect(failure)
-            statusLabel.textColor = .systemRed
+            statusLabel.textColor = Palette.danger
         }
     }
 
