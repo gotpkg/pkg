@@ -184,6 +184,10 @@ impl Loopback {
     }
 }
 
+/// The page the browser shows after the loopback answers, in the server website's look. It loads
+/// nothing: the browser is on 127.0.0.1, which has nothing else to serve.
+const CALLBACK_PAGE: &str = include_str!("callback.html");
+
 /// Reads one request and answers it; the callback's parameters when it was the callback.
 fn answer(stream: TcpStream, server: &str) -> Option<Callback> {
     let _ = stream.set_nonblocking(false);
@@ -197,18 +201,20 @@ fn answer(stream: TcpStream, server: &str) -> Option<Callback> {
     }
     let target = line.split_whitespace().nth(1).unwrap_or("/");
     let callback = Callback::parse(target);
-    let (status, body) = match &callback {
+    let (status, title, message) = match &callback {
         Some(found) if found.error.is_none() && found.code.is_some() => (
             "200 OK",
+            "You’re signed in",
             format!(
-                "Signed in to {}. You can close this window and return to the terminal.",
-                escape(server)
+                "pkg on the command line is signed in to {}. You can close this tab and return \
+                 to the terminal.",
+                escape(server.split_once("://").map_or(server, |(_, host)| host))
             ),
         ),
-        Some(_) => ("200 OK", "Sign-in did not finish. Return to the terminal to see why.".into()),
-        None => ("404 Not Found", "Not found.".into()),
+        Some(_) => ("200 OK", "Sign-in didn’t finish", "Return to the terminal to see why.".into()),
+        None => ("404 Not Found", "Not found", "This address is only for signing in.".into()),
     };
-    let page = format!("<!doctype html><meta charset=utf-8><title>pkg</title><p>{body}</p>\n");
+    let page = CALLBACK_PAGE.replace("%TITLE%", title).replace("%MESSAGE%", &message);
     let mut stream = stream;
     let _ = write!(
         stream,
