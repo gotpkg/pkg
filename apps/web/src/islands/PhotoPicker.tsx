@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import {
     Button,
     Dialog,
@@ -23,9 +23,16 @@ const CENTERED: CropChoice = { zoom: 1, x: 0.5, y: 0.5 };
 
 /**
  * Picks a photo file and crops it to a square, which it hands over as a JPEG of at most 1024 by
- * 1024 pixels and 2 MB: the store neither decodes nor resizes images.
+ * 1024 pixels and 2 MB: the store neither decodes nor resizes images. The crop dialog stays open
+ * until `onPick` settles, so saving the photo shows as part of choosing it.
  */
-export function PhotoPicker({ label, onPick }: { label: string; onPick: (photo: Blob) => void }) {
+export function PhotoPicker({
+    label,
+    onPick,
+}: {
+    label: string;
+    onPick: (photo: Blob) => void | Promise<void>;
+}) {
     const hydrated = useHydrated();
     const [image, setImage] = useState<HTMLImageElement | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -75,9 +82,9 @@ export function PhotoPicker({ label, onPick }: { label: string; onPick: (photo: 
                 <CropDialog
                     image={image}
                     onCancel={close}
-                    onDone={photo => {
+                    onDone={async photo => {
+                        await onPick(photo);
                         close();
-                        onPick(photo);
                     }}
                 />
             )}
@@ -92,11 +99,9 @@ function CropDialog({
 }: {
     image: HTMLImageElement;
     onCancel: () => void;
-    onDone: (photo: Blob) => void;
+    onDone: (photo: Blob) => Promise<void>;
 }) {
     const [choice, setChoice] = useState(CENTERED);
-    const [error, setError] = useState<string | null>(null);
-    const [pending, setPending] = useState(false);
     const preview = useRef<HTMLCanvasElement>(null);
     const size = { width: image.naturalWidth, height: image.naturalHeight };
 
@@ -117,8 +122,7 @@ function CropDialog({
             );
     });
 
-    async function finish() {
-        setPending(true);
+    const [error, savePhoto, pending] = useActionState(async (): Promise<string | null> => {
         try {
             const crop = cropSquare(size, choice);
             const canvas = document.createElement("canvas");
@@ -137,12 +141,12 @@ function CropDialog({
                     crop.output,
                     crop.output,
                 );
-            onDone(await encodeWithinLimit(quality => toJpeg(canvas, quality)));
+            await onDone(await encodeWithinLimit(quality => toJpeg(canvas, quality)));
+            return null;
         } catch (failure) {
-            setError(failure instanceof Error ? failure.message : problemMessage(failure));
-            setPending(false);
+            return failure instanceof Error ? failure.message : problemMessage(failure);
         }
-    }
+    }, null);
 
     return (
         <ModalOverlay
@@ -151,66 +155,67 @@ function CropDialog({
             onOpenChange={isOpen => (isOpen ? undefined : onCancel())}
         >
             <Modal className="w-full max-w-sm">
-                <Dialog className="confirm-panel flex flex-col gap-4 outline-none">
-                    <Heading className="section-title" slot="title">
-                        Crop your photo
-                    </Heading>
-                    <canvas
-                        aria-label="The square your photo will show"
-                        className="size-48 self-center rounded-full"
-                        height={PREVIEW_SIDE}
-                        ref={preview}
-                        width={PREVIEW_SIDE}
-                    />
-                    <CropSlider
-                        formatOptions={{ maximumFractionDigits: 1 }}
-                        label="Zoom"
-                        maxValue={4}
-                        minValue={1}
-                        onChange={zoom => setChoice({ ...choice, zoom })}
-                        step={0.1}
-                        value={choice.zoom}
-                    />
-                    <CropSlider
-                        formatOptions={{ style: "percent" }}
-                        label="Left to right"
-                        maxValue={1}
-                        minValue={0}
-                        onChange={x => setChoice({ ...choice, x })}
-                        step={0.01}
-                        value={choice.x}
-                    />
-                    <CropSlider
-                        formatOptions={{ style: "percent" }}
-                        label="Top to bottom"
-                        maxValue={1}
-                        minValue={0}
-                        onChange={y => setChoice({ ...choice, y })}
-                        step={0.01}
-                        value={choice.y}
-                    />
-                    {error === null ? null : (
-                        <p className="notice notice-danger" role="alert">
-                            {error}
-                        </p>
-                    )}
-                    <div className="flex justify-end gap-3">
-                        <button
-                            className="button button-secondary"
-                            onClick={onCancel}
-                            type="button"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            className="button button-primary"
-                            disabled={pending}
-                            onClick={() => void finish()}
-                            type="button"
-                        >
-                            Use photo
-                        </button>
-                    </div>
+                <Dialog className="confirm-panel outline-none">
+                    <form action={savePhoto} className="flex flex-col gap-4">
+                        <Heading className="section-title" slot="title">
+                            Crop your photo
+                        </Heading>
+                        <canvas
+                            aria-label="The square your photo will show"
+                            className="size-48 self-center rounded-full"
+                            height={PREVIEW_SIDE}
+                            ref={preview}
+                            width={PREVIEW_SIDE}
+                        />
+                        <CropSlider
+                            formatOptions={{ maximumFractionDigits: 1 }}
+                            label="Zoom"
+                            maxValue={4}
+                            minValue={1}
+                            onChange={zoom => setChoice({ ...choice, zoom })}
+                            step={0.1}
+                            value={choice.zoom}
+                        />
+                        <CropSlider
+                            formatOptions={{ style: "percent" }}
+                            label="Left to right"
+                            maxValue={1}
+                            minValue={0}
+                            onChange={x => setChoice({ ...choice, x })}
+                            step={0.01}
+                            value={choice.x}
+                        />
+                        <CropSlider
+                            formatOptions={{ style: "percent" }}
+                            label="Top to bottom"
+                            maxValue={1}
+                            minValue={0}
+                            onChange={y => setChoice({ ...choice, y })}
+                            step={0.01}
+                            value={choice.y}
+                        />
+                        {error === null ? null : (
+                            <p className="notice notice-danger" role="alert">
+                                {error}
+                            </p>
+                        )}
+                        <div className="flex justify-end gap-3">
+                            <Button
+                                className="button button-secondary"
+                                isDisabled={pending}
+                                slot="close"
+                            >
+                                Cancel
+                            </Button>
+                            <button
+                                className="button button-primary"
+                                disabled={pending}
+                                type="submit"
+                            >
+                                {pending ? "Saving…" : "Use photo"}
+                            </button>
+                        </div>
+                    </form>
                 </Dialog>
             </Modal>
         </ModalOverlay>

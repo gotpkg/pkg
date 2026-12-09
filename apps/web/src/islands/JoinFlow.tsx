@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useActionState, useEffect, useState } from "react";
 
 import {
     acceptInvitation,
@@ -127,24 +127,21 @@ function InvitationStep({
     }
 }
 
-function ExpiredInvitation({ invitation }: { invitation: Invitation }) {
-    const [sent, setSent] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [pending, setPending] = useState(false);
+type Renewal = { kind: "idle" } | { kind: "sent" } | { kind: "failed"; message: string };
 
-    async function renew() {
-        setPending(true);
-        const { error: failure } = await renewInvitation({
-            client: browserApi(),
-            body: { token: invitation.token },
-        });
-        setPending(false);
-        if (failure === undefined) {
-            setSent(true);
-        } else {
-            setError(problemMessage(failure));
-        }
-    }
+function ExpiredInvitation({ invitation }: { invitation: Invitation }) {
+    const [renewal, renew, pending] = useActionState(
+        async (): Promise<Renewal> => {
+            const { error } = await renewInvitation({
+                client: browserApi(),
+                body: { token: invitation.token },
+            });
+            return error === undefined
+                ? { kind: "sent" }
+                : { kind: "failed", message: problemMessage(error) };
+        },
+        { kind: "idle" },
+    );
 
     return (
         <section className="flex flex-col gap-4">
@@ -155,29 +152,28 @@ function ExpiredInvitation({ invitation }: { invitation: Invitation }) {
                     ? "."
                     : `; this one expired on ${formatTimestamp(invitation.expiresAt)}.`}
             </p>
-            {sent ? (
+            {renewal.kind === "sent" ? (
                 <output className="notice notice-success">
                     If {invitation.email ?? "your address"} is still on the store’s list, a new
                     invitation is on its way.
                 </output>
             ) : (
-                <button
-                    className="button button-primary self-start"
-                    disabled={pending}
-                    onClick={() => void renew()}
-                    type="button"
-                >
-                    Send a fresh link
-                </button>
+                <form action={renew}>
+                    <button className="button button-primary" disabled={pending} type="submit">
+                        Send a fresh link
+                    </button>
+                </form>
             )}
-            {error === null ? null : (
+            {renewal.kind === "failed" ? (
                 <p className="notice notice-danger" role="alert">
-                    {error}
+                    {renewal.message}
                 </p>
-            )}
+            ) : null}
         </section>
     );
 }
+
+type JoinAttempt = { name: string; error: string } | null;
 
 function JoinForm({
     invitation,
@@ -187,53 +183,46 @@ function JoinForm({
     onJoined: (photoProblem: string | null) => void;
 }) {
     const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
-    const [error, setError] = useState<string | null>(null);
-    const [pending, setPending] = useState(false);
-
-    async function join(name: string) {
-        setError(null);
-        if (name === "") {
-            setError("Enter your name.");
-            return;
-        }
-        setPending(true);
-        const client = browserApi();
-        const accepted = await acceptInvitation({
-            client,
-            body: { token: invitation.token, name },
-        });
-        if (accepted.error !== undefined) {
-            setPending(false);
-            setError(problemMessage(accepted.error));
-            return;
-        }
-        // The link is spent; keep it out of the address bar and the browser's history.
-        history.replaceState(null, "", "/join");
-        if (photo === null) {
-            onJoined(null);
-            return;
-        }
-        const uploaded = await putMyImage({
-            client,
-            body: photo.blob,
-            headers: { "Content-Type": photo.blob.type },
-        });
-        onJoined(
-            uploaded.error === undefined
-                ? null
-                : `Your photo wasn’t saved: ${problemMessage(uploaded.error)} You can add one from your account settings.`,
-        );
-    }
+    // A finished form action resets the form, so a refused attempt hands its name back as the
+    // field's default.
+    const [attempt, join, pending] = useActionState(
+        async (_previous: JoinAttempt, form: FormData): Promise<JoinAttempt> => {
+            const field = form.get("name");
+            const name = typeof field === "string" ? field.trim() : "";
+            if (name === "") {
+                return { name, error: "Enter your name." };
+            }
+            const client = browserApi();
+            const accepted = await acceptInvitation({
+                client,
+                body: { token: invitation.token, name },
+            });
+            if (accepted.error !== undefined) {
+                return { name, error: problemMessage(accepted.error) };
+            }
+            // The link is spent; keep it out of the address bar and the browser's history.
+            history.replaceState(null, "", "/join");
+            if (photo === null) {
+                onJoined(null);
+                return null;
+            }
+            const uploaded = await putMyImage({
+                client,
+                body: photo.blob,
+                headers: { "Content-Type": photo.blob.type },
+            });
+            onJoined(
+                uploaded.error === undefined
+                    ? null
+                    : `Your photo wasn’t saved: ${problemMessage(uploaded.error)} You can add one from your account settings.`,
+            );
+            return null;
+        },
+        null,
+    );
 
     return (
-        <form
-            className="flex flex-col gap-5"
-            onSubmit={event => {
-                event.preventDefault();
-                const name = new FormData(event.currentTarget).get("name");
-                void join(typeof name === "string" ? name.trim() : "");
-            }}
-        >
+        <form action={join} className="flex flex-col gap-5">
             <header className="flex flex-col gap-2">
                 {/* The invitation is read in the browser, so `location` is this store's. */}
                 <h1 className="page-title">Join the store at {location.host}</h1>
@@ -250,7 +239,14 @@ function JoinForm({
                 <label className="field-label" htmlFor="join-name">
                     Your name
                 </label>
-                <input autoComplete="name" className="input" id="join-name" name="name" required />
+                <input
+                    autoComplete="name"
+                    className="input"
+                    defaultValue={attempt?.name}
+                    id="join-name"
+                    name="name"
+                    required
+                />
             </div>
             <div className="flex flex-col gap-2">
                 <span className="field-label">Profile photo (optional)</span>
@@ -271,9 +267,9 @@ function JoinForm({
                     }}
                 />
             </div>
-            {error === null ? null : (
+            {attempt === null ? null : (
                 <p className="notice notice-danger" role="alert">
-                    {error}
+                    {attempt.error}
                 </p>
             )}
             <button className="button button-primary self-start" disabled={pending} type="submit">

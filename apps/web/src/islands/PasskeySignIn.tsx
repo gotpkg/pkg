@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useActionState } from "react";
 
 import { authClient } from "../lib/auth-client";
 import { problemMessage } from "../lib/problems";
@@ -11,33 +11,24 @@ import { useHydrated } from "./use-hydrated";
  */
 export default function PasskeySignIn({ target }: { target: string }) {
     const hydrated = useHydrated();
-    const [pending, setPending] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-
-    async function signIn() {
-        setError(null);
-        setPending(true);
+    const [error, signIn, pending] = useActionState(async (): Promise<string | null> => {
         const outcome = signInOutcome(await authClient.signIn.passkey());
-        if (outcome.kind === "signed-in") {
-            location.assign(target);
-            return;
+        switch (outcome.kind) {
+            case "signed-in":
+                location.assign(target);
+                return null;
+            case "refused":
+                return outcome.message;
+            case "needs-code":
+                return problemMessage(undefined);
+            case "continue":
+                return null;
         }
-        setPending(false);
-        if (outcome.kind === "refused") {
-            setError(outcome.message);
-        } else if (outcome.kind === "needs-code") {
-            setError(problemMessage(undefined));
-        }
-    }
+    }, null);
 
     return (
-        <>
-            <button
-                className="button button-primary"
-                disabled={!hydrated || pending}
-                onClick={() => void signIn()}
-                type="button"
-            >
+        <form action={signIn} className="flex flex-col gap-3">
+            <button className="button button-primary" disabled={!hydrated || pending} type="submit">
                 {pending ? "Waiting for your passkey…" : "Sign in with a passkey"}
             </button>
             {error === null ? null : (
@@ -45,6 +36,6 @@ export default function PasskeySignIn({ target }: { target: string }) {
                     {error}
                 </p>
             )}
-        </>
+        </form>
     );
 }

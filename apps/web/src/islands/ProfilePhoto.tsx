@@ -25,10 +25,7 @@ export default function ProfilePhoto({ hasPhoto }: { hasPhoto: boolean }) {
 
     return (
         <div className="flex flex-col gap-2">
-            <PhotoPicker
-                label={hasPhoto ? "Choose a new photo" : "Add a photo"}
-                onPick={photo => void save(photo)}
-            />
+            <PhotoPicker label={hasPhoto ? "Choose a new photo" : "Add a photo"} onPick={save} />
             {error === null ? null : (
                 <p className="notice notice-danger" role="alert">
                     {error}

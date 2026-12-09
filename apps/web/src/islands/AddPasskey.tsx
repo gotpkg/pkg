@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useActionState } from "react";
 
 import { authClient } from "../lib/auth-client";
 import { needsRecentSignIn, problemMessage } from "../lib/problems";
 import { useHydrated } from "./use-hydrated";
+
+type Added = { kind: "idle" } | { kind: "added" } | { kind: "failed"; error: unknown };
 
 /**
  * Creates a passkey for the signed-in member with their device's own prompt. When the store wants
@@ -11,38 +13,33 @@ import { useHydrated } from "./use-hydrated";
  */
 export default function AddPasskey({ returnTo, reload }: { returnTo: string; reload: boolean }) {
     const hydrated = useHydrated();
-    const [state, setState] = useState<"idle" | "pending" | "added">("idle");
-    const [error, setError] = useState<unknown>(null);
-
-    async function add() {
-        setError(null);
-        setState("pending");
-        const result = await authClient.passkey.addPasskey();
-        if (result?.error) {
-            setState("idle");
-            setError(result.error);
-            return;
-        }
-        setState("added");
-        if (reload) {
-            location.replace(location.href);
-        }
-    }
+    const [result, add, pending] = useActionState(
+        async (): Promise<Added> => {
+            const outcome = await authClient.passkey.addPasskey();
+            if (outcome?.error) {
+                return { kind: "failed", error: outcome.error };
+            }
+            if (reload) {
+                location.replace(location.href);
+            }
+            return { kind: "added" };
+        },
+        { kind: "idle" },
+    );
 
     return (
-        <div className="flex flex-col gap-3">
+        <form action={add} className="flex flex-col gap-3">
             <button
                 className="button button-primary self-start"
-                disabled={!hydrated || state === "pending"}
-                onClick={() => void add()}
-                type="button"
+                disabled={!hydrated || pending}
+                type="submit"
             >
-                {state === "pending" ? "Waiting for your device…" : "Create a passkey"}
+                {pending ? "Waiting for your device…" : "Create a passkey"}
             </button>
-            {state === "added" ? (
+            {result.kind === "added" ? (
                 <output className="notice notice-success">Your passkey is ready.</output>
             ) : null}
-            {error === null ? null : needsRecentSignIn(error) ? (
+            {result.kind !== "failed" ? null : needsRecentSignIn(result.error) ? (
                 <p className="notice notice-danger" role="alert">
                     For your security, sign in again before changing how you sign in.{" "}
                     <a
@@ -54,9 +51,9 @@ export default function AddPasskey({ returnTo, reload }: { returnTo: string; rel
                 </p>
             ) : (
                 <p className="notice notice-danger" role="alert">
-                    {problemMessage(error)}
+                    {problemMessage(result.error)}
                 </p>
             )}
-        </div>
+        </form>
     );
 }
