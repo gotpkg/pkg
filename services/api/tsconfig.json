@@ -1,0 +1,24 @@
+{
+    "compilerOptions": {
+        "target": "ES2024",
+        // The Workers runtime's globals come from worker-configuration.d.ts (`wrangler types`),
+        // not from the DOM library. The shared code uses only what both runtimes provide.
+        "lib": ["ES2024"],
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        // Node's built-in modules (tools/ run on Node), and the test-only `cloudflare:test`
+        // module of the Workers Vitest plugin.
+        "types": ["node", "@cloudflare/vitest-plugin/types"],
+        "strict": true,
+        "noUncheckedIndexedAccess": true,
+        "noImplicitOverride": true,
+        "isolatedModules": true,
+        "resolveJsonModule": true,
+        // tools/ run on Node directly, which needs the extension on relative imports.
+        "allowImportingTsExtensions": true,
+        "skipLibCheck": true,
+        "noEmit": true
+    },
+    "include": ["src", "tools", "*.ts", "worker-configuration.d.ts"],
+    "exclude": ["dist"]
+}

@@ -1,0 +1,57 @@
+---
+import { listApps } from "../../../api/generated";
+import AppArtwork from "../../../components/AppArtwork.astro";
+import Icon from "../../../components/Icon.astro";
+import NextPage from "../../../components/NextPage.astro";
+import SettingsHeading from "../../../components/SettingsHeading.astro";
+import Settings from "../../../layouts/Settings.astro";
+import { formatVersion } from "../../../lib/format";
+import { isAdministrator, signedInMember } from "../../../server/member";
+
+if (!isAdministrator(signedInMember(Astro.locals))) {
+    return Astro.rewrite("/404");
+}
+const cursor = Astro.url.searchParams.get("cursor") ?? undefined;
+const { data } = await listApps({
+    client: Astro.locals.api.client,
+    query: { limit: 100, ...(cursor === undefined ? {} : { cursor }) },
+    throwOnError: true,
+});
+---
+
+<Settings title="Apps">
+    <SettingsHeading title="Apps">
+        Every app published to this server. Members see and install them in pkg; here you manage
+        their builds.
+    </SettingsHeading>
+    <ul aria-label="Apps" class="box m-0 list-none p-0">
+        {data.items.length === 0 ? (
+            <li class="box-empty">
+                No apps yet. Publish one with <code class="mono">pkg server publish</code>.
+            </li>
+        ) : (
+            data.items.map(app => <li class="box-row app-row">
+                <a class="flex min-w-0 flex-1 items-center gap-4" href={`/settings/apps/${app.id}`}>
+                    <AppArtwork artworkUrl={app.artworkUrl} name={app.name} size={48} />
+                    <span class="flex min-w-0 flex-col">
+                        <span class="font-semibold">{app.name}</span>
+                        <span class="muted small truncate">
+                            {app.current === null
+                                ? "No available build"
+                                : `Current build ${formatVersion(app.current)}`}{" "}
+                            · <span class="mono">{app.bundleId}</span>
+                        </span>
+                    </span>
+                    <Icon class="muted ml-auto" name="chevron-right" />
+                </a>
+            </li>)
+        )}
+    </ul>
+    <NextPage cursor={data.nextCursor} />
+</Settings>
+
+<style>
+    .app-row:hover {
+        background: var(--control-hover);
+    }
+</style>

@@ -2,7 +2,7 @@ use pkg_core::{Error, ErrorKind, Recovery};
 
 use crate::NAME;
 use crate::commands::common::for_people;
-use crate::environment::MISE_VARIABLE;
+use crate::environment::{MISE_VARIABLE, SERVER_TOKEN_VARIABLE, SERVER_URL_VARIABLE};
 use crate::failure::{ErrorCode, Failure};
 
 impl From<Error> for Failure {
@@ -13,6 +13,10 @@ impl From<Error> for Failure {
             ErrorKind::PreconditionFailed => ErrorCode::PreconditionFailed,
             ErrorKind::Unavailable => ErrorCode::Unavailable,
             ErrorKind::MiseFailed => ErrorCode::MiseFailed,
+            ErrorKind::Unauthenticated => ErrorCode::Unauthenticated,
+            ErrorKind::PermissionDenied => ErrorCode::PermissionDenied,
+            ErrorKind::Conflict => ErrorCode::Conflict,
+            ErrorKind::BuildFailed => ErrorCode::BuildFailed,
             ErrorKind::Internal => ErrorCode::Internal,
         };
         if error.details.program.is_some() {
@@ -91,5 +95,47 @@ fn hint(recovery: Recovery) -> String {
         Recovery::RunAgain => {
             "Fix the cause and run the same command again; parts already done are left alone".into()
         }
+        Recovery::ChooseServer => format!(
+            "Log in to a server: {NAME} server login <url>; or name one with --server <url> or \
+             {SERVER_URL_VARIABLE}"
+        ),
+        Recovery::ServerLogin(origin) => format!("{NAME} server login {origin}"),
+        Recovery::ServerToken => format!(
+            "Or set {SERVER_TOKEN_VARIABLE} to an automation credential from the server's website"
+        ),
+        Recovery::ServerApps => format!("{NAME} server list"),
+        Recovery::ServerMembers => format!("{NAME} server members"),
+        Recovery::ServerInfo(app) => format!("{NAME} server info {app}"),
+        Recovery::PublishIpa { ipa, expect_current } => format!(
+            "Publish the same build against the new current build: {NAME} server publish --ipa {} \
+             --expect-current {}",
+            for_people(ipa),
+            expect_current.as_deref().unwrap_or("none")
+        ),
+        Recovery::NewerBuildNumber(newest) => format!(
+            "Pass a --build-number that makes the release newer than {newest}, or leave it out so \
+             pkg chooses one"
+        ),
+        Recovery::NewerRelease(newest) => {
+            format!("Build the IPA with a version or build number newer than {newest}")
+        }
+        Recovery::AllowCompatibilityChanges => {
+            "If the change is intended, explain it in --notes and pass --allow-compatibility-changes"
+                .into()
+        }
+        Recovery::UseCurrentProjectVersion => {
+            "Set the target's Bundle version (CFBundleVersion) to $(CURRENT_PROJECT_VERSION)".into()
+        }
+        Recovery::SetICloudEnvironment => "Add icloud-environment = \"Development\" or \
+                                            \"Production\" to pkg-server.toml, or pass \
+                                            --icloud-environment"
+            .into(),
+        Recovery::InstallXcode => format!(
+            "Install Xcode, or publish an IPA built elsewhere: {NAME} server publish --ipa <path>"
+        ),
+        Recovery::TrustMacros => "Open the project in Xcode on this Mac, build it once, and \
+                                  choose Trust & Enable for each macro; then run the same \
+                                  command again"
+            .into(),
     }
 }

@@ -1,0 +1,300 @@
+---
+import { createInstallationGrant } from "../api/generated";
+import Icon from "../components/Icon.astro";
+import InstallationHelp from "../components/InstallationHelp.astro";
+import Notice from "../components/Notice.astro";
+import CopyButton from "../islands/CopyButton";
+import Member from "../layouts/Member.astro";
+import { connectionLink } from "../lib/connection-link";
+import { findApp } from "../lib/find-app";
+import { formatVersion } from "../lib/format";
+import { iosMajorVersion } from "../lib/ios-version";
+import { problemMessage } from "../lib/problems";
+import { requestedInstallation } from "../lib/requested-installation";
+import { setFlash, takeFlash } from "../server/flash";
+
+/*
+ * THESIS: Getting pkg is one parcel with two labels, install then connect, never a catalog.
+ * OWN-WORLD: gotpkg.dev's paper, charcoal and parcel-label yellow; heavy italic Barlow for the one
+ * headline; numbered steps on the label, like a packing slip.
+ * STORY: A member learns what pkg is for, installs it, and points it at this server.
+ * FIRST VIEWPORT: The headline and what pkg does on the left; the yellow parcel holding both steps,
+ * with the install action, on the right; stacked on a phone, the parcel follows the headline.
+ */
+
+const PKG_MINIMUM_IOS = 27;
+
+const { client } = Astro.locals.api;
+const { server } = Astro.locals.page;
+
+const pkg = await findApp(client, { teamId: server.pkgTeamId, bundleId: server.pkgBundleId });
+const current = pkg?.current?.state === "available" ? pkg.current : null;
+const iosVersion = iosMajorVersion(Astro.request.headers.get("user-agent") ?? "");
+const tooOld = iosVersion !== undefined && iosVersion < PKG_MINIMUM_IOS;
+
+let failure: string | null = null;
+if (Astro.request.method === "POST" && current !== null && !tooOld) {
+    const { data, error } = await createInstallationGrant({
+        client,
+        path: { artifactId: current.id },
+    });
+    if (data !== undefined) {
+        const { itmsServicesUrl, expiresAt } = data;
+        setFlash(Astro.cookies, Astro.url, "/", "installation", { itmsServicesUrl, expiresAt });
+        return Astro.redirect("/", 303);
+    }
+    failure = problemMessage(error);
+}
+// The grant reaches the page after a redirect, so reloading it never requests another one.
+const requested =
+    Astro.request.method === "GET"
+        ? requestedInstallation(takeFlash(Astro.cookies, "/", "installation"), server.origin)
+        : null;
+---
+
+<Member title="Get pkg">
+    <div class="get-pkg">
+        <section aria-labelledby="get-pkg-title" class="flex flex-col gap-6">
+            <h1 class="display" id="get-pkg-title">Get <em>pkg</em>.</h1>
+            <p class="lede">
+                pkg is the iPhone app for this server. It lists the server’s apps, installs them,
+                and tells you when there’s a new build.
+            </p>
+            <p class="small flex items-center gap-2">
+                <span class="badge">iOS {PKG_MINIMUM_IOS} or later</span>
+                <span class="muted">iOS won’t install pkg on an older version.</span>
+            </p>
+            {tooOld ? (
+                <Notice tone="danger">
+                    This device runs iOS {iosVersion}. pkg needs iOS {PKG_MINIMUM_IOS} or later, and
+                    the server’s apps install only through pkg, so this device can’t use this
+                    server.
+                </Notice>
+            ) : null}
+        </section>
+
+        <div class="parcel">
+            <div class="parcel-top">
+                <span>For your iPhone</span>
+                <Icon name="package" />
+            </div>
+            <ol class="parcel-steps">
+                <li aria-labelledby="install-step">
+                    <h2 class="parcel-step-title" id="install-step">
+                        <span aria-hidden="true">1</span> Install pkg
+                    </h2>
+                    {current === null ? (
+                        <p>pkg isn’t available on this server yet. Its operator publishes it.</p>
+                    ) : tooOld ? (
+                        <p>pkg {formatVersion(current)} can’t be installed on this device.</p>
+                    ) : requested !== null ? (
+                        <div
+                            class="flex flex-col gap-3"
+                            data-installation-request={requested.expiresAt}
+                        >
+                            <p class="font-semibold" role="status">Installation requested</p>
+                            <p data-while-valid>
+                                iOS asks you to confirm installing pkg, then it downloads on your
+                                Home Screen. This page can’t see whether it finished.
+                            </p>
+                            <a
+                                class="text-link self-start"
+                                data-hand-off
+                                data-while-valid
+                                href={requested.itmsServicesUrl}
+                            >
+                                Install again
+                            </a>
+                            <p data-once-expired hidden>
+                                This installation link expired. Request the installation again.
+                            </p>
+                            <form data-once-expired hidden method="post">
+                                <button class="button button-primary" type="submit">
+                                    Install pkg
+                                </button>
+                            </form>
+                        </div>
+                    ) : (
+                        <form class="flex flex-col gap-3" method="post">
+                            <p>
+                                pkg {formatVersion(current)}. Open this page in Safari on your
+                                iPhone, then install.
+                            </p>
+                            <button
+                                class="button button-primary button-large self-start"
+                                type="submit"
+                            >
+                                Install pkg <Icon name="arrow-right" />
+                            </button>
+                            {failure === null ? null : (
+                                <p class="parcel-error" role="alert">{failure}</p>
+                            )}
+                        </form>
+                    )}
+                </li>
+                <li aria-labelledby="connect-step">
+                    <h2 class="parcel-step-title" id="connect-step">
+                        <span aria-hidden="true">2</span> Connect it to this server
+                    </h2>
+                    <p>
+                        Once pkg is on your iPhone, open this link there. It sets pkg up for this
+                        server, and carries no password or sign-in.
+                    </p>
+                    <a
+                        class="button button-secondary self-start"
+                        href={connectionLink(server.origin)}
+                    >
+                        Connect pkg <Icon name="link" />
+                    </a>
+                    <p class="parcel-fine-print">
+                        If the link doesn’t open pkg, enter this address in it:
+                    </p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <code class="parcel-address">{server.origin}</code>
+                        <CopyButton client:load label="Copy address" text={server.origin} />
+                    </div>
+                </li>
+            </ol>
+        </div>
+    </div>
+
+    {requested === null ? null : <InstallationHelp app="pkg" />}
+</Member>
+
+<script>
+    // Hands a requested installation to iOS at once, and stops offering its link when it expires.
+    const request = document.querySelector<HTMLElement>("[data-installation-request]");
+    if (request !== null) {
+        const expire = () => {
+            for (const element of request.querySelectorAll<HTMLElement>("[data-while-valid]")) {
+                element.hidden = true;
+            }
+            for (const element of request.querySelectorAll<HTMLElement>("[data-once-expired]")) {
+                element.hidden = false;
+            }
+        };
+        const remaining = Date.parse(request.dataset.installationRequest ?? "") - Date.now();
+        if (remaining > 0) {
+            request.querySelector<HTMLAnchorElement>("[data-hand-off]")?.click();
+            setTimeout(expire, remaining);
+        } else {
+            expire();
+        }
+    }
+</script>
+
+<style>
+    .get-pkg {
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+        gap: 64px;
+        align-items: start;
+        padding-block: 40px 72px;
+    }
+    .parcel {
+        position: relative;
+        padding: 24px 28px 28px;
+        border-radius: 12px;
+        background: var(--yellow);
+        color: var(--ink);
+        box-shadow: 8px 12px 0 light-dark(#dedcd2, #08080a);
+        transform: rotate(1deg);
+        --focus: #336ad6;
+        --link-underline: #8e7800;
+        --secondary: #4a4325;
+    }
+    .parcel-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 14px;
+        border-bottom: 1px solid #8e7800;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+    }
+    .parcel-top :global(.icon) {
+        font-size: 36px;
+    }
+    .parcel-steps {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+    }
+    .parcel-steps > li {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding-block: 22px;
+    }
+    .parcel-steps > li + li {
+        border-top: 1px dashed #8e7800;
+    }
+    .parcel-step-title {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        font-size: 22px;
+        line-height: 1.25;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+    }
+    .parcel-step-title span {
+        display: inline-grid;
+        flex-shrink: 0;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 999px;
+        background: var(--ink);
+        color: var(--yellow);
+        font-size: 15px;
+        font-style: italic;
+        font-weight: 800;
+    }
+    .parcel :global(.button-primary) {
+        background: var(--ink);
+        color: #ffffff;
+    }
+    .parcel :global(.button-primary:not(:disabled):hover) {
+        background: #353539;
+    }
+    .parcel :global(.button-secondary) {
+        background: transparent;
+        border-color: var(--ink);
+    }
+    .parcel :global(.button-secondary:not(:disabled):hover) {
+        background: #ffe75c;
+    }
+    .parcel-fine-print {
+        font-size: 14px;
+        color: var(--secondary);
+    }
+    .parcel-address {
+        padding: 6px 10px;
+        border-radius: 6px;
+        background: var(--paper);
+        font-size: 14px;
+        overflow-wrap: anywhere;
+    }
+    .parcel-error {
+        padding: 10px 12px;
+        border-radius: 6px;
+        background: var(--paper);
+        color: #8f1d16;
+        font-size: 15px;
+    }
+    @media (max-width: 900px) {
+        .get-pkg {
+            grid-template-columns: 1fr;
+            gap: 40px;
+            padding-block: 16px 72px;
+        }
+        .parcel {
+            transform: none;
+        }
+    }
+</style>

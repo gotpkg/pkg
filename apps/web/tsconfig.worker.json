@@ -1,0 +1,12 @@
+{
+    // The Worker entry, its composition and the APNs Container, with workerd's own globals.
+    "extends": "./tsconfig.json",
+    "compilerOptions": { "lib": ["ES2024"], "types": ["node"] },
+    "include": [
+        "src/env.d.ts",
+        "worker-configuration.d.ts",
+        "src/server.ts",
+        "src/workers"
+    ],
+    "exclude": ["src/**/*.test.ts", "dist"]
+}

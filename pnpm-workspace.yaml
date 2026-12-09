@@ -1,0 +1,34 @@
+# One pnpm workspace and lockfile for every TypeScript member: the public website (site/), and the
+# pkg server's portable core, API, web app and Node server.
+packages:
+    - site
+    - packages/server-core
+    - services/api
+    - apps/web
+    - apps/server
+# Dependency install scripts run only when listed `true` here. esbuild and workerd ship install
+# scripts that only verify their prebuilt binaries; builds, dev servers and tests work without them.
+allowBuilds:
+    esbuild: false
+    workerd: false
+# One version of each package several of the server's members install. The website keeps its own
+# specifiers, so its resolved dependencies stay what they were before it joined the workspace.
+catalog:
+    "@better-auth/oauth-provider": 1.7.28
+    "@better-auth/passkey": 1.7.28
+    "@cloudflare/vitest-plugin": ^1.10.0
+    "@hey-api/openapi-ts": 0.99.0
+    "@types/node": ^26.6.11
+    auth: 1.7.28
+    better-auth: 1.7.28
+    drizzle-kit: 1.0.0-rc.6
+    drizzle-orm: 1.0.0-rc.6
+    hono: ^4.13.23
+    oxfmt: ^0.79.0
+    oxlint: ^1.94.0
+    oxlint-tsgolint: ^7.0.2007
+    tsrs: 0.25.0-ts7.1.0-beta
+    typescript: ^6.0.3
+    vitest: ^5.1.0
+    wrangler: ^4.169.0
+    zod: ^4.6.7

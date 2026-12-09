@@ -1,0 +1,194 @@
+---
+import {
+    createAutomationCredential,
+    listApps,
+    listAutomationCredentials,
+    revokeAutomationCredential,
+} from "../../api/generated";
+import ConfirmDialog from "../../components/ConfirmDialog.astro";
+import Field from "../../components/Field.astro";
+import LocalTime from "../../components/LocalTime.astro";
+import Notice from "../../components/Notice.astro";
+import SettingsHeading from "../../components/SettingsHeading.astro";
+import CopyButton from "../../islands/CopyButton";
+import Settings from "../../layouts/Settings.astro";
+import { problemMessage } from "../../lib/problems";
+import { setFlash, takeFlash } from "../../server/flash";
+import { afterChange, doneMessage, textField } from "../../server/forms";
+import { isAdministrator, signedInMember } from "../../server/member";
+
+const PAGE = "/settings/automation";
+if (!isAdministrator(signedInMember(Astro.locals))) {
+    return Astro.rewrite("/404");
+}
+const { client } = Astro.locals.api;
+
+let error: string | null = null;
+let draft = { name: "", days: "90", appIds: [] as string[] };
+
+if (Astro.request.method === "POST") {
+    const form = await Astro.request.formData();
+    if (textField(form, "intent") === "revoke") {
+        const { error: failure } = await revokeAutomationCredential({
+            client,
+            path: { credentialId: textField(form, "credential") },
+        });
+        if (failure === undefined) {
+            return afterChange(PAGE, "revoked");
+        }
+        error = problemMessage(failure);
+    } else {
+        draft = {
+            name: textField(form, "name").trim(),
+            days: textField(form, "days").trim(),
+            appIds: form.getAll("app").filter(value => typeof value === "string"),
+        };
+        const { data, error: failure } = await createAutomationCredential({
+            client,
+            body: {
+                name: draft.name,
+                expiresInDays: Number(draft.days),
+                ...(draft.appIds.length === 0 ? {} : { appIds: draft.appIds }),
+            },
+        });
+        if (data === undefined) {
+            error = problemMessage(failure);
+        } else {
+            setFlash(Astro.cookies, Astro.url, PAGE, "secret", data.secret);
+            return afterChange(PAGE, "created");
+        }
+    }
+}
+
+const LIST = { query: { limit: 100 } } as const;
+const [credentials, apps] = await Promise.all([
+    listAutomationCredentials({ client, ...LIST, throwOnError: true }),
+    listApps({ client, ...LIST, throwOnError: true }),
+]);
+const appName = (id: string) => apps.data.items.find(app => app.id === id)?.name ?? id;
+const done = doneMessage(Astro.url, { revoked: "The credential was revoked." });
+// The secret of the credential just created, shown this once: the server never shows it again.
+const flashed =
+    Astro.request.method === "GET" ? takeFlash(Astro.cookies, PAGE, "secret") : undefined;
+const secret = typeof flashed === "string" ? flashed : null;
+---
+
+<Settings title="Automation">
+    <SettingsHeading title="Automation">
+        Publishing credentials for <code class="mono">pkg server publish</code> in CI or scripts. A
+        credential can only publish, optionally only some apps, and expires.
+    </SettingsHeading>
+    {done === null ? null : <Notice tone="success">{done}</Notice>}
+    {secret === null ? null : (
+        <Notice tone="success">
+            <div class="flex flex-col gap-2">
+                <span>
+                    Copy this secret now: it’s shown only once. Store it as{" "}
+                    <code class="mono">PKG_SERVER_TOKEN</code> where{" "}
+                    <code class="mono">pkg server publish</code> runs.
+                </span>
+                <code class="mono">{secret}</code>
+                <div><CopyButton client:load label="Copy secret" text={secret} /></div>
+            </div>
+        </Notice>
+    )}
+
+    <section aria-labelledby="new-credential" class="settings-section">
+        <h2 class="section-title" id="new-credential">New credential</h2>
+        <form
+            aria-labelledby="new-credential"
+            class="box box-body flex flex-col gap-4"
+            method="post"
+        >
+            <input name="intent" type="hidden" value="create" />
+            <Field
+                class="max-w-sm"
+                description="Where it’s used, such as the CI service."
+                label="Name"
+                name="name"
+                required
+                value={draft.name === "" ? undefined : draft.name}
+            />
+            <Field
+                class="max-w-[16rem]"
+                description="1 to 366 days."
+                inputmode="numeric"
+                label="Expires after (days)"
+                max="366"
+                min="1"
+                name="days"
+                required
+                type="number"
+                value={draft.days}
+            />
+            {apps.data.items.length === 0 ? null : (
+                <fieldset class="flex flex-col gap-2">
+                    <legend class="field-label mb-1">
+                        Only these apps (none checked: every app)
+                    </legend>
+                    {apps.data.items.map(app => <label class="choice">
+                        <input
+                            checked={draft.appIds.includes(app.id)}
+                            name="app"
+                            type="checkbox"
+                            value={app.id}
+                        />
+                        {app.name}
+                    </label>)}
+                </fieldset>
+            )}
+            {error === null ? null : <Notice tone="danger">{error}</Notice>}
+            <button class="button button-primary self-start" type="submit">
+                Create credential
+            </button>
+        </form>
+    </section>
+
+    <section aria-labelledby="credentials" class="settings-section">
+        <h2 class="section-title" id="credentials">Credentials</h2>
+        <ul aria-labelledby="credentials" class="box m-0 list-none p-0">
+            {credentials.data.items.length === 0 ? (
+                <li class="box-empty">No publishing credentials.</li>
+            ) : (
+                credentials.data.items.map(credential => <li class="box-row">
+                    <div class="mr-auto flex min-w-0 flex-col gap-0.5">
+                        <span class="font-semibold">
+                            {credential.name} <code class="mono muted">{credential.prefix}…</code>
+                        </span>
+                        <span class="muted small">
+                            {credential.appIds === null
+                                ? "Every app"
+                                : credential.appIds.map(appName).join(", ")}
+                            . Created <LocalTime dateOnly value={credential.createdAt} />,
+                            expires{" "}
+                            <LocalTime dateOnly value={credential.expiresAt} />
+                            {credential.lastUsedAt === null ? (
+                                ", never used"
+                            ) : (
+                                <>
+                                    , last used <LocalTime dateOnly value={credential.lastUsedAt} />
+                                </>
+                            )}
+                            .
+                        </span>
+                    </div>
+                    {credential.revokedAt === null ? (
+                        <ConfirmDialog
+                            confirm="Revoke"
+                            fields={{ intent: "revoke", credential: credential.id }}
+                            id={`revoke-${credential.id}`}
+                            title={`Revoke ${credential.name}?`}
+                            trigger="Revoke"
+                        >
+                            <p>Publishing with it stops working at once.</p>
+                        </ConfirmDialog>
+                    ) : (
+                        <span class="muted small">
+                            Revoked <LocalTime dateOnly value={credential.revokedAt} />
+                        </span>
+                    )}
+                </li>)
+            )}
+        </ul>
+    </section>
+</Settings>

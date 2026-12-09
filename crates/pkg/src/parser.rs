@@ -47,23 +47,43 @@ pub fn build() -> Command {
     for (resource, summary, audience) in RESOURCES {
         let members: Vec<&CommandSpec> =
             commands.iter().copied().filter(|command| command.path[0] == *resource).collect();
-        let subcommand = match members.as_slice() {
-            [] => continue,
-            [single] if single.path.len() == 1 => leaf(single),
-            _ => {
-                let mut group = Command::new(*resource)
-                    .about(*summary)
-                    .subcommand_required(true)
-                    .disable_help_subcommand(true);
-                for member in members {
-                    group = group.subcommand(leaf(member));
-                }
-                group
-            }
-        };
+        if members.is_empty() {
+            continue;
+        }
+        let subcommand = node(0, resource, summary, &members);
         root = root.subcommand(subcommand.hide(*audience == Audience::Agents));
     }
     root
+}
+
+/// The command for `members`' shared word at `depth`: a command of its own when one ends there,
+/// a group of the longer ones otherwise, or both, as `server members` and `server members add` are.
+fn node(depth: usize, name: &str, summary: &str, members: &[&CommandSpec]) -> Command {
+    let own = members.iter().find(|command| command.path.len() == depth + 1);
+    let longer: Vec<&CommandSpec> =
+        members.iter().copied().filter(|command| command.path.len() > depth + 1).collect();
+    let mut command = match own {
+        Some(spec) => leaf(spec),
+        None => Command::new(name.to_string()).about(summary.to_string()),
+    };
+    if longer.is_empty() {
+        return command;
+    }
+    let mut words: Vec<&str> = Vec::new();
+    for member in &longer {
+        if !words.contains(&member.path[depth + 1]) {
+            words.push(member.path[depth + 1]);
+        }
+    }
+    for word in words {
+        let below: Vec<&CommandSpec> =
+            longer.iter().copied().filter(|command| command.path[depth + 1] == word).collect();
+        command = command.subcommand(node(depth + 1, word, "", &below));
+    }
+    command
+        .subcommand_required(own.is_none())
+        .args_conflicts_with_subcommands(own.is_some())
+        .disable_help_subcommand(true)
 }
 
 fn leaf(spec: &CommandSpec) -> Command {

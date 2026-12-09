@@ -1,0 +1,26 @@
+{
+    "$schema": "node_modules/oxfmt/configuration_schema.json",
+    // Oxfmt owns TypeScript, JavaScript, CSS and `.astro` files; dprint owns Markdown, JSON, YAML
+    // and TOML.
+    "ignorePatterns": [
+        "**/*.md",
+        "**/*.json",
+        "**/*.jsonc",
+        // Generated: Hey API and `wrangler types`.
+        "src/api/generated/**",
+        "worker-configuration.d.ts",
+        "dist/**",
+        ".astro/**",
+        ".wrangler/**",
+        "test-results/**",
+        "playwright-report/**"
+    ],
+    "printWidth": 100,
+    "tabWidth": 4,
+    "arrowParens": "avoid",
+    // Needs the `@astrojs/compiler-rs` devDependency. `compressHTML` mirrors `compressHTML: true`
+    // in astro.config.ts, so the formatter only moves whitespace the compiler collapses anyway.
+    "astro": { "compressHTML": "html" },
+    "sortImports": true,
+    "sortTailwindcss": { "stylesheet": "./src/styles/app.css" }
+}

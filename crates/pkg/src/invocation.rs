@@ -3,6 +3,7 @@
 use std::ffi::OsString;
 
 use clap::ArgMatches;
+use clap::parser::ValueSource;
 
 use crate::failure::Failure;
 use crate::registry::CommandSpec;
@@ -54,6 +55,11 @@ impl<'a> Invocation<'a> {
 
     pub fn flag(&self, name: &str) -> bool {
         self.matches.get_flag(name)
+    }
+
+    /// Whether the command line gave the argument `name`, whatever kind of value it takes.
+    pub fn given(&self, name: &str) -> bool {
+        self.matches.value_source(name) == Some(ValueSource::CommandLine)
     }
 
     pub fn dry_run(&self) -> bool {

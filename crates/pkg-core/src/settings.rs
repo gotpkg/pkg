@@ -2,8 +2,10 @@ use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::Error;
+use crate::server::{PlatformSecrets, SecretStore};
 
 pub const DEFAULT_HOMEBREW_API: &str = "https://formulae.brew.sh/api";
 pub const DEFAULT_APP_STORE_API: &str = "https://itunes.apple.com";
@@ -25,21 +27,35 @@ pub struct Settings {
     /// The URL of mise's installer script.
     pub mise_installer: String,
     pub child_env: BTreeMap<OsString, OsString>,
+    /// pkg's own configuration directory, where `servers.json` keeps saved server connections.
+    pub config_home: PathBuf,
+    /// The server to use when a request names none, before the saved default.
+    pub server_url: Option<String>,
+    /// An automation credential (`pkgp_…`) to use instead of a saved login. Never passed to a
+    /// child process and omitted from Debug output.
+    pub server_token: Option<String>,
+    /// Where server logins keep their tokens: the platform credential store by default.
+    pub secrets: Arc<dyn SecretStore>,
 }
 
 impl Settings {
-    /// Derives config/cache paths from `home`; the child environment starts empty.
+    /// Derives config/cache paths from `home`; the child environment starts empty, no server is
+    /// chosen, and server logins use the platform credential store.
     pub fn new(home: PathBuf, mise: OsString) -> Self {
         Self {
             config_dir: home.join(".config/mise"),
             global_config_override: None,
             cache_dir: home.join(".cache/pkg"),
+            config_home: home.join(".config/pkg"),
             home,
             mise,
             homebrew_api: DEFAULT_HOMEBREW_API.into(),
             app_store_api: DEFAULT_APP_STORE_API.into(),
             mise_installer: DEFAULT_MISE_INSTALLER.into(),
             child_env: BTreeMap::new(),
+            server_url: None,
+            server_token: None,
+            secrets: Arc::new(PlatformSecrets),
         }
     }
 
@@ -69,6 +85,7 @@ impl Settings {
             ("home", &self.home),
             ("configuration directory", &self.config_dir),
             ("cache", &self.cache_dir),
+            ("pkg configuration directory", &self.config_home),
         ] {
             if !path.is_absolute() {
                 return Err(Error::invalid_argument(format!("{name} path must be absolute")));
@@ -100,6 +117,8 @@ impl fmt::Debug for Settings {
             .field("config_dir", &self.config_dir)
             .field("global_config_override", &self.global_config_override)
             .field("cache_dir", &self.cache_dir)
+            .field("config_home", &self.config_home)
+            .field("server_url", &self.server_url)
             .finish_non_exhaustive()
     }
 }

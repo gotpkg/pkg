@@ -3,7 +3,7 @@ use std::sync::mpsc::{SyncSender, sync_channel};
 
 use crate::{OutputStream, Progress};
 
-pub(super) fn collect(
+pub(crate) fn collect(
     stdout: Option<impl Read + Send>,
     stderr: Option<impl Read + Send>,
     progress: &mut dyn FnMut(Progress<'_>),

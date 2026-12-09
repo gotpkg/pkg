@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use pkg_core::server::ServerContext;
 use pkg_core::{ConfigContext, Outcome, PkgOwner, PkgTool, pkg_owner};
 use schemars::{JsonSchema, schema_for};
 use serde::Serialize;
@@ -9,7 +10,10 @@ use serde_json::{Value, json};
 
 use super::common::{MISE_ERRORS, execute, for_people, table};
 use crate::NAME;
-use crate::environment::{APP_STORE_API_VARIABLE, HOMEBREW_API_VARIABLE, MISE_VARIABLE};
+use crate::environment::{
+    APP_STORE_API_VARIABLE, HOMEBREW_API_VARIABLE, MISE_VARIABLE, SERVER_TOKEN_VARIABLE,
+    SERVER_URL_VARIABLE,
+};
 use crate::failure::Failure;
 use crate::invocation::Invocation;
 use crate::registry::{CommandSpec, Effect, Example};
@@ -69,6 +73,8 @@ pub struct Context {
     /// Every global config file mise loads, symlinks resolved.
     pub config_files: Vec<PathBuf>,
     pub catalogs: Catalogs,
+    /// The server connection, read from `servers.json` and the environment; never a credential.
+    pub server: ServerContext,
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -140,6 +146,7 @@ impl Context {
                 homebrew_index: catalogs.homebrew_index,
                 homebrew_index_fetched_at: catalogs.homebrew_index_fetched_at,
             },
+            server: context.server,
         }
     }
 }
@@ -169,6 +176,7 @@ impl RenderOutput for Context {
                     None => "not downloaded yet".to_string(),
                 },
             ],
+            vec!["server".to_string(), self.server_row()],
         ];
         table(&rows).lines().map(|line| format!("{}\n", line.trim_start())).collect()
     }
@@ -206,11 +214,43 @@ impl RenderOutput for Context {
                 "homebrewIndex": self.catalogs.homebrew_index.to_string_lossy(),
                 "homebrewIndexFetchedAt": self.catalogs.homebrew_index_fetched_at,
             },
+            "server": {
+                "selected": self.server.selected,
+                "selectedBy": self.server.selected_by,
+                "connections": self.server.connections,
+                "config": self.server.config.to_string_lossy(),
+                "tokenSet": self.server.token_set,
+                "credentialStore": self.server.credential_store,
+            },
         })
     }
 }
 
 impl Context {
+    fn server_row(&self) -> String {
+        let Some(selected) = &self.server.selected else {
+            return format!("none; `{NAME} server login <url>` connects one");
+        };
+        let account = self
+            .server
+            .connections
+            .iter()
+            .find(|connection| &connection.origin == selected)
+            .map(|connection| format!(", logged in as {}", connection.email))
+            .unwrap_or_default();
+        let source = if self.server.selected_by.as_deref() == Some("environment") {
+            format!(" (from {SERVER_URL_VARIABLE})")
+        } else {
+            String::new()
+        };
+        let token = if self.server.token_set {
+            format!("; {SERVER_TOKEN_VARIABLE} is set and used instead of a login")
+        } else {
+            String::new()
+        };
+        format!("{selected}{source}{account}{token}")
+    }
+
     fn pkg_row(&self) -> String {
         let executable = for_people(&self.pkg.executable);
         let owner = match self.pkg.owner {

@@ -1,0 +1,31 @@
+---
+/** An app's icon, or a tile with its first letter. */
+interface Props {
+    name: string;
+    artworkUrl: string | null;
+    /** The side in pixels. */
+    size: number;
+}
+
+const { name, artworkUrl, size } = Astro.props;
+const style = `width: ${size}px; height: ${size}px; border-radius: 22%; font-size: ${Math.round(size * 0.42)}px`;
+---
+
+{artworkUrl === null ? (
+    <span
+        aria-hidden="true"
+        class="muted inline-flex shrink-0 items-center justify-center bg-[var(--surface-sunken)] font-semibold"
+        style={style}
+    >
+        {name.slice(0, 1).toUpperCase()}
+    </span>
+) : (
+    <img
+        alt=""
+        class="shrink-0 object-cover"
+        height={size}
+        src={artworkUrl}
+        style={style}
+        width={size}
+    />
+)}

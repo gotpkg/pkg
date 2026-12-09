@@ -1,0 +1,48 @@
+---
+import type { HTMLAttributes } from "astro/types";
+
+/**
+ * A labelled text input with its description and error, all tied to it for assistive technology.
+ * Its id is `field-<name>`; a page with two fields of one name gives each its own `id`.
+ */
+type Props = Omit<HTMLAttributes<"input">, "class"> & {
+    label: string;
+    name: string;
+    description?: string;
+    error?: string | null;
+    class?: string;
+    inputClass?: string;
+};
+
+const {
+    label,
+    description,
+    error,
+    class: className,
+    inputClass,
+    id: givenId,
+    ...input
+} = Astro.props;
+const id = givenId ?? `field-${input.name}`;
+const describedBy = [
+    description === undefined ? null : `${id}-description`,
+    error == null ? null : `${id}-error`,
+]
+    .filter(value => value !== null)
+    .join(" ");
+---
+
+<div class:list={["field", className]}>
+    <label class="field-label" for={id}>{label}</label>
+    <input
+        aria-describedby={describedBy === "" ? undefined : describedBy}
+        aria-invalid={error == null ? undefined : "true"}
+        class:list={["input", inputClass]}
+        id={id}
+        {...input}
+    />
+    {description === undefined ? null : (
+        <p class="field-description" id={`${id}-description`}>{description}</p>
+    )}
+    {error == null ? null : <p class="field-error" id={`${id}-error`}>{error}</p>}
+</div>

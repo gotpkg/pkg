@@ -1,0 +1,78 @@
+---
+import Avatar from "../components/Avatar.astro";
+import { isAdministrator, signedInMember } from "../server/member";
+import Member from "./Member.astro";
+
+/**
+ * The account settings: the member's own pages, then, for administrators, the server's. Each page
+ * lists the others and offers signing out.
+ */
+interface Props {
+    title: string;
+}
+
+const { title } = Astro.props;
+const member = signedInMember(Astro.locals);
+const { pathname } = Astro.url;
+
+const account = [
+    { href: "/settings", label: "Profile" },
+    { href: "/settings/sign-in", label: "Sign-in methods" },
+    { href: "/settings/installations", label: "Installations" },
+];
+const administration = [
+    { href: "/settings/members", label: "Members" },
+    { href: "/settings/apps", label: "Apps" },
+    { href: "/settings/automation", label: "Automation" },
+    { href: "/settings/notifications", label: "Notifications" },
+];
+const groups = [
+    { label: "Account", links: account },
+    ...(isAdministrator(member) ? [{ label: "Administration", links: administration }] : []),
+];
+
+function isCurrent(href: string): boolean {
+    return pathname === href || (href !== "/settings" && pathname.startsWith(`${href}/`));
+}
+---
+
+<Member title={title}>
+    <div class="settings">
+        <nav aria-label="Settings" class="settings-nav">
+            <div class="flex items-center gap-3 px-2.5 max-[860px]:hidden">
+                <Avatar
+                    decorative
+                    imageUrl={member.imageUrl}
+                    initials={member.initials}
+                    name={member.name}
+                    size={44}
+                />
+                <div class="min-w-0">
+                    <p class="truncate font-semibold">{member.name}</p>
+                    <p class="muted small truncate">
+                        {isAdministrator(member) ? "Administrator" : "Member"}
+                    </p>
+                </div>
+            </div>
+            {groups.map(group => <section aria-labelledby={`settings-${group.label}`}>
+                <h2 id={`settings-${group.label}`}>{group.label}</h2>
+                <ul>
+                    {group.links.map(link => <li>
+                        <a
+                            aria-current={isCurrent(link.href) ? "page" : undefined}
+                            href={link.href}
+                        >
+                            {link.label}
+                        </a>
+                    </li>)}
+                </ul>
+            </section>)}
+            <form action="/sign-out" method="post">
+                <button type="submit">Sign out</button>
+            </form>
+        </nav>
+        <div class="settings-content">
+            <slot />
+        </div>
+    </div>
+</Member>

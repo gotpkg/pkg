@@ -1,0 +1,18 @@
+---
+import { formatTimestamp } from "../lib/format";
+
+/**
+ * A timestamp. The server cannot know the reader's time zone, so it renders UTC and says so; the
+ * page's script (layouts/Page.astro) rewrites it in the reader's zone.
+ */
+interface Props {
+    value: string;
+    dateOnly?: boolean;
+}
+
+const { value, dateOnly = false } = Astro.props;
+---
+
+<time data-local={dateOnly ? "date" : "date-time"} datetime={value}
+    >{formatTimestamp(value, { dateOnly, timeZone: "UTC" })}</time
+>

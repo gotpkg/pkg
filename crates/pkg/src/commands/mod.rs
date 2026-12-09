@@ -16,6 +16,9 @@ pub mod prune;
 pub mod remove;
 pub mod schema;
 pub mod search;
+pub mod server;
+pub mod server_members;
+pub mod server_publish;
 pub mod setup;
 pub mod shims;
 pub mod sync;
@@ -38,6 +41,9 @@ pub static GROUPS: &[&[CommandSpec]] = &[
     setup::COMMANDS,
     bootstrap::COMMANDS,
     shims::COMMANDS,
+    server::COMMANDS,
+    server_members::COMMANDS,
+    server_publish::COMMANDS,
     cli::COMMANDS,
     schema::COMMANDS,
     docs::COMMANDS,

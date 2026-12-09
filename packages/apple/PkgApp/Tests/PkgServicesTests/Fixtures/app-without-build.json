@@ -1,0 +1,13 @@
+{
+    "id": "app_1",
+    "teamId": "ABCDE12345",
+    "bundleId": "dev.example.boxie",
+    "name": "Boxie",
+    "description": null,
+    "artworkUrl": null,
+    "current": null,
+    "newestRelease": null,
+    "caller": { "lastRequest": null, "lastReport": null, "updateAvailable": false },
+    "updatedAt": "2026-11-28T09:30:00.000Z",
+    "futureField": "ignored"
+}

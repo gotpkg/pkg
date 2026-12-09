@@ -1,0 +1,24 @@
+{
+    // The Node page handler and its adapter, the end-to-end suite, the tools, the build
+    // configuration and the Worker modules' unit tests, with Node's globals. Node runs the tools
+    // as TypeScript directly, so their relative imports name the `.ts` file.
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "lib": ["ES2024"],
+        "types": ["node"]
+    },
+    "include": [
+        ".astro/types.d.ts",
+        "src/env.d.ts",
+        "src/node",
+        "src/integrations",
+        "src/workers/*.test.ts",
+        "e2e",
+        "tools",
+        "astro.config.ts",
+        "vitest.config.ts",
+        "playwright.config.ts",
+        "openapi-ts.config.ts"
+    ],
+    "exclude": ["dist"]
+}

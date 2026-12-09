@@ -1,0 +1,3 @@
+// Build settings every target in Pkg.xcodeproj shares.
+#include "Version.xcconfig"
+#include "Identity.xcconfig"

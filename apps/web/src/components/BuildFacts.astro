@@ -1,0 +1,56 @@
+---
+import type { Artifact } from "../api/generated";
+import { compatibilityNotice } from "../lib/compatibility";
+import { deviceFamiliesLabel, formatBytes, formatVersion, signingModeLabel } from "../lib/format";
+import LocalTime from "./LocalTime.astro";
+
+/**
+ * One build's facts, release notes, compatibility notices and, for administrators, the devices
+ * its profile covers.
+ */
+interface Props {
+    artifact: Artifact;
+}
+
+const { artifact } = Astro.props;
+---
+
+<div class="flex flex-col gap-4">
+    <dl class="facts">
+        <dt>Version</dt>
+        <dd>{formatVersion(artifact)}</dd>
+        <dt>Requires</dt>
+        <dd>iOS {artifact.minimumOS} or later</dd>
+        <dt>Runs on</dt>
+        <dd>{deviceFamiliesLabel(artifact.supportedDevices)}</dd>
+        <dt>Published</dt>
+        <dd><LocalTime value={artifact.publishedAt} /></dd>
+        <dt>Size</dt>
+        <dd>{formatBytes(artifact.size)}</dd>
+        <dt>Signing</dt>
+        <dd>{signingModeLabel(artifact.signingMode)}</dd>
+        <dt>Profile expires</dt>
+        <dd><LocalTime value={artifact.profileExpiresAt} /></dd>
+    </dl>
+    {artifact.notes === "" ? null : <p class="small whitespace-pre-line">{artifact.notes}</p>}
+    {artifact.compatibilityChanges.length === 0 ? null : (
+        <div class="notice notice-danger" role="note">
+            <p class="font-semibold">This build changes how the app reaches its data</p>
+            <ul class="mt-1 list-disc pl-5">
+                {artifact.compatibilityChanges.map(change => <li>
+                    {compatibilityNotice(change)}
+                </li>)}
+            </ul>
+        </div>
+    )}
+    {artifact.provisionedDevices === null ? null : (
+        <details class="small">
+            <summary class="cursor-pointer font-semibold">
+                Registered devices ({artifact.provisionedDevices.length})
+            </summary>
+            <ul class="mono mt-2 flex list-none flex-col gap-1 p-0">
+                {artifact.provisionedDevices.map(device => <li>{device}</li>)}
+            </ul>
+        </details>
+    )}
+</div>

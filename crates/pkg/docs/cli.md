@@ -24,10 +24,14 @@ Discover a command with `pkg cli search "<task>"`, inspect it with `pkg schema <
 | Code | Exit | Retryable | Meaning |
 | --- | --- | --- | --- |
 | `INVALID_ARGUMENT` | 2 | no | Input is missing or malformed; `details` names the argument and what it accepts. |
-| `NOT_FOUND` | 3 | no | A named package, tap, command, or document does not exist, or is not declared. |
-| `PRECONDITION_FAILED` | 3 | no | The machine or the config is not ready: mise is missing, the package is declared in a config file pkg does not edit, or removing it would also uninstall packages no config declares. |
-| `UNAVAILABLE` | 5 | yes | The Homebrew or App Store catalog could not be reached; retry the same command. |
+| `NOT_FOUND` | 3 | no | A named package, tap, command, document, or app or member on a pkg server does not exist, or is not declared. |
+| `PRECONDITION_FAILED` | 3 | no | The machine or the config is not ready: mise is missing, the package is declared in a config file pkg does not edit, or removing it would also uninstall packages no config declares. For `pkg server` commands: no server is chosen, the credential store cannot be used, Xcode is missing, or the server would refuse the release. |
+| `UNAVAILABLE` | 5 | yes | The Homebrew or App Store catalog, or the pkg server, could not be reached; retry the same command. |
 | `MISE_FAILED` | 6 | no | mise reported a failure; `details.output` holds the end of its output, and anything pkg declared for the failed install was taken back out of the config. |
+| `UNAUTHENTICATED` | 4 | no | The pkg server needs a login: pkg has none for it, or the server no longer accepts it. Log in again, or set PKG_SERVER_TOKEN. |
+| `PERMISSION_DENIED` | 4 | no | The pkg server refused: the account or automation credential may not do this, such as a member managing the allow list. |
+| `CONFLICT` | 3 | no | The pkg server's state contradicts the request: the app's current build changed, a version and build were published with other bytes, or the last administrator would be removed; `details.reason` says which. |
+| `BUILD_FAILED` | 6 | no | A tool pkg ran to build or verify an app (the project's prepare command, xcodebuild, codesign, or security) failed; its output went to stderr and `details.output` holds the end of it. |
 | `INTERNAL` | 70 | no | A defect in pkg itself, or a stdout that cannot take the result; `message` says which. |
 
 Every failure writes this document to stderr:
@@ -90,7 +94,7 @@ Every failure writes this document to stderr:
           "const": "INVALID_ARGUMENT"
         },
         {
-          "description": "A named package, tap, command, or document does not exist.",
+          "description": "A named package, tap, command, document, or app or member on a pkg server does not exist.",
           "type": "string",
           "const": "NOT_FOUND"
         },
@@ -100,7 +104,7 @@ Every failure writes this document to stderr:
           "const": "PRECONDITION_FAILED"
         },
         {
-          "description": "A package catalog could not be reached; retrying can succeed.",
+          "description": "A package catalog or a pkg server could not be reached; retrying can succeed.",
           "type": "string",
           "const": "UNAVAILABLE"
         },
@@ -108,6 +112,26 @@ Every failure writes this document to stderr:
           "description": "mise ran and reported a failure.",
           "type": "string",
           "const": "MISE_FAILED"
+        },
+        {
+          "description": "The pkg server needs a login, or no longer accepts the saved one.",
+          "type": "string",
+          "const": "UNAUTHENTICATED"
+        },
+        {
+          "description": "The pkg server's account or automation credential may not do this.",
+          "type": "string",
+          "const": "PERMISSION_DENIED"
+        },
+        {
+          "description": "The pkg server's state contradicts the request.",
+          "type": "string",
+          "const": "CONFLICT"
+        },
+        {
+          "description": "A tool pkg runs to build or verify an app failed.",
+          "type": "string",
+          "const": "BUILD_FAILED"
         },
         {
           "description": "A defect in `pkg` itself, or a stdout that cannot take the result.",
@@ -2287,6 +2311,1596 @@ Result schema:
 }
 ```
 
+### `server`
+
+Publish iOS apps to your pkg server and manage who can install them.
+
+#### `pkg server login`
+
+Log in to a server through your browser and make it the default.
+
+Reads the server's sign-in details (`GET /api/server`), checks that it speaks server protocol 1, and opens its sign-in page in your browser (`BROWSER`, else the system's opener; the address is also printed on stderr). After you sign in and allow access, pkg keeps the login in your system's credential store (the macOS Keychain, the Windows Credential Manager, or the Secret Service on Linux) and the server's address and your account in `servers.json` in pkg's configuration directory, never a credential. The server becomes the default for `pkg server` commands. Waits up to five minutes. Without a usable credential store it fails with PRECONDITION_FAILED: set PKG_SERVER_TOKEN instead. Plain `http://` works only for this machine. --dry-run checks the address, the server, the credential store, and the browser, and opens and saves nothing.
+
+- **Effect:** modifies your server login and pkg's server connections
+- **Requires:** `server`
+- **Dry run:** yes
+- **Idempotent:** no
+- **Errors:** `INVALID_ARGUMENT`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `<url>` | string | yes | — | The server's address, such as `https://pkg.example.com` |
+| `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
+
+Examples:
+
+```sh
+# Check that pkg can log in to a server
+pkg server login https://server.example.com --dry-run
+# Log in to a server
+pkg server login https://server.example.com
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "$ref": "#/$defs/ReceiptStatus"
+    },
+    "server": {
+      "type": "string",
+      "description": "The server's origin."
+    },
+    "account": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ServerAccount"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The account that signed in; null in a dry run."
+    },
+    "default": {
+      "type": "boolean",
+      "description": "Whether the server is (or would become) the default for commands that name none."
+    },
+    "config": {
+      "type": "string",
+      "description": "Where the connection is saved, without credentials."
+    },
+    "credentialStore": {
+      "type": "string",
+      "description": "Where the tokens are kept, such as \"the macOS Keychain\"."
+    },
+    "browser": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The program that opens the sign-in page; null when none was found, in which case the\naddress must be opened by hand."
+    }
+  },
+  "required": [
+    "status",
+    "server",
+    "default",
+    "config",
+    "credentialStore"
+  ],
+  "description": "What logging in did, or would do.",
+  "title": "LoginReceipt",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ReceiptStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "completed",
+          "description": "The change is made."
+        },
+        {
+          "type": "string",
+          "const": "dry-run",
+          "description": "Nothing changed; the receipt shows what running without --dry-run would do."
+        }
+      ],
+      "description": "Whether a modifying command made its change."
+    },
+    "ServerAccount": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "description": "`member` or `administrator`; other values may appear."
+        }
+      },
+      "required": [
+        "email",
+        "name",
+        "role"
+      ]
+    }
+  }
+}
+```
+
+#### `pkg server logout`
+
+Revoke pkg's login to a server and forget it.
+
+Asks the server to revoke pkg's login, then deletes the login from your credential store and the connection from `servers.json`, even when the server cannot be reached or refuses; the receipt then says the revocation is unconfirmed rather than claiming it. Logging out of the default server leaves no default. NOT_FOUND when pkg has no login for the server. --dry-run reports what it would delete and revokes nothing.
+
+- **Effect:** modifies your server login and pkg's server connections
+- **Requires:** `server`
+- **Dry run:** yes
+- **Idempotent:** no
+- **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
+
+Examples:
+
+```sh
+# Preview logging out
+pkg server logout --dry-run
+# Log out of the default server
+pkg server logout
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "$ref": "#/$defs/ReceiptStatus"
+    },
+    "server": {
+      "type": "string"
+    },
+    "revocation": {
+      "type": "string",
+      "description": "Whether the server confirmed it revoked the login: `revoked`, `unconfirmed` (it could not\nbe reached or refused; the local login is deleted anyway), `not-attempted` (a dry run, or\nno saved tokens)."
+    },
+    "revocationProblem": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Why the revocation is unconfirmed."
+    },
+    "secretDeleted": {
+      "type": "boolean",
+      "description": "Whether tokens were deleted from the credential store."
+    },
+    "connectionRemoved": {
+      "type": "boolean",
+      "description": "Whether the connection was removed from `servers.json`."
+    },
+    "config": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "status",
+    "server",
+    "revocation",
+    "secretDeleted",
+    "connectionRemoved",
+    "config"
+  ],
+  "description": "What logging out did, or would do.",
+  "title": "LogoutReceipt",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ReceiptStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "completed",
+          "description": "The change is made."
+        },
+        {
+          "type": "string",
+          "const": "dry-run",
+          "description": "Nothing changed; the receipt shows what running without --dry-run would do."
+        }
+      ],
+      "description": "Whether a modifying command made its change."
+    }
+  }
+}
+```
+
+#### `pkg server list`
+
+List the server's apps.
+
+Lists one page of the server's apps by name: each app's bundle identifier, signing team, and current build. Pass --limit and --cursor to page through the rest. Never changes anything.
+
+- **Effect:** reads only
+- **Requires:** `server`
+- **Dry run:** no
+- **Idempotent:** yes
+- **Errors:** `INVALID_ARGUMENT`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--limit <integer>` | integer, 1–100 | no | `50` | The most entries on the page |
+| `--cursor <string>` | string | no | — | Resume after a previous page: the nextCursor it returned |
+
+Examples:
+
+```sh
+# List the default server's apps
+pkg server list
+# List another server's apps
+pkg server list --server https://server.example.com
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "server": {
+      "type": "string",
+      "description": "The server's origin."
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ServerApp"
+      }
+    },
+    "hasMore": {
+      "type": "boolean",
+      "description": "Whether more apps follow this page."
+    },
+    "nextCursor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pass as `--cursor` for the next page; null on the last one."
+    }
+  },
+  "required": [
+    "server",
+    "items",
+    "hasMore"
+  ],
+  "description": "One page of the server's apps.",
+  "title": "ServerApps",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ServerApp": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The server's stable app ID."
+        },
+        "name": {
+          "type": "string"
+        },
+        "bundleId": {
+          "type": "string"
+        },
+        "teamId": {
+          "type": "string",
+          "description": "The Apple developer team that signs it."
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "current": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServerRelease"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The build members are offered; null when none is selected."
+        },
+        "newestRelease": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReleaseNumbers"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The newest version and build ever published, withdrawn ones included."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "bundleId",
+        "teamId"
+      ]
+    },
+    "ServerRelease": {
+      "type": "object",
+      "properties": {
+        "artifactId": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "build": {
+          "type": "string"
+        },
+        "current": {
+          "type": "boolean",
+          "description": "Whether this is the app's current build."
+        },
+        "state": {
+          "type": "string",
+          "description": "`available`, `withdrawn`, or `expired`; other values may appear."
+        },
+        "signingMode": {
+          "type": "string",
+          "description": "`development` or `ad-hoc`; other values may appear."
+        },
+        "minimumOS": {
+          "type": "string"
+        },
+        "supportedDevices": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Device families: `iphone`, `ipad`."
+        },
+        "size": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "The IPA's size in bytes."
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "publishedAt": {
+          "type": "string",
+          "description": "RFC 3339."
+        },
+        "profileExpiresAt": {
+          "type": "string",
+          "description": "When its provisioning profile expires, RFC 3339."
+        },
+        "withdrawnAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": "string"
+        },
+        "compatibility": {
+          "$ref": "#/$defs/Compatibility"
+        },
+        "compatibilityChanges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CompatibilityChange"
+          },
+          "description": "How its compatibility entitlements differ from the build it replaced as current."
+        },
+        "provisionedDevices": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "The device identifiers its profile covers; only administrators see them, null otherwise."
+        }
+      },
+      "required": [
+        "artifactId",
+        "version",
+        "build",
+        "current",
+        "state",
+        "signingMode",
+        "minimumOS",
+        "supportedDevices",
+        "size",
+        "sha256",
+        "publishedAt",
+        "profileExpiresAt",
+        "notes",
+        "compatibility",
+        "compatibilityChanges"
+      ],
+      "description": "One immutable build of an app."
+    },
+    "Compatibility": {
+      "type": "object",
+      "properties": {
+        "icloudContainers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "icloudEnvironment": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "`Development` or `Production`; null when the app does not use iCloud."
+        },
+        "apsEnvironment": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The push environment: `development` or `production`."
+        },
+        "appGroups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "keychainAccessGroups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "associatedDomains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "icloudContainers",
+        "appGroups",
+        "keychainAccessGroups",
+        "associatedDomains"
+      ],
+      "description": "The entitlements whose change between builds can cut an installed copy off from its data."
+    },
+    "CompatibilityChange": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "`icloud-containers`, `icloud-environment`, `aps-environment`, `app-groups`,\n`keychain-access-groups`, or `associated-domains`; other values may appear."
+        },
+        "previous": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "current": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "previous",
+        "current"
+      ]
+    },
+    "ReleaseNumbers": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "build": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "build"
+      ]
+    }
+  }
+}
+```
+
+#### `pkg server info`
+
+Describe one app and its releases.
+
+Describes an app, named by the server's app ID or its bundle identifier, and one page of its releases, newest first: version and build, whether each is current, available, withdrawn, or expired, signing mode, minimum iOS version, size, digest, provisioning-profile expiry, release notes, and the entitlements that matter for compatibility. Administrators also see the device identifiers each build's profile covers. A bundle identifier that apps of several teams use fails with INVALID_ARGUMENT and lists their IDs. Never changes anything.
+
+- **Effect:** reads only
+- **Requires:** `server`
+- **Dry run:** no
+- **Idempotent:** yes
+- **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `<app>` | string | yes | — | The app: the server's app ID, or its bundle identifier such as `com.example.boxie` |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--limit <integer>` | integer, 1–100 | no | `50` | The most entries on the page |
+| `--cursor <string>` | string | no | — | Resume after a previous page: the nextCursor it returned |
+
+Examples:
+
+```sh
+# Describe an app by its bundle identifier
+pkg server info com.example.boxie
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "server": {
+      "type": "string"
+    },
+    "app": {
+      "$ref": "#/$defs/ServerApp"
+    },
+    "releases": {
+      "$ref": "#/$defs/ServerReleases"
+    }
+  },
+  "required": [
+    "server",
+    "app",
+    "releases"
+  ],
+  "description": "One app and a page of its releases, newest first.",
+  "title": "ServerAppDetails",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ServerApp": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The server's stable app ID."
+        },
+        "name": {
+          "type": "string"
+        },
+        "bundleId": {
+          "type": "string"
+        },
+        "teamId": {
+          "type": "string",
+          "description": "The Apple developer team that signs it."
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "current": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServerRelease"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The build members are offered; null when none is selected."
+        },
+        "newestRelease": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReleaseNumbers"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The newest version and build ever published, withdrawn ones included."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "bundleId",
+        "teamId"
+      ]
+    },
+    "ServerRelease": {
+      "type": "object",
+      "properties": {
+        "artifactId": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "build": {
+          "type": "string"
+        },
+        "current": {
+          "type": "boolean",
+          "description": "Whether this is the app's current build."
+        },
+        "state": {
+          "type": "string",
+          "description": "`available`, `withdrawn`, or `expired`; other values may appear."
+        },
+        "signingMode": {
+          "type": "string",
+          "description": "`development` or `ad-hoc`; other values may appear."
+        },
+        "minimumOS": {
+          "type": "string"
+        },
+        "supportedDevices": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Device families: `iphone`, `ipad`."
+        },
+        "size": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "The IPA's size in bytes."
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "publishedAt": {
+          "type": "string",
+          "description": "RFC 3339."
+        },
+        "profileExpiresAt": {
+          "type": "string",
+          "description": "When its provisioning profile expires, RFC 3339."
+        },
+        "withdrawnAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": "string"
+        },
+        "compatibility": {
+          "$ref": "#/$defs/Compatibility"
+        },
+        "compatibilityChanges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CompatibilityChange"
+          },
+          "description": "How its compatibility entitlements differ from the build it replaced as current."
+        },
+        "provisionedDevices": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "The device identifiers its profile covers; only administrators see them, null otherwise."
+        }
+      },
+      "required": [
+        "artifactId",
+        "version",
+        "build",
+        "current",
+        "state",
+        "signingMode",
+        "minimumOS",
+        "supportedDevices",
+        "size",
+        "sha256",
+        "publishedAt",
+        "profileExpiresAt",
+        "notes",
+        "compatibility",
+        "compatibilityChanges"
+      ],
+      "description": "One immutable build of an app."
+    },
+    "Compatibility": {
+      "type": "object",
+      "properties": {
+        "icloudContainers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "icloudEnvironment": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "`Development` or `Production`; null when the app does not use iCloud."
+        },
+        "apsEnvironment": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The push environment: `development` or `production`."
+        },
+        "appGroups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "keychainAccessGroups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "associatedDomains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "icloudContainers",
+        "appGroups",
+        "keychainAccessGroups",
+        "associatedDomains"
+      ],
+      "description": "The entitlements whose change between builds can cut an installed copy off from its data."
+    },
+    "CompatibilityChange": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "`icloud-containers`, `icloud-environment`, `aps-environment`, `app-groups`,\n`keychain-access-groups`, or `associated-domains`; other values may appear."
+        },
+        "previous": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "current": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "previous",
+        "current"
+      ]
+    },
+    "ReleaseNumbers": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "build": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "build"
+      ]
+    },
+    "ServerReleases": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ServerRelease"
+          }
+        },
+        "hasMore": {
+          "type": "boolean"
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Pass as `--cursor` for the next page; null on the last one."
+        }
+      },
+      "required": [
+        "items",
+        "hasMore"
+      ]
+    }
+  }
+}
+```
+
+#### `pkg server members`
+
+List who may join the server.
+
+Lists one page of the server's allow list: each address with its state (`invited`, `active`, or `disabled`), its role (`member` or `administrator`), the account's name once it has joined, and when an outstanding invitation expires. Administrators only; others get PERMISSION_DENIED. Never changes anything.
+
+- **Effect:** reads only
+- **Requires:** `server`
+- **Dry run:** no
+- **Idempotent:** yes
+- **Errors:** `INVALID_ARGUMENT`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--limit <integer>` | integer, 1–100 | no | `50` | The most entries on the page |
+| `--cursor <string>` | string | no | — | Resume after a previous page: the nextCursor it returned |
+
+Examples:
+
+```sh
+# List the allow list
+pkg server members
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "server": {
+      "type": "string"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ServerMember"
+      }
+    },
+    "hasMore": {
+      "type": "boolean"
+    },
+    "nextCursor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pass as `--cursor` for the next page; null on the last one."
+    }
+  },
+  "required": [
+    "server",
+    "items",
+    "hasMore"
+  ],
+  "description": "One page of the allow list.",
+  "title": "ServerMembers",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ServerMember": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "description": "`invited`, `active`, or `disabled`; other values may appear."
+        },
+        "role": {
+          "type": "string",
+          "description": "`member` or `administrator`; other values may appear."
+        },
+        "memberId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The account's stable ID once the address has joined."
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The account's display name once the address has joined."
+        },
+        "invitationExpiresAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "When the newest invitation link stops working; null when none is outstanding."
+        },
+        "addedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "email",
+        "state",
+        "role",
+        "addedAt"
+      ]
+    }
+  }
+}
+```
+
+#### `pkg server members add`
+
+Allow an address to join the server and invite it.
+
+Adds the address to the allow list and emails it an invitation that works once, for 7 days, and only for that address; an address that is already listed gets a new invitation, which makes the earlier link stop working. --admin makes it an administrator. --print-link sends no email and prints the invitation link instead, to deliver another way: anyone holding it can join as that address, so pkg prints it only then. The receipt says whether the email was sent. Administrators only. --dry-run reads the allow list, reports what would happen, and sends nothing.
+
+- **Effect:** modifies the server's allow list, and sends an invitation
+- **Requires:** `server`
+- **Dry run:** yes
+- **Idempotent:** no
+- **Errors:** `INVALID_ARGUMENT`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `<email>` | string | yes | — | The email address, matched without regard to case or surrounding spaces |
+| `--admin` | boolean | no | — | Make the address an administrator, who publishes and manages members |
+| `--print-link` | boolean | no | — | Send no email and print the invitation link, which lets whoever holds it join as this address |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
+
+Examples:
+
+```sh
+# Preview inviting someone
+pkg server members add sam@example.com --dry-run
+# Invite someone by email
+pkg server members add sam@example.com
+# Invite an administrator and print the link to send yourself
+pkg server members add alex@example.com --admin --print-link
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "$ref": "#/$defs/ReceiptStatus"
+    },
+    "server": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "role": {
+      "type": "string",
+      "description": "The address's role afterwards."
+    },
+    "outcome": {
+      "type": "string",
+      "description": "`added` (newly invited), `invited-again` (a new invitation replaced the old one), or\n`already-active` (an account exists; no invitation); other values may appear."
+    },
+    "delivery": {
+      "type": "string",
+      "description": "`email` or `link`."
+    },
+    "emailSent": {
+      "type": "boolean",
+      "description": "Whether the invitation email was accepted for delivery; false in a dry run."
+    },
+    "emailFailure": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Why the requested email could not be sent."
+    },
+    "invitationUrl": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The invitation link, only with `print_link` and not in a dry run. Anyone holding it can\njoin as this address until it is used, expires, or is replaced."
+    }
+  },
+  "required": [
+    "status",
+    "server",
+    "email",
+    "role",
+    "outcome",
+    "delivery",
+    "emailSent"
+  ],
+  "description": "What adding an address did, or would do.",
+  "title": "MemberAddReceipt",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ReceiptStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "completed",
+          "description": "The change is made."
+        },
+        {
+          "type": "string",
+          "const": "dry-run",
+          "description": "Nothing changed; the receipt shows what running without --dry-run would do."
+        }
+      ],
+      "description": "Whether a modifying command made its change."
+    }
+  }
+}
+```
+
+#### `pkg server members remove`
+
+Take an address off the server's allow list.
+
+Withdraws the address's pending invitation, or disables its account and revokes its sessions, sign-ins, update credentials, download links, and notification subscriptions; the receipt counts what was revoked. Apps already installed stay installed. The server's last administrator cannot be removed: CONFLICT. NOT_FOUND for an address that is not listed. Administrators only. --dry-run reads the allow list and reports what would happen.
+
+- **Effect:** modifies the server's allow list and the account's access
+- **Requires:** `server`
+- **Dry run:** yes
+- **Idempotent:** no
+- **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `CONFLICT`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `<email>` | string | yes | — | The email address, matched without regard to case or surrounding spaces |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
+
+Examples:
+
+```sh
+# Preview removing someone
+pkg server members remove sam@example.com --dry-run
+# Remove someone
+pkg server members remove sam@example.com
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "$ref": "#/$defs/ReceiptStatus"
+    },
+    "server": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "outcome": {
+      "type": "string",
+      "description": "`invitation-withdrawn`, `account-disabled`, or `already-disabled`; other values may\nappear."
+    },
+    "revoked": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Revoked"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the removal revoked; null in a dry run."
+    }
+  },
+  "required": [
+    "status",
+    "server",
+    "email",
+    "outcome"
+  ],
+  "description": "What removing an address did, or would do.",
+  "title": "MemberRemoveReceipt",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ReceiptStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "completed",
+          "description": "The change is made."
+        },
+        {
+          "type": "string",
+          "const": "dry-run",
+          "description": "Nothing changed; the receipt shows what running without --dry-run would do."
+        }
+      ],
+      "description": "Whether a modifying command made its change."
+    },
+    "Revoked": {
+      "type": "object",
+      "properties": {
+        "sessions": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "oauthTokens": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "updateCredentials": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "grants": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "pushSubscriptions": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "launchReports": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "sessions",
+        "oauthTokens",
+        "updateCredentials",
+        "grants",
+        "pushSubscriptions",
+        "launchReports"
+      ]
+    }
+  }
+}
+```
+
+#### `pkg server publish`
+
+Build an app with Xcode, or take an IPA, and publish it to the server.
+
+Without --ipa, reads `pkg-server.toml` in the current directory (workspace or project, scheme, configuration, team, export method, iCloud environment, catalog description, preparation command), which the options override, runs the preparation command, archives the scheme with `xcodebuild` at an automatic build number (the current Unix time, or one more than the newest published build when that is larger) or --build-number, stops if the archived Info.plist did not take it, and exports a development or ad hoc IPA. With --ipa, publishes that IPA as it is, on any operating system. Either way pkg checks the IPA's structure, profile, and entitlements, runs `codesign` and `security` where they exist, and asks the server whether it would accept the release before uploading: a version and build already published with other bytes is CONFLICT; a release that is not newer, a change of iCloud, push, app group, keychain, or associated-domain entitlements without --allow-compatibility-changes, or an iCloud app without an iCloud environment is PRECONDITION_FAILED. It uploads in parts, resumes an interrupted upload of the same IPA, and publishes the build as current only if the current build is still the one it saw or --expect-current names; otherwise CONFLICT, and nothing is published. The receipt names the app, release, digest, outcome, current build, and notification state, never a download link. Only --allow-provisioning-updates lets Xcode change provisioning profiles; pkg never registers devices or edits project files. --dry-run reads the configuration, the build settings or the IPA, and the server's preflight, reports the build number it would use and what it cannot know before building, and builds, uploads, and publishes nothing.
+
+- **Effect:** modifies the server's catalog: a new build, made current, and notifications
+- **Requires:** `server`, `xcode`
+- **Dry run:** yes
+- **Idempotent:** no
+- **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `CONFLICT`, `BUILD_FAILED`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--ipa <string>` | string | no | — | Publish this built and signed IPA instead of building with Xcode |
+| `--workspace <string>` | string | no | — | The Xcode workspace to archive, instead of pkg-server.toml's |
+| `--project <string>` | string | no | — | The Xcode project to archive, instead of pkg-server.toml's |
+| `--scheme <string>` | string | no | — | The scheme to archive |
+| `--configuration <string>` | string | no | — | The build configuration; Release unless pkg-server.toml says |
+| `--team <string>` | string | no | — | The Apple developer team ID that signs the app, such as ABCDE12345 |
+| `--export-method <choice>` | `development`, `ad-hoc` | no | — | Development or ad hoc signing; development unless pkg-server.toml says |
+| `--icloud-environment <choice>` | `Development`, `Production` | no | — | The iCloud environment of an app that uses iCloud; pkg never picks one |
+| `--build-number <integer>` | integer, at least 1 | no | — | Build with this build number instead of an automatic one; refused unless the release is newer than the newest published |
+| `--notes <string>` | string | no | — | Release notes for members; they must explain a compatibility change |
+| `--expect-current <string>` | string | no | — | Publish only if this artifact ID, or `none`, is the app's current build; by default the one the server reported when publishing began |
+| `--allow-compatibility-changes` | boolean | no | — | Publish even though iCloud, push, app group, keychain, or associated-domain entitlements changed since the current build; --notes must explain it |
+| `--allow-provisioning-updates` | boolean | no | — | Let Xcode create or update provisioning profiles while it archives and exports |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
+
+Examples:
+
+```sh
+# Preview publishing the project here
+pkg server publish --dry-run
+# Build, sign, and publish the project here
+pkg server publish --notes 'Boxes can be shared from Photos.'
+# Publish an IPA built elsewhere, such as in CI
+pkg server publish --ipa Boxie.ipa --notes 'Nightly build'
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "$ref": "#/$defs/ReceiptStatus"
+    },
+    "server": {
+      "type": "string",
+      "description": "The server's origin."
+    },
+    "source": {
+      "$ref": "#/$defs/PublishSourceKind",
+      "description": "`xcode` or `ipa`."
+    },
+    "ipa": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The IPA published: the one given, or the one Xcode exported. Null in a dry run that would\nbuild."
+    },
+    "app": {
+      "$ref": "#/$defs/PublishedApp"
+    },
+    "release": {
+      "$ref": "#/$defs/PublishedRelease"
+    },
+    "buildNumber": {
+      "$ref": "#/$defs/BuildNumberSource",
+      "description": "How the build number was chosen: `automatic`, `explicit`, or `ipa` (the IPA's own)."
+    },
+    "newestPublished": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReleaseNumbers"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The newest release the server had published for the app beforehand; null for a new app."
+    },
+    "artifact": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PublishedArtifact"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The IPA; null in a dry run that would build, since its digest and size are not known yet."
+    },
+    "outcome": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "`published` (a new artifact) or `existing` (the server already had these bytes); null in\na dry run."
+    },
+    "current": {
+      "$ref": "#/$defs/CurrentBuild"
+    },
+    "notifications": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Notifications"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Null in a dry run."
+    },
+    "appleVerification": {
+      "$ref": "#/$defs/AppleVerification",
+      "description": "Whether Apple's tools verified the signature and profile on this machine."
+    },
+    "provisioningUpdates": {
+      "type": "boolean",
+      "description": "Whether Xcode was allowed to create or update provisioning profiles."
+    },
+    "compatibilityChanges": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CompatibilityChange"
+      },
+      "description": "How the compatibility entitlements differ from the current build's; publishing them needs\npermission."
+    },
+    "unknown": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What a dry run cannot know before building: `sha256`, `size`, `app`, `version`,\n`build`. Empty otherwise."
+    }
+  },
+  "required": [
+    "status",
+    "server",
+    "source",
+    "app",
+    "release",
+    "buildNumber",
+    "current",
+    "appleVerification",
+    "provisioningUpdates",
+    "compatibilityChanges",
+    "unknown"
+  ],
+  "description": "What publishing did, or in a dry run would do.",
+  "title": "PublishReceipt",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ReceiptStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "completed",
+          "description": "The change is made."
+        },
+        {
+          "type": "string",
+          "const": "dry-run",
+          "description": "Nothing changed; the receipt shows what running without --dry-run would do."
+        }
+      ],
+      "description": "Whether a modifying command made its change."
+    },
+    "PublishSourceKind": {
+      "type": "string",
+      "enum": [
+        "xcode",
+        "ipa"
+      ]
+    },
+    "PublishedApp": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The server's app ID; null for an app the server does not have yet in a dry run."
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The app's display name."
+        },
+        "teamId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bundleId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "PublishedRelease": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The marketing version (`CFBundleShortVersionString`)."
+        },
+        "build": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The build number (`CFBundleVersion`)."
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "notes"
+      ]
+    },
+    "BuildNumberSource": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "automatic",
+          "description": "`max(now, newest published build + 1)`."
+        },
+        {
+          "type": "string",
+          "const": "explicit",
+          "description": "The request's build number."
+        },
+        {
+          "type": "string",
+          "const": "ipa",
+          "description": "The IPA's own `CFBundleVersion`."
+        }
+      ]
+    },
+    "ReleaseNumbers": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "build": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "build"
+      ]
+    },
+    "PublishedArtifact": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The server's artifact ID; null in a dry run of a new release."
+        },
+        "sha256": {
+          "type": "string",
+          "description": "SHA-256 of the IPA, as 64 lowercase hexadecimal digits."
+        },
+        "size": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "The IPA's size in bytes."
+        }
+      },
+      "required": [
+        "sha256",
+        "size"
+      ]
+    },
+    "CurrentBuild": {
+      "type": "object",
+      "properties": {
+        "expected": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The current artifact publication was conditional on; null for none."
+        },
+        "selected": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Whether publication made this artifact the app's current build; null in a dry run."
+        },
+        "artifactId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The app's current artifact afterwards; null in a dry run."
+        }
+      }
+    },
+    "Notifications": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "description": "`queued` (recorded for delivery, not yet delivered) or `none`; other values may appear."
+        },
+        "recipients": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "state",
+        "recipients"
+      ]
+    },
+    "AppleVerification": {
+      "type": "object",
+      "properties": {
+        "ran": {
+          "type": "boolean",
+          "description": "Whether `codesign --verify` and `security cms -D` ran and accepted the app."
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Why they did not run; null when they did."
+        }
+      },
+      "required": [
+        "ran"
+      ]
+    },
+    "CompatibilityChange": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "`icloud-containers`, `icloud-environment`, `aps-environment`, `app-groups`,\n`keychain-access-groups`, or `associated-domains`; other values may appear."
+        },
+        "previous": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "current": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "previous",
+        "current"
+      ]
+    }
+  }
+}
+```
+
 ### `cli`
 
 Find the command for a task.
@@ -2510,7 +4124,7 @@ Result schema:
           "items": {
             "type": "string"
           },
-          "description": "What the command needs besides pkg: `mise` (the executable, run in your home directory)\nor `network` (the Homebrew or App Store catalog)."
+          "description": "What the command needs besides pkg: `mise` (the executable, run in your home directory),\n`network` (the Homebrew or App Store catalog), `server` (a pkg server with a login or an\nautomation credential), or `xcode` (Xcode on a Mac)."
         },
         "dryRun": {
           "type": "boolean",
@@ -2910,6 +4524,10 @@ Result schema:
     },
     "catalogs": {
       "$ref": "#/$defs/Catalogs"
+    },
+    "server": {
+      "$ref": "#/$defs/ServerContext",
+      "description": "The server connection, read from `servers.json` and the environment; never a credential."
     }
   },
   "required": [
@@ -2920,7 +4538,8 @@ Result schema:
     "packagesConfig",
     "toolsConfig",
     "configFiles",
-    "catalogs"
+    "catalogs",
+    "server"
   ],
   "description": "Where pkg takes effect.",
   "title": "Context",
@@ -3094,6 +4713,74 @@ Result schema:
         "appStoreApiVariable",
         "homebrewIndex"
       ]
+    },
+    "ServerContext": {
+      "type": "object",
+      "properties": {
+        "selected": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The server commands use when none is named; null when none is chosen."
+        },
+        "selectedBy": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Where that choice comes from: `environment` (the server URL setting) or `login` (the default\n`server login` saved); null when none is chosen."
+        },
+        "connections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ServerConnection"
+          },
+          "description": "The servers this machine has logged in to."
+        },
+        "config": {
+          "type": "string",
+          "description": "The file that keeps them, without credentials."
+        },
+        "tokenSet": {
+          "type": "boolean",
+          "description": "Whether an automation credential is set; its value is never reported."
+        },
+        "credentialStore": {
+          "type": "string",
+          "description": "Where logins keep their tokens."
+        }
+      },
+      "required": [
+        "connections",
+        "config",
+        "tokenSet",
+        "credentialStore"
+      ],
+      "description": "Which server commands use and how pkg would authenticate to it, read from local state only."
+    },
+    "ServerConnection": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "description": "The server's origin, such as `https://pkg.example.com`."
+        },
+        "email": {
+          "type": "string",
+          "description": "The account's email address."
+        },
+        "role": {
+          "type": "string",
+          "description": "The account's role when it logged in: `member` or `administrator`."
+        }
+      },
+      "required": [
+        "origin",
+        "email",
+        "role"
+      ],
+      "description": "One server this machine has logged in to."
     }
   }
 }

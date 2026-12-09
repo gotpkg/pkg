@@ -1,0 +1,71 @@
+---
+import { postAuthOauth2Consent } from "../../api/generated";
+import Notice from "../../components/Notice.astro";
+import Entry from "../../layouts/Entry.astro";
+import { oauthClientName } from "../../lib/oauth-clients";
+import { isAuthorizationRequest } from "../../lib/oauth-continuation";
+import { problemMessage } from "../../lib/problems";
+import { signInOutcome } from "../../lib/sign-in-outcome";
+import { signedInMember } from "../../server/member";
+
+/*
+ * Better Auth's OAuth provider sends every authorization here with its signed request in the
+ * query. Allowing it sends the browser to the client's registered callback with a one-time code
+ * bound to the client's PKCE challenge; this page never sees a token.
+ */
+const member = signedInMember(Astro.locals);
+// The server has no name; its host tells the member which server they are connecting to.
+const host = new URL(Astro.locals.page.server.origin).host;
+const search = Astro.url.search;
+const authorization = isAuthorizationRequest(search);
+const client = oauthClientName(Astro.url.searchParams.get("client_id") ?? "");
+
+let error: string | null = null;
+if (Astro.request.method === "POST" && authorization) {
+    const form = await Astro.request.formData();
+    const outcome = signInOutcome(
+        await postAuthOauth2Consent({
+            client: Astro.locals.api.client,
+            body: { accept: form.get("answer") === "allow", oauth_query: search.slice(1) },
+        }),
+    );
+    if (outcome.kind === "continue") {
+        return Astro.redirect(outcome.url, 303);
+    }
+    error = outcome.kind === "refused" ? outcome.message : problemMessage(undefined);
+}
+---
+
+<Entry title={`Connect ${client}`}>
+    <section class="entry-card">
+        {authorization ? (
+            <>
+                <h1 class="page-title">Allow {client} to use your account at {host}?</h1>
+                <p>
+                    {client} will act as <strong>{member.email}</strong> at {host}: it can list the
+                    server’s apps, request installations, and manage your profile and notifications.
+                    You can sign it out at any time from {client}.
+                </p>
+                {error === null ? null : <Notice tone="danger">{error}</Notice>}
+                <form class="flex flex-wrap gap-3" method="post">
+                    <button class="button button-primary" name="answer" type="submit" value="allow">
+                        Allow
+                    </button>
+                    <button
+                        class="button button-secondary"
+                        name="answer"
+                        type="submit"
+                        value="deny"
+                    >
+                        Don’t allow
+                    </button>
+                </form>
+            </>
+        ) : (
+            <>
+                <h1 class="page-title">Nothing to approve</h1>
+                <p class="muted">Start connecting from pkg again.</p>
+            </>
+        )}
+    </section>
+</Entry>

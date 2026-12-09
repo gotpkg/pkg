@@ -1,0 +1,6 @@
+# Both builds, Astro's generated types, Wrangler's local state and Playwright's output.
+/dist/
+/.astro/
+/.wrangler/
+/test-results/
+/playwright-report/

@@ -1,0 +1,28 @@
+# Swift OpenAPI Generator configuration for ServerOpenAPI. `apple-tools openapi` runs the
+# generator with it over services/api/openapi.canonical.json. Only the operations pkg's iOS app
+# calls are generated; the update protocol belongs to PkgAppUpdates, which has its own client.
+generate:
+    - types
+    - client
+accessModifier: package
+namingStrategy: idiomatic
+filter:
+    operations:
+        - getServer
+        - getMe
+        - updateMe
+        - putMyImage
+        - deleteMyImage
+        - getMemberImage
+        - listApps
+        - getApp
+        - getAppArtwork
+        - listReleases
+        - createInstallationGrant
+        - listMyInstallations
+        - deleteMyInstallation
+        - deleteClient
+        - issueUpdateCredential
+        - revokeFoundUpdateCredential
+        - putPushSubscription
+        - deletePushSubscription

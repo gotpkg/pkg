@@ -1,0 +1,25 @@
+---
+import { encode } from "uqr";
+
+/** `text` as a QR code, for scanning with a phone. Always dark on white, whatever the theme. */
+interface Props {
+    text: string;
+    label: string;
+}
+
+const { text, label } = Astro.props;
+const { data, size } = encode(text, { border: 2 });
+const cells = data
+    .flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`M${x} ${y}h1v1h-1z`] : [])))
+    .join("");
+---
+
+<svg
+    aria-label={label}
+    class="size-48 rounded-md bg-white p-1"
+    role="img"
+    shape-rendering="crispEdges"
+    viewBox={`0 0 ${size} ${size}`}
+>
+    <path d={cells} fill="#000"></path>
+</svg>

@@ -1,0 +1,71 @@
+{
+    "$schema": "node_modules/wrangler/config-schema.json",
+    // The server's one Worker: every page, the API at /api, downloads at /dl, the scheduled outbox
+    // drain, and the APNs sender Container. Nothing here names an operator: the deploy
+    // configuration (tools/worker-config.ts) adds the account, route, database id and public
+    // variables from the environment, for production or a preview.
+    "name": "pkg-server",
+    "compatibility_date": "2026-11-01",
+    "compatibility_flags": ["nodejs_compat"],
+    // The Cloudflare Vite plugin builds this entry into dist/ and writes the deployable config
+    // there; deploy that build, not this file.
+    "main": "src/server.ts",
+    // Invocation logs record each request's URL, and /dl URLs carry download capabilities.
+    "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+    "workers_dev": false,
+    "preview_urls": false,
+    // Public configuration. Empty values fail the server's configuration check with the name of
+    // each missing variable; deployments and local runs supply real ones.
+    "vars": {
+        "PKG_SERVER_ORIGIN": "",
+        "PKG_SERVER_PKG_TEAM_ID": "",
+        "PKG_SERVER_PKG_BUNDLE_ID": "",
+        "PKG_SERVER_EMAIL_FROM": "",
+        "PKG_SERVER_STORAGE": "r2"
+    },
+    "secrets": {
+        "required": [
+            "PKG_SERVER_AUTH_SECRET",
+            "PKG_SERVER_ADMIN_EMAIL",
+            "PKG_SERVER_APNS_KEY_ID",
+            "PKG_SERVER_APNS_TEAM_ID",
+            "PKG_SERVER_APNS_PRIVATE_KEY"
+        ]
+    },
+    "d1_databases": [
+        {
+            "binding": "D1",
+            "database_name": "pkg-server",
+            "migrations_dir": "../../services/api/drizzle",
+            "migrations_pattern": "../../services/api/drizzle/*/migration.sql"
+        }
+    ],
+    // Private: no public bucket access and no r2.dev URL; only this Worker reads it.
+    "r2_buckets": [{ "binding": "R2", "bucket_name": "pkg-server" }],
+    // Invitations and sign-in links, through Cloudflare Email Service. Deployments allow only the
+    // address in PKG_SERVER_EMAIL_FROM; local runs keep what they send on this machine.
+    "send_email": [{ "name": "EMAIL" }],
+    // Drains the notification outbox and runs the server's maintenance.
+    "triggers": { "crons": ["* * * * *"] },
+    // The APNs sender: apps/server's Dockerfile, whose final stage the build argument selects. The
+    // ApnsSender Durable Object starts it (`durable_object` scheduling), with its instance size,
+    // environment and Internet access set in code; the Worker addresses one instance only.
+    "containers": [
+        {
+            "class_name": "ApnsSender",
+            "scheduling_policy": "durable_object",
+            "images": {
+                "sender": {
+                    "dockerfile": "../server/Dockerfile",
+                    "build_context": "../..",
+                    "build_vars": { "PKG_SERVER_IMAGE_ROLE": "apns-sender" }
+                }
+            }
+        }
+    ],
+    "durable_objects": { "bindings": [{ "name": "APNS_SENDER", "class_name": "ApnsSender" }] },
+    "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ApnsSender"] }],
+    // Local runs (`vite dev`, `vite preview`, the end-to-end suite) need no Docker daemon; they
+    // never start the APNs sender.
+    "dev": { "enable_containers": false }
+}

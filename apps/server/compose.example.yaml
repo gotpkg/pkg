@@ -1,0 +1,63 @@
+# A pkg server on one host: the server behind Caddy, which terminates TLS for the server's
+# public origin. Copy this file to compose.yaml and server.env.example to server.env, replace every
+# placeholder, then `docker compose up -d`.
+#
+# SQLite allows one server process per data volume: run a single `server` replica.
+name: pkg-server
+
+services:
+    server:
+        # Pin the release you run.
+        image: ghcr.io/gotpkg/pkg-server:latest
+        restart: unless-stopped
+        env_file: server.env
+        environment:
+            # Only Caddy's forwarded client addresses are believed; the server is not published.
+            PKG_SERVER_TRUSTED_PROXIES: 172.31.255.2
+        volumes:
+            - server-data:/data
+        networks:
+            server:
+                ipv4_address: 172.31.255.3
+        # Time for an upload being finalized when the container is stopped to finish.
+        stop_grace_period: 2m
+
+    caddy:
+        image: caddy:2
+        restart: unless-stopped
+        ports:
+            - "80:80"
+            - "443:443"
+            - "443:443/udp"
+        configs:
+            - source: caddyfile
+              target: /etc/caddy/Caddyfile
+        volumes:
+            - caddy-data:/data
+            - caddy-config:/config
+        networks:
+            server:
+                ipv4_address: 172.31.255.2
+        depends_on:
+            - server
+
+configs:
+    # Replace pkg.example.com with the host of PKG_SERVER_ORIGIN. Caddy obtains its certificate and
+    # sets X-Forwarded-For. Keep access logging off: download links carry short-lived capabilities.
+    caddyfile:
+        content: |
+            pkg.example.com {
+                reverse_proxy server:3000
+            }
+
+networks:
+    server:
+        ipam:
+            config:
+                - subnet: 172.31.255.0/24
+
+volumes:
+    # The database and every published artifact: back this volume up.
+    server-data:
+    caddy-data:
+    caddy-config:

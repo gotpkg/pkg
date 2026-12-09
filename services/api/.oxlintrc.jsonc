@@ -1,0 +1,26 @@
+{
+    "$schema": "node_modules/oxlint/configuration_schema.json",
+    "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "vitest"],
+    "categories": { "correctness": "error" },
+    "ignorePatterns": [
+        "src/api/generated/**",
+        "src/client/generated/**",
+        "worker-configuration.d.ts",
+        "dist/**",
+        ".wrangler/**"
+    ],
+    "options": {
+        // Type-aware rules run through oxlint-tsgolint. Type errors themselves are tsrs's job.
+        "typeAware": true
+    },
+    "rules": {
+        "typescript/no-floating-promises": "error",
+        "typescript/no-explicit-any": "error",
+        "no-unused-vars": "error",
+        "prefer-const": "error",
+        // `expect(value, message)` names the failing case in a loop.
+        "vitest/valid-expect": ["error", { "maxArgs": 2 }],
+        // The contract suite's top-level describe is named by each harness.
+        "vitest/valid-title": ["error", { "ignoreTypeOfDescribeName": true }]
+    }
+}
