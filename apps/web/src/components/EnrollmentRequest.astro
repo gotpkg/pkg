@@ -1,0 +1,37 @@
+---
+import type { IosDeviceKind } from "../lib/ios-version";
+import type { RequestedEnrollment } from "../lib/requested-enrollment";
+import HandOff from "./HandOff.astro";
+
+/**
+ * A device enrollment just started (README "Enrolling a device"): hands its profile to Safari
+ * once, says how to finish in Settings, and offers the profile again until the enrollment expires,
+ * then a fresh start. The page handles the `enroll` intent.
+ */
+interface Props {
+    requested: RequestedEnrollment;
+    kind: IosDeviceKind;
+}
+
+const { requested, kind } = Astro.props;
+---
+
+<HandOff class="flex flex-col gap-3" expiresAt={requested.expiresAt}>
+    <p class="font-semibold" role="status">Enrollment started</p>
+    <ol class="flex list-decimal flex-col gap-1.5 pl-5" data-while-valid>
+        <li>If Safari asks, allow the download.</li>
+        <li>Open Settings, tap Profile Downloaded, then Install.</li>
+        <li>
+            iOS sends this {kind}’s identifier to this server and brings you back here. Nothing
+            stays installed.
+        </li>
+    </ol>
+    <a class="text-link self-start" data-hand-off data-while-valid href={requested.profileUrl}>
+        Download the profile again
+    </a>
+    <p data-once-expired hidden>This enrollment expired. Start again.</p>
+    <form data-once-expired hidden method="post">
+        <input name="intent" type="hidden" value="enroll" />
+        <button class="button button-primary" type="submit">Enroll this {kind}</button>
+    </form>
+</HandOff>

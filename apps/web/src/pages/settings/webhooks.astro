@@ -1,0 +1,391 @@
+---
+import { z } from "zod";
+
+import {
+    createWebhookEndpoint,
+    deleteWebhookEndpoint,
+    listWebhookEndpoints,
+    listWebhookFailures,
+    rotateWebhookSecret,
+    testWebhookEndpoint,
+    updateWebhookEndpoint,
+} from "../../api/generated";
+import ConfirmDialog from "../../components/ConfirmDialog.astro";
+import Field from "../../components/Field.astro";
+import LocalTime from "../../components/LocalTime.astro";
+import NextPage from "../../components/NextPage.astro";
+import Notice from "../../components/Notice.astro";
+import SettingsHeading from "../../components/SettingsHeading.astro";
+import CopyButton from "../../islands/CopyButton";
+import Settings from "../../layouts/Settings.astro";
+import { problemMessage } from "../../lib/problems";
+import { testDeliveryOutcome, WEBHOOK_EVENTS, webhookRefusal } from "../../lib/webhooks";
+import { setFlash, takeFlash } from "../../server/flash";
+import { afterChange, doneMessage, textField } from "../../server/forms";
+import { isAdministrator, signedInMember } from "../../server/member";
+
+const PAGE = "/settings/webhooks";
+if (!isAdministrator(signedInMember(Astro.locals))) {
+    return Astro.rewrite("/404");
+}
+const { client } = Astro.locals.api;
+
+/** A signing secret just issued, shown once after redirecting: the server never shows it again. */
+const Issued = z.object({ url: z.string(), secret: z.string() });
+/** A test delivery's result, shown once after redirecting, so reloading sends no other. */
+const Tested = z.object({
+    webhookId: z.string(),
+    delivered: z.boolean(),
+    status: z.number().nullable(),
+    error: z.string().nullable(),
+});
+
+let error: string | null = null;
+let refusal: ReturnType<typeof webhookRefusal> | null = null;
+let draft = { url: "", events: [] as string[], description: "" };
+
+function endpointFields(form: FormData) {
+    return {
+        url: textField(form, "url").trim(),
+        events: form.getAll("event").filter(value => typeof value === "string"),
+        description: textField(form, "description").trim(),
+    };
+}
+
+if (Astro.request.method === "POST") {
+    const form = await Astro.request.formData();
+    const intent = textField(form, "intent");
+    const path = { webhookId: textField(form, "webhook") };
+    if (intent === "create") {
+        draft = endpointFields(form);
+        const { data, error: failure } = await createWebhookEndpoint({
+            client,
+            body: {
+                url: draft.url,
+                events: draft.events,
+                ...(draft.description === "" ? {} : { description: draft.description }),
+            },
+        });
+        if (data !== undefined) {
+            setFlash(Astro.cookies, Astro.url, PAGE, "secret", {
+                url: data.endpoint.url,
+                secret: data.secret,
+            } satisfies z.infer<typeof Issued>);
+            return afterChange(PAGE, "created");
+        }
+        refusal = webhookRefusal(failure);
+    } else if (intent === "edit") {
+        const { url, events, description } = endpointFields(form);
+        const { error: failure } = await updateWebhookEndpoint({
+            client,
+            path,
+            body: { url, events, description: description === "" ? null : description },
+        });
+        if (failure === undefined) {
+            return afterChange(PAGE, "changed");
+        }
+        error = webhookRefusal(failure).message;
+    } else if (intent === "enable" || intent === "disable") {
+        const { error: failure } = await updateWebhookEndpoint({
+            client,
+            path,
+            body: { enabled: intent === "enable" },
+        });
+        if (failure === undefined) {
+            return afterChange(PAGE, intent === "enable" ? "enabled" : "disabled");
+        }
+        error = problemMessage(failure);
+    } else if (intent === "rotate") {
+        const { data, error: failure } = await rotateWebhookSecret({ client, path });
+        if (data !== undefined) {
+            setFlash(Astro.cookies, Astro.url, PAGE, "secret", {
+                url: data.endpoint.url,
+                secret: data.secret,
+            } satisfies z.infer<typeof Issued>);
+            return afterChange(PAGE, "rotated");
+        }
+        error = problemMessage(failure);
+    } else if (intent === "test") {
+        const { data, error: failure } = await testWebhookEndpoint({ client, path });
+        if (data !== undefined) {
+            setFlash(Astro.cookies, Astro.url, PAGE, "test", {
+                webhookId: path.webhookId,
+                ...data,
+            } satisfies z.infer<typeof Tested>);
+            return afterChange(PAGE, "tested");
+        }
+        error = problemMessage(failure);
+    } else if (intent === "delete") {
+        const { error: failure } = await deleteWebhookEndpoint({ client, path });
+        if (failure === undefined) {
+            return afterChange(PAGE, "deleted");
+        }
+        error = problemMessage(failure);
+    }
+}
+
+const cursor = Astro.url.searchParams.get("cursor") ?? undefined;
+const [endpoints, failures] = await Promise.all([
+    listWebhookEndpoints({ client, query: { limit: 100 }, throwOnError: true }),
+    listWebhookFailures({
+        client,
+        query: { limit: 100, ...(cursor === undefined ? {} : { cursor }) },
+        throwOnError: true,
+    }),
+]);
+const done = doneMessage(Astro.url, {
+    changed: "The endpoint was changed.",
+    enabled: "The endpoint was enabled.",
+    disabled: "The endpoint was disabled. Its queued deliveries were cancelled.",
+    deleted: "The endpoint was deleted. Its queued deliveries were cancelled.",
+});
+const isGet = Astro.request.method === "GET";
+const issued = isGet
+    ? (Issued.safeParse(takeFlash(Astro.cookies, PAGE, "secret")).data ?? null)
+    : null;
+const tested = isGet
+    ? (Tested.safeParse(takeFlash(Astro.cookies, PAGE, "test")).data ?? null)
+    : null;
+---
+
+<Settings title="Webhooks">
+    <SettingsHeading title="Webhooks">
+        The server posts signed events to these endpoints, such as{" "}
+        <code class="mono whitespace-nowrap">pkg server resign --listen</code>, when a device is
+        enrolled or enabled or a current build misses one.
+    </SettingsHeading>
+    {done === null ? null : <Notice tone="success">{done}</Notice>}
+    {error === null ? null : <Notice tone="danger">{error}</Notice>}
+    {issued === null ? null : (
+        <Notice tone="success">
+            <div class="flex flex-col gap-2">
+                <span>
+                    Copy the signing secret for {issued.url} now: it’s shown only once. Give it
+                    to{" "} <code class="mono">pkg server resign</code> as{" "}
+                    <code class="mono">PKG_SERVER_WEBHOOK_SECRET</code>.
+                </span>
+                <code class="mono">{issued.secret}</code>
+                <div><CopyButton client:load label="Copy secret" text={issued.secret} /></div>
+            </div>
+        </Notice>
+    )}
+
+    <section aria-labelledby="endpoints" class="settings-section">
+        <h2 class="section-title" id="endpoints">Endpoints</h2>
+        <ul aria-labelledby="endpoints" class="box m-0 list-none p-0">
+            {endpoints.data.items.length === 0 ? (
+                <li class="box-empty">No webhook endpoints.</li>
+            ) : (
+                endpoints.data.items.map(endpoint => {
+                    const edit = `edit-${endpoint.id}`;
+                    const result =
+                        tested?.webhookId === endpoint.id ? testDeliveryOutcome(tested) : null;
+                    return <li class="box-row">
+                        <div class="mr-auto flex min-w-0 flex-col gap-1">
+                            <span class="flex flex-wrap items-center gap-2">
+                                <span class="mono font-semibold">{endpoint.url}</span>
+                                {endpoint.enabled ? null : <span class="badge">Disabled</span>}
+                            </span>
+                            {endpoint.description === null ? null : (
+                                <span class="small">{endpoint.description}</span>
+                            )}
+                            <span class="muted small">
+                                {endpoint.events.join(", ")} · secret{" "}
+                                <code class="mono">{endpoint.secretPrefix}…</code>
+                            </span>
+                            {result === null ? null : (
+                                <Notice tone={result.tone}>{result.message}</Notice>
+                            )}
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <form method="post">
+                                <input name="intent" type="hidden" value="test" />
+                                <input name="webhook" type="hidden" value={endpoint.id} />
+                                <button class="button button-secondary" type="submit">
+                                    Send test
+                                </button>
+                            </form>
+                            <button
+                                class="button button-secondary"
+                                command="show-modal"
+                                commandfor={edit}
+                                type="button"
+                            >
+                                Edit
+                            </button>
+                            <dialog aria-labelledby={`${edit}-title`} class="confirm" id={edit}>
+                                <form class="flex flex-col gap-4" method="post">
+                                    <h2 class="section-title" id={`${edit}-title`}>
+                                        Edit the endpoint
+                                    </h2>
+                                    <input name="intent" type="hidden" value="edit" />
+                                    <input name="webhook" type="hidden" value={endpoint.id} />
+                                    <Field
+                                        autocomplete="off"
+                                        id={`${edit}-url`}
+                                        label="URL"
+                                        name="url"
+                                        required
+                                        type="url"
+                                        value={endpoint.url}
+                                    />
+                                    <fieldset class="flex flex-col gap-2">
+                                        <legend class="field-label mb-1">Events</legend>
+                                        {WEBHOOK_EVENTS.map(event => <label class="choice">
+                                            <input
+                                                checked={endpoint.events.includes(event.type)}
+                                                name="event"
+                                                type="checkbox"
+                                                value={event.type}
+                                            />
+                                            <code class="mono">{event.type}</code>
+                                        </label>)}
+                                    </fieldset>
+                                    <Field
+                                        autocomplete="off"
+                                        id={`${edit}-description`}
+                                        label="Description"
+                                        maxlength={200}
+                                        name="description"
+                                        value={endpoint.description ?? undefined}
+                                    />
+                                    <div class="flex flex-wrap justify-end gap-3">
+                                        <button
+                                            class="button button-secondary"
+                                            command="close"
+                                            commandfor={edit}
+                                            type="button"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button class="button button-primary" type="submit">
+                                            Save
+                                        </button>
+                                    </div>
+                                </form>
+                            </dialog>
+                            <form method="post">
+                                <input
+                                    name="intent"
+                                    type="hidden"
+                                    value={endpoint.enabled ? "disable" : "enable"}
+                                />
+                                <input name="webhook" type="hidden" value={endpoint.id} />
+                                <button class="button button-secondary" type="submit">
+                                    {endpoint.enabled ? "Disable" : "Enable"}
+                                </button>
+                            </form>
+                            <ConfirmDialog
+                                confirm="Rotate secret"
+                                fields={{ intent: "rotate", webhook: endpoint.id }}
+                                id={`rotate-${endpoint.id}`}
+                                title="Rotate this endpoint’s secret?"
+                                trigger="Rotate secret"
+                                triggerClass="button button-secondary"
+                            >
+                                <p>
+                                    Every delivery from now on, retries of queued ones included, is
+                                    signed with the new secret only. The endpoint rejects them until
+                                    it has the new secret, which is shown once.
+                                </p>
+                            </ConfirmDialog>
+                            <ConfirmDialog
+                                confirm="Delete"
+                                fields={{ intent: "delete", webhook: endpoint.id }}
+                                id={`delete-${endpoint.id}`}
+                                title="Delete this endpoint?"
+                                trigger="Delete"
+                            >
+                                <p>
+                                    {endpoint.url} receives nothing more, and its queued deliveries
+                                    are cancelled.
+                                </p>
+                            </ConfirmDialog>
+                        </div>
+                    </li>;
+                })
+            )}
+        </ul>
+    </section>
+
+    <section aria-labelledby="add-endpoint" class="settings-section">
+        <h2 class="section-title" id="add-endpoint">Add an endpoint</h2>
+        <form aria-labelledby="add-endpoint" class="box box-body flex flex-col gap-4" method="post">
+            <input name="intent" type="hidden" value="create" />
+            <Field
+                autocomplete="off"
+                class="max-w-lg"
+                description="An https: URL, or an http: URL on localhost for local development."
+                error={refusal?.field === "url" ? refusal.message : null}
+                label="URL"
+                name="url"
+                required
+                type="url"
+                value={draft.url === "" ? undefined : draft.url}
+            />
+            <fieldset
+                aria-describedby={refusal?.field === "events" ? "events-error" : undefined}
+                class="flex flex-col gap-2"
+            >
+                <legend class="field-label mb-1">Events</legend>
+                {WEBHOOK_EVENTS.map(event => <label class="choice">
+                    <input
+                        checked={draft.events.includes(event.type)}
+                        name="event"
+                        type="checkbox"
+                        value={event.type}
+                    />
+                    <span>
+                        <code class="mono">{event.type}</code>
+                        <span class="muted small">{event.description}</span>
+                    </span>
+                </label>)}
+                {refusal?.field === "events" ? (
+                    <p class="field-error" id="events-error">{refusal.message}</p>
+                ) : null}
+            </fieldset>
+            <Field
+                autocomplete="off"
+                class="max-w-lg"
+                description="Optional, such as what receives it."
+                label="Description"
+                maxlength={200}
+                name="description"
+                value={draft.description === "" ? undefined : draft.description}
+            />
+            {refusal === null || refusal.field !== null ? null : (
+                <Notice tone="danger">{refusal.message}</Notice>
+            )}
+            <button class="button button-primary self-start" type="submit">Add endpoint</button>
+        </form>
+    </section>
+
+    <section aria-labelledby="failures" class="settings-section">
+        <h2 class="section-title" id="failures">Failed deliveries</h2>
+        <ul aria-labelledby="failures" class="box m-0 list-none p-0">
+            {failures.data.items.length === 0 ? (
+                <li class="box-empty">No failed deliveries.</li>
+            ) : (
+                failures.data.items.map(failure => <li class="box-row">
+                    <div class="mr-auto flex min-w-0 flex-col gap-0.5">
+                        <span>
+                            <code class="mono">{failure.event}</code>{" "}
+                            <span class="muted">to {failure.url}</span>
+                        </span>
+                        <span class="small">
+                            {failure.lastError ??
+                                (failure.lastStatus === null
+                                    ? "Delivery failed"
+                                    : `The endpoint answered ${failure.lastStatus}`)}
+                        </span>
+                    </div>
+                    <span class="muted small">
+                        {failure.attempts} {failure.attempts === 1 ? "attempt" : "attempts"} ·{" "}
+                        <LocalTime value={failure.updatedAt} />
+                    </span>
+                </li>)
+            )}
+        </ul>
+        <NextPage cursor={failures.data.nextCursor} />
+    </section>
+</Settings>

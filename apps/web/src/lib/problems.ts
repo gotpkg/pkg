@@ -31,6 +31,19 @@ export function hasProblemCode(problem: unknown, code: string): boolean {
     return field(problem, "code") === code;
 }
 
+/** Whether the API refused the request's shape (request.malformed) at the body field `name`. */
+export function isMalformedAt(problem: unknown, name: string): boolean {
+    const issues = field(problem, "issues");
+    return (
+        hasProblemCode(problem, "request.malformed") &&
+        Array.isArray(issues) &&
+        issues.some(issue => {
+            const path = field(issue, "path");
+            return Array.isArray(path) && path[0] === name;
+        })
+    );
+}
+
 /** Better Auth refused a credential change because the session is older than 10 minutes. */
 export function needsRecentSignIn(problem: unknown): boolean {
     return hasProblemCode(problem, "SESSION_NOT_FRESH");
