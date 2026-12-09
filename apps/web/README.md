@@ -2,7 +2,7 @@
 
 `@gotpkg/server-web` is the pkg server's website: where a member gets pkg onto their iPhone and manages their account, and where administrators run the server. Members browse, inspect and install apps in pkg ([apps/apple/README.md](../apple/README.md)); the website lists no apps for members and requests installation of no app but pkg. The same build serves Cloudflare Workers and the Node server. This file owns the website's workflows. [services/api/README.md](../../services/api/README.md) owns authorization, membership, publication and notification semantics, and [services/api/openapi.json](../../services/api/openapi.json) owns every API operation the pages call; the pages never decide what a member may do, they ask the API.
 
-Every page is rendered on the server, and every form submits to the server, so what a member types counts even before the page's scripts have loaded. A form that changes the server's members, credentials, builds or the member's own account, emails a sign-in or reset link, or requests an installation leads to a fresh page that says what happened, so reloading it repeats nothing. Browser code runs only where a task needs the browser: reading an invitation token from the link's fragment, passkey ceremonies, cropping a profile photo, copying text, handing a requested installation to iOS, and showing times in the visitor's own time zone.
+Every page is rendered on the server, and every form submits to the server, so what a member types counts even before the page's scripts have loaded. A form that changes the server's members, credentials, builds, devices, webhooks or the member's own account, emails a sign-in or reset link, starts a device enrollment or requests an installation leads to a fresh page that says what happened, so reloading it repeats nothing. Browser code runs only where a task needs the browser: reading an invitation token from the link's fragment, passkey ceremonies, cropping a profile photo, copying text, handing a requested installation or an enrollment profile to iOS, and showing times in the visitor's own time zone.
 
 ## Before sign-in
 
@@ -57,7 +57,41 @@ There is no setup page and no first-visitor account. While the server has no adm
 
 ## Getting pkg
 
-The home page, `/`, installs pkg itself and connects it to this server. It states that pkg needs iOS 27.0 or later before offering anything. When the browser reports an iPhone or iPad on an older iOS, the page says that this device cannot use the server, because pkg is the only way to install the server's apps, and offers no installation.
+The home page, `/`, enrolls the member's iPhone, installs pkg itself and connects it to this server. It states that pkg needs iOS 27.0 or later before offering anything. When the browser reports an iPhone or iPad on an older iOS, the page says that this device cannot use the server, because pkg is the only way to install the server's apps, and offers neither enrollment nor installation.
+
+### Enrolling a device
+
+A build installs only on devices its provisioning profile lists, so the page first makes sure the operator knows the member's device. When the member has no enrolled device (`GET /api/me/devices`) and has not said their iPhone is already registered (`deviceEnrollmentSkipped` on `GET /api/me`), the page offers enrollment before pkg:
+
+- On an iPhone or iPad, "Enroll this iPhone" (or "Enroll this iPad") starts an enrollment (`POST /api/me/device-enrollments`) and hands its profile to Safari. The page then explains how to finish: allow the download, open Settings, tap Profile Downloaded and then Install. Installing sends the device's identifier to the server, which brings the member back to this page; nothing stays installed on the device. "Download the profile again" remains until the enrollment expires, 15 minutes later.
+- In any other browser, the page says to open it in Safari on the iPhone to enroll that iPhone, and offers no enrollment.
+- "My iPhone is already registered" records that choice (`PATCH /api/me` with `deviceEnrollmentSkipped: true`) and goes straight to installing pkg. The page does not ask again; Devices in the account settings still enrolls devices.
+
+When iOS brings the member back, the address holds `?enrollment=` and the page says what happened:
+
+| Value           | What the page says                                                                        |
+| --------------- | ----------------------------------------------------------------------------------------- |
+| `received`      | The device was received, followed by its status below.                                    |
+| `expired`       | The enrollment expired before the profile was installed; start again.                     |
+| `used`          | That enrollment was already completed; start again to enroll another device.              |
+| `unknown`       | The enrollment is not one this server started; start again.                               |
+| `taken`         | This device is enrolled to another member; ask the server's administrator.                |
+| `limit-reached` | The member already has as many devices as the server allows; remove one in Devices first. |
+| `unsupported`   | Only an iPhone, iPad or iPod touch can be enrolled.                                       |
+
+Once the member has devices, the page lists each by label with what it means for pkg (`Device.pkgStatus`):
+
+| Status              | What the page says                                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `registering`       | The device was received and is being registered with Apple.                                                                          |
+| `processing`        | Apple is processing the device, which can take 24 to 72 hours, and no build can include it until then.                               |
+| `waiting-for-build` | The device is registered with Apple and waiting for a build of pkg that includes it; the member will get an email when pkg is ready. |
+| `ready`             | pkg's current build includes the device.                                                                                             |
+| `action-needed`     | The device's identifier reached the server, and the operator needs to finish registering it.                                         |
+
+The page offers installing pkg once one of the member's devices is `ready`, or when the member said their iPhone is already registered. Until then it says that pkg can be installed once a build includes one of their devices, and never claims it is ready before.
+
+### Installing pkg
 
 When the operator has published pkg (the app whose team and bundle identifier are `PKG_SERVER_PKG_TEAM_ID` and `PKG_SERVER_PKG_BUNDLE_ID`), the page shows its current build's version and build number and offers "Install pkg". When they have not, the page says that pkg is not available on this server yet. There is no public download of pkg.
 
@@ -66,7 +100,7 @@ When the operator has published pkg (the app whose team and bundle identifier ar
 - iOS asks to confirm, then pkg downloads on the Home Screen.
 - Nothing happens: open this page in Safari on the iPhone; other browsers and computers cannot install iOS apps.
 - The link expired: request the installation again.
-- iOS says it cannot install the app: the likely cause is that pkg's provisioning profile does not cover the iPhone. The operator must register the device and publish a new build. A copy already on the phone is untouched.
+- iOS says it cannot install the app: the likely cause is that pkg's provisioning profile does not cover the iPhone. Enroll the iPhone, or ask the operator to register it and publish a new build. A copy already on the phone is untouched.
 
 The page then offers the connection link `pkg-server://connect?origin=<percent-encoded PKG_SERVER_ORIGIN>&protocol=1`. It carries no credential. When pkg is already installed, the link alone configures it, with no second installation. The page also shows the origin to type into pkg when the browser cannot open the link.
 
@@ -99,6 +133,14 @@ Changing a credential needs a recent sign-in, at most 10 minutes old. When the A
 
 `/settings/installations` lists the member's own launch reports: app, version and build, iOS version, first and last seen, and whether an update is available. A report means only that the build ran. The member can delete each one.
 
+### Devices
+
+`/settings/devices` lists the member's enrolled devices, newest first: label, model, when it was enrolled, and its status for pkg in the words of [Enrolling a device](#enrolling-a-device). The member can:
+
+- Rename a device's label.
+- Remove a device, after confirming. The confirmation says plainly that the device stays registered with the operator's Apple developer account, keeps installing builds that already include it until their profiles expire, and is left out of builds the server prepares from now on.
+- Enroll another device, such as a replacement iPhone or an iPad, the same way as on the home page, which brings them back to this page, while they have fewer devices than the server allows (`MyDevices.limit`); the page says how many that is. In a browser that is not on an iPhone or iPad, the page says to open it in Safari on the device to enroll.
+
 ### Administration
 
 Administrators' settings also list the administration pages. A member who is not an administrator gets the not-found page at these paths, and the API refuses their requests anyway.
@@ -108,8 +150,10 @@ Administrators' settings also list the administration pages. A member who is not
 - `/settings/apps/<appId>`, an app's builds. The current build and every retained build show their state (current, available, withdrawn or expired), version and build, minimum iOS version, device families, publication time, size, signing mode, the provisioning profile's real expiry, release notes, and compatibility notices for each entitlement change from the build it replaced. Each build lists the registered devices its profile covers, and the page lists each member's latest reported build. The administrator can withdraw a build (installed copies are unaffected) and make an available build current. Making a build current names the build the page last saw as current; when someone else changed it meanwhile, the page says so and shows the builds as they are now instead of overwriting the other choice.
 - `/settings/automation`, publishing credentials for `pkg server publish` in CI: name, expiry and an optional set of apps. The secret appears once, right after creation, with the hint to store it as `PKG_SERVER_TOKEN`; afterwards only its prefix shows. Revoke.
 - `/settings/notifications`, notification deliveries that failed permanently or whose device token APNs invalidated.
+- `/settings/provisioning`, every member's enrolled devices (`GET /api/devices`): member, label, UDID, model, registration state with Apple's explanation, status for pkg, and the apps whose current build misses the device. A `manual` device says that the server has no App Store Connect key, so the administrator registers the device in their Apple developer account and publishes new builds. "Retry registration" returns a `failed` device to registration once its cause is fixed. "Record a device" adds a device for an active member by email address, UDID, label and optional model, for a device that cannot open the enrollment profile.
+- `/settings/webhooks`, the outbound webhook endpoints: URL, events, description, whether it is enabled, and its secret's prefix. Add an endpoint with its URL, events and an optional description; the signing secret appears once, right after creation, with the hint to give it to `pkg server resign` as `PKG_SERVER_WEBHOOK_SECRET`. Change an endpoint's URL, events and description, enable or disable it, rotate its secret (shown once again), send a test delivery and see what the endpoint answered, and delete it. Below the endpoints, the deliveries that failed permanently.
 
-Removing a member, withdrawing a build, removing a passkey, removing the authenticator app and revoking an automation credential each ask for confirmation first.
+Removing a member, withdrawing a build, removing a passkey, removing the authenticator app, revoking an automation credential, removing a device, rotating a webhook secret and deleting a webhook endpoint each ask for confirmation first.
 
 ## Runtimes
 
@@ -125,7 +169,7 @@ During server rendering the pages call the API in process through a fetcher the 
 
 ### Workers
 
-`src/server.ts` is the Worker. Its `fetch` serves `/api/*` and `/dl/*` from `@gotpkg/server-api` and every other path from Astro. Its `scheduled` handler, triggered every minute, drains the notification outbox through the APNs sender and runs the server's maintenance. It exports `ApnsSender`, the Durable Object that runs the Node APNs sender built from [apps/server/Dockerfile](../server/Dockerfile) in a Cloudflare Container; the Worker reaches it only through its Durable Object binding, and always the same instance, so the server runs one sender.
+`src/server.ts` is the Worker. Its `fetch` serves `/api/*` and `/dl/*` from `@gotpkg/server-api` and every other path from Astro. Its `scheduled` handler, triggered every minute, drains the notification outbox through the APNs sender, runs device registration with Apple and webhook delivery, and runs the server's maintenance. It exports `ApnsSender`, the Durable Object that runs the Node APNs sender built from [apps/server/Dockerfile](../server/Dockerfile) in a Cloudflare Container; the Worker reaches it only through its Durable Object binding, and always the same instance, so the server runs one sender.
 
 The Container uses the `durable_object` scheduling policy. `wrangler.jsonc` names its image (`sender`), and `ApnsSender` starts it through the Durable Object Container API as a `lite` instance with Internet access and the sender's environment. Before forwarding a delivery request it waits for the sender's `/health` to answer, for at most 30 seconds. A sender that does not become ready answers `503`, which the outbox counts as nothing sent and retries on a later run. The Container stops after 5 minutes without requests.
 
@@ -153,11 +197,13 @@ interface PageContext {
 
 The Worker reads the server's shared configuration (validated by `@gotpkg/server-core`):
 
-| Name                                                                                               | Kind     |
-| -------------------------------------------------------------------------------------------------- | -------- |
-| `PKG_SERVER_ORIGIN`, `PKG_SERVER_PKG_TEAM_ID`, `PKG_SERVER_PKG_BUNDLE_ID`, `PKG_SERVER_EMAIL_FROM` | variable |
-| `PKG_SERVER_AUTH_SECRET`, `PKG_SERVER_ADMIN_EMAIL`                                                 | secret   |
-| `PKG_SERVER_APNS_KEY_ID`, `PKG_SERVER_APNS_TEAM_ID`, `PKG_SERVER_APNS_PRIVATE_KEY`                 | secret   |
+| Name                                                                                                                          | Kind     |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `PKG_SERVER_ORIGIN`, `PKG_SERVER_PKG_TEAM_ID`, `PKG_SERVER_PKG_BUNDLE_ID`, `PKG_SERVER_EMAIL_FROM`, `PKG_SERVER_DEVICE_LIMIT` | variable |
+| `PKG_SERVER_AUTH_SECRET`, `PKG_SERVER_ADMIN_EMAIL`                                                                            | secret   |
+| `PKG_SERVER_APNS_KEY_ID`, `PKG_SERVER_APNS_TEAM_ID`, `PKG_SERVER_APNS_PRIVATE_KEY`                                            | secret   |
+| `PKG_SERVER_APP_STORE_CONNECT_ISSUER_ID`, `PKG_SERVER_APP_STORE_CONNECT_KEY_ID`, `PKG_SERVER_APP_STORE_CONNECT_PRIVATE_KEY`   | secret   |
+| `PKG_SERVER_PROFILE_SIGNING_CERTIFICATE`, `PKG_SERVER_PROFILE_SIGNING_KEY`                                                    | secret   |
 
 `PKG_SERVER_STORAGE` is `r2` on Workers. The APNs Container's own secret is derived from `PKG_SERVER_AUTH_SECRET`, so it needs no separate setting.
 

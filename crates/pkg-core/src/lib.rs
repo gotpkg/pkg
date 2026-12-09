@@ -96,11 +96,13 @@
 //! # Server operations
 //!
 //! `server_login`, `server_logout`, `server_apps`, `server_app`, `server_members`,
-//! `server_member_add`, `server_member_remove`, and `server_publish` work with a pkg server
-//! through server protocol 1, the HTTP API that `services/api/openapi.canonical.json` describes and
-//! from which this crate's client is generated. They never run mise and never read or write mise's
-//! configuration; `server_login` and `server_publish` report `Progress::Server` steps, and
-//! `server_publish` also delivers the output of the tools it runs as `Progress::Output` on stderr.
+//! `server_member_add`, `server_member_remove`, `server_devices`, `server_publish`,
+//! `server_resign`, and `server_resign_watch` work with a pkg server through server protocol 1, the
+//! HTTP API that `services/api/openapi.canonical.json` describes and from which this crate's
+//! client is generated. They never run mise and never read or write mise's configuration;
+//! `server_login`, `server_publish`, and the re-signing operations report `Progress::Server`
+//! steps, and `server_publish` and the re-signing operations also deliver the output of the tools
+//! they run as `Progress::Output` on stderr.
 //!
 //! A server is named by its origin: `https://host[:port]`, or `http://` only for a loopback host
 //! (`localhost`, `127.0.0.1`, `[::1]`). Each request names its server explicitly or not at all;
@@ -157,6 +159,29 @@
 //! directory or the build directory with the child environment, stdin closed. A dry run makes only
 //! the preflight request and the read-only `xcodebuild -showBuildSettings`, and reports what it
 //! cannot know before building.
+//!
+//! `server_devices` reads one page of every member's enrolled devices (administrators only), or,
+//! with `pending`, only enabled devices that a current build misses.
+//!
+//! `server_resign` re-signs, on macOS only, the current build of each app the server lists as
+//! pending, or of the one app the request names: it downloads the IPA and checks its digest,
+//! unpacks it under `Settings::cache_dir`, picks the request's signing identity or the Keychain
+//! identity whose certificate signed the build (`codesign -d --extract-certificates`, `security
+//! find-identity`), asks the server for fresh `pkg-managed` profiles for the app and each
+//! extension in `PlugIns` and `Extensions`, signs every extension and then the app with
+//! `codesign`, keeping each one's signed entitlements, verifies the result, packs it, uploads it
+//! like `server_publish`, and asks the server to replace the build in place. It holds an exclusive
+//! lock on a file in `Settings::cache_dir` while it works, so runs on one machine never overlap, and
+//! stops at the first app that fails, listing the apps it finished in `ErrorDetails::completed`. A
+//! dry run downloads and unpacks the IPA and reads the identity, and generates no profile, signs
+//! nothing, and uploads nothing. Off macOS it fails with `PreconditionFailed` before any request.
+//!
+//! `server_resign_watch` runs `server_resign` once, then again after each verified webhook
+//! delivery its listener accepts and after each poll interval, one run at a time, until the
+//! callback it hands each run's result to returns `ControlFlow::Break`. Its listener answers a
+//! delivery whose HMAC-SHA256 signature does not match the request's secret, or whose timestamp is
+//! more than 5 minutes from the clock, with 401, and coalesces deliveries that arrive during a run
+//! into one more run. A failed run is handed to the callback and does not end the watch.
 //!
 //! # Compatibility
 //!
