@@ -140,7 +140,8 @@ describe("the app-access rule", () => {
             }),
             { numRuns: 25 },
         );
-    });
+        // Each run builds a database; under the full gate's load 25 of them can take seconds.
+    }, 60_000);
 
     it("gives a member whose account is no longer active no access", async () => {
         const { context, admin, insider, receipt } = await restricted();
