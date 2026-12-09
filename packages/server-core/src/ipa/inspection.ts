@@ -16,4 +16,18 @@ export interface InspectedIpa {
     readonly profileExpiresAt: Date;
     readonly provisionedDevices: string[];
     readonly compatibility: Compatibility;
+    /** The embedded app extensions, by bundle identifier. */
+    readonly extensions: InspectedExtension[];
+    /**
+     * Serial numbers (uppercase hexadecimal) of the certificates the app's profile allows; null
+     * when it lists none, or one the server cannot read.
+     */
+    readonly signingCertificates: string[] | null;
+}
+
+/** An embedded app extension and what its own provisioning profile says. */
+export interface InspectedExtension {
+    readonly bundleId: string;
+    readonly provisionedDevices: string[];
+    readonly profileExpiresAt: Date;
 }

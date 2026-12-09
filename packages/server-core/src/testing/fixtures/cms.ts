@@ -38,3 +38,26 @@ export function signedDataEnvelope(content: Uint8Array): Uint8Array {
         ),
     );
 }
+
+const sha256WithRsaOid = Uint8Array.of(0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b);
+
+/**
+ * An X.509 certificate as a profile's DeveloperCertificates holds one, reduced to what the server
+ * reads: a TBSCertificate with a version and this serial number (hexadecimal), and no key or
+ * signature.
+ */
+export function fixtureCertificate(serialHex: string): Uint8Array {
+    const magnitude = Uint8Array.from(serialHex.match(/../g) ?? [], pair => parseInt(pair, 16));
+    // DER integers are signed: a leading byte with its high bit set needs a zero before it.
+    const serial = (magnitude[0] ?? 0) & 0x80 ? concat([Uint8Array.of(0), magnitude]) : magnitude;
+    const algorithm = der(0x30, der(0x06, sha256WithRsaOid), der(0x05));
+    const tbs = der(
+        0x30,
+        der(0xa0, der(0x02, Uint8Array.of(2))),
+        der(0x02, serial),
+        algorithm,
+        der(0x30),
+        der(0x30),
+    );
+    return der(0x30, tbs, algorithm, der(0x03, Uint8Array.of(0)));
+}

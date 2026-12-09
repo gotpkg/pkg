@@ -103,6 +103,52 @@ describe("deploy", () => {
         expect(run.wasRemoved()).toBe(true);
     });
 
+    test("uploads the optional App Store Connect and profile-signing secrets that are set", async () => {
+        const { wrangler } = fakeWrangler(
+            [{ name: "pkg-server", uuid: "prod-id" }],
+            ["pkg-server"],
+        );
+        const run = options(wrangler, {
+            env: {
+                ...env,
+                PKG_SERVER_APP_STORE_CONNECT_ISSUER_ID: "issuer",
+                PKG_SERVER_APP_STORE_CONNECT_KEY_ID: "KEY1234567",
+                PKG_SERVER_APP_STORE_CONNECT_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----",
+                PKG_SERVER_PROFILE_SIGNING_CERTIFICATE: "-----BEGIN CERTIFICATE-----",
+                PKG_SERVER_PROFILE_SIGNING_KEY: "",
+            },
+        });
+
+        await deploy(run.deployOptions);
+
+        expect(Object.keys(run.uploaded[0]!).sort()).toEqual([
+            "PKG_SERVER_ADMIN_EMAIL",
+            "PKG_SERVER_APP_STORE_CONNECT_ISSUER_ID",
+            "PKG_SERVER_APP_STORE_CONNECT_KEY_ID",
+            "PKG_SERVER_APP_STORE_CONNECT_PRIVATE_KEY",
+            "PKG_SERVER_AUTH_SECRET",
+            "PKG_SERVER_PROFILE_SIGNING_CERTIFICATE",
+        ]);
+        const config = JSON.parse(readFileSync(run.deployOptions.configPath, "utf8"));
+        expect(config.secrets.required).not.toContain("PKG_SERVER_APP_STORE_CONNECT_KEY_ID");
+    });
+
+    test("passes the device limit as a public variable only when it is set", async () => {
+        const { wrangler } = fakeWrangler(
+            [{ name: "pkg-server", uuid: "prod-id" }],
+            ["pkg-server"],
+        );
+        const limited = options(wrangler, { env: { ...env, PKG_SERVER_DEVICE_LIMIT: "8" } });
+        await deploy(limited.deployOptions);
+        const config = JSON.parse(readFileSync(limited.deployOptions.configPath, "utf8"));
+        expect(config.vars.PKG_SERVER_DEVICE_LIMIT).toBe("8");
+
+        const plain = options(wrangler);
+        await deploy(plain.deployOptions);
+        const unlimited = JSON.parse(readFileSync(plain.deployOptions.configPath, "utf8"));
+        expect(unlimited.vars).not.toHaveProperty("PKG_SERVER_DEVICE_LIMIT");
+    });
+
     test("creates a preview's own database and bucket, never production's", async () => {
         const { calls, wrangler } = fakeWrangler(
             [{ name: "pkg-server", uuid: "prod-id" }],

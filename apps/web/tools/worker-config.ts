@@ -27,7 +27,11 @@ const PUBLIC_VARIABLES = [
     "PKG_SERVER_EMAIL_FROM",
 ] as const;
 
-export type PublicVariables = Record<(typeof PUBLIC_VARIABLES)[number], string>;
+/** Public variables a deployment passes only when the environment sets them. */
+const OPTIONAL_VARIABLES = ["PKG_SERVER_DEVICE_LIMIT"] as const;
+
+export type PublicVariables = Record<(typeof PUBLIC_VARIABLES)[number], string> &
+    Partial<Record<(typeof OPTIONAL_VARIABLES)[number], string>>;
 
 export interface DeployTarget {
     environment: DeployEnvironment;
@@ -45,6 +49,15 @@ export const SECRETS = [
     "PKG_SERVER_APNS_KEY_ID",
     "PKG_SERVER_APNS_TEAM_ID",
     "PKG_SERVER_APNS_PRIVATE_KEY",
+];
+
+/** Secrets uploaded only when set: App Store Connect and enrollment-profile signing. */
+export const OPTIONAL_SECRETS = [
+    "PKG_SERVER_APP_STORE_CONNECT_ISSUER_ID",
+    "PKG_SERVER_APP_STORE_CONNECT_KEY_ID",
+    "PKG_SERVER_APP_STORE_CONNECT_PRIVATE_KEY",
+    "PKG_SERVER_PROFILE_SIGNING_CERTIFICATE",
+    "PKG_SERVER_PROFILE_SIGNING_KEY",
 ];
 
 /** The deploy config this tool writes; the build's config contributes only its entry and assets. */
@@ -258,9 +271,10 @@ export function targetFromEnvironment(
     if (!/^[0-9a-f]{32}$/.test(accountId)) {
         throw new Error("Set CLOUDFLARE_ACCOUNT_ID to the account's 32-character id");
     }
-    const variables = Object.fromEntries(
-        PUBLIC_VARIABLES.map(name => [name, env[name] ?? ""]),
-    ) as PublicVariables;
+    const variables = Object.fromEntries([
+        ...PUBLIC_VARIABLES.map(name => [name, env[name] ?? ""]),
+        ...OPTIONAL_VARIABLES.flatMap(name => (env[name] ? [[name, env[name]]] : [])),
+    ]) as PublicVariables;
     return {
         environment,
         baseName: env.PKG_SERVER_WORKER_NAME || "pkg-server",

@@ -40,6 +40,14 @@
             "description": "Preflight, resumable uploads, publication and automation credentials."
         },
         {
+            "name": "devices",
+            "description": "Members' enrolled devices, enrollment profiles, and the devices' registration with Apple."
+        },
+        {
+            "name": "provisioning",
+            "description": "Which current builds cover which devices, provisioning profiles, in-place re-provisioning, and outbound webhooks."
+        },
+        {
             "name": "clients",
             "description": "Credentials and push subscriptions of pkg installations."
         },
@@ -140,7 +148,7 @@
             },
             "patch": {
                 "operationId": "updateMe",
-                "summary": "Change the signed-in member's name.",
+                "summary": "Change the signed-in member's name or device-enrollment choice.",
                 "description": "Problem codes: member.name-required (422).",
                 "tags": [
                     "members"
@@ -2313,6 +2321,1181 @@
                 }
             }
         },
+        "/me/devices": {
+            "get": {
+                "operationId": "listMyDevices",
+                "summary": "List the signed-in member's enrolled devices.",
+                "tags": [
+                    "devices"
+                ],
+                "security": [
+                    {
+                        "session": []
+                    },
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The member's devices and how many they may enroll.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MyDevices"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/me/devices/{deviceId}": {
+            "patch": {
+                "operationId": "updateMyDevice",
+                "summary": "Rename one of the signed-in member's devices.",
+                "description": "Problem codes: device.not-found (404), device.label-required (422).",
+                "tags": [
+                    "devices"
+                ],
+                "security": [
+                    {
+                        "session": []
+                    },
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/merge-patch+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DevicePatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changed device.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Device"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/UnprocessableContent"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "removeMyDevice",
+                "summary": "Remove one of the signed-in member's devices.",
+                "description": "The device stops being included in pkg-managed provisioning profiles the server generates from now on. It stays registered, and enabled, in the operator's Apple developer account: Apple never gives a device slot back, and the operator may still use the device in Xcode. Builds that already cover it keep working until their profiles expire.\n\nProblem codes: device.not-found (404).",
+                "tags": [
+                    "devices"
+                ],
+                "security": [
+                    {
+                        "session": []
+                    },
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Removed; removing again answers 404."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/me/device-enrollments": {
+            "post": {
+                "operationId": "createDeviceEnrollment",
+                "summary": "Start enrolling a device for the signed-in member.",
+                "description": "Creates an enrollment that expires after 15 minutes and completes once. Its profile, opened in Safari on the device and installed in Settings, makes iOS send the device's identifier, model, OS build and name to POST /api/device-enrollments/responses, then return the member to the website. Installing it leaves no configuration profile on the device. A new enrollment does not end earlier ones.\n\nProblem codes: device.limit-reached (409).",
+                "tags": [
+                    "devices"
+                ],
+                "security": [
+                    {
+                        "session": []
+                    },
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DeviceEnrollmentCreate"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The enrollment.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DeviceEnrollment"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Conflict"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/me/device-enrollments/{enrollmentId}/profile": {
+            "get": {
+                "operationId": "getDeviceEnrollmentProfile",
+                "summary": "Download an enrollment's profile.",
+                "description": "A Profile Service configuration profile (application/x-apple-aspen-config) asking the device for its UDID, PRODUCT, VERSION and DEVICE_NAME, with the enrollment's single-use challenge. It is signed when the server has a profile-signing certificate, so iOS shows it as verified, and unsigned otherwise. Cache-Control: private, no-store.\n\nProblem codes: enrollment.not-found (404), enrollment.used (409), enrollment.expired (410).",
+                "tags": [
+                    "devices"
+                ],
+                "security": [
+                    {
+                        "session": []
+                    },
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EnrollmentId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The enrollment profile.",
+                        "content": {
+                            "application/x-apple-aspen-config": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Conflict"
+                    },
+                    "410": {
+                        "$ref": "#/components/responses/Gone"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/device-enrollments/responses": {
+            "post": {
+                "operationId": "submitDeviceEnrollmentResponse",
+                "summary": "Receive a device's answer to an enrollment profile.",
+                "description": "iOS Settings sends this, not a browser: the body is the CMS signed data (application/pkcs7-signature) whose content is the property list of the device's attributes and the challenge. It carries no session; the challenge alone binds it to the enrollment and its member, and works once. The server does not verify the device's signing certificate. A request whose content is a well-formed property list is always answered 301, which ends the installation without leaving a profile and opens Location in Safari: the page the enrollment named, with enrollment=received when the device was recorded, or enrollment= and the reason it was not: unknown, expired, used, taken (enrolled to another active member), limit-reached or unsupported (not an iPhone, iPad or iPod touch). Enrolling a device already enrolled to the same member refreshes its details.\n\nProblem codes: enrollment.malformed (400), request.too-large (413).",
+                "tags": [
+                    "devices"
+                ],
+                "security": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/pkcs7-signature": {
+                            "schema": {
+                                "type": "string",
+                                "format": "binary"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "301": {
+                        "description": "Back to the website, with the outcome in the enrollment query parameter.",
+                        "headers": {
+                            "Location": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "The website page, on the server's origin."
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/ContentTooLarge"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/devices": {
+            "get": {
+                "operationId": "listDevices",
+                "summary": "List every member's enrolled devices.",
+                "description": "Newest enrollment first. pending=true lists only enabled devices missing from at least one current build their member may download.\n\nProblem codes: auth.forbidden (403), pagination.invalid-cursor (400).",
+                "tags": [
+                    "devices"
+                ],
+                "security": [
+                    {
+                        "session": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "bearer": [
+                            "administrator"
+                        ]
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    },
+                    {
+                        "name": "pending",
+                        "in": "query",
+                        "description": "Only devices with missing apps.",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of devices.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DevicePage"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "recordDevice",
+                "summary": "Record a device for an active member.",
+                "description": "For a device that cannot open the enrollment profile, such as one whose UDID the operator already has. The member's device limit does not apply. With App Store Connect credentials, the device is then registered like an enrolled one.\n\nProblem codes: auth.forbidden (403), member.not-found (404), member.inactive (403), device.invalid-identifier (422), device.taken (409).",
+                "tags": [
+                    "devices"
+                ],
+                "security": [
+                    {
+                        "session": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "bearer": [
+                            "administrator"
+                        ]
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DeviceRecord"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The recorded device.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Device"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Conflict"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/UnprocessableContent"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/devices/{deviceId}/registration-retry": {
+            "post": {
+                "operationId": "retryDeviceRegistration",
+                "summary": "Register a device with Apple again after a permanent failure.",
+                "description": "Returns the device to pending, so the next registration run tries again, for example after the operator freed a device slot or replaced the App Store Connect key.\n\nProblem codes: auth.forbidden (403), device.not-found (404), device.registration-not-failed (409).",
+                "tags": [
+                    "devices"
+                ],
+                "security": [
+                    {
+                        "session": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "bearer": [
+                            "administrator"
+                        ]
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/DeviceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The device.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Device"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Conflict"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/provisioning/pending": {
+            "get": {
+                "operationId": "listPendingReprovisions",
+                "summary": "List current builds that miss enabled devices.",
+                "description": "An automation credential restricted to some apps sees only those apps. Only apps signed by the server's pkg team (PKG_SERVER_PKG_TEAM_ID), whose devices the App Store Connect key manages, are listed.\n\nProblem codes: auth.forbidden (403).",
+                "tags": [
+                    "provisioning"
+                ],
+                "security": [
+                    {
+                        "session": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "bearer": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "automation": [
+                            "publishing"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The apps that need re-provisioning.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AppProvisioningList"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/apps/{appId}/provisioning": {
+            "get": {
+                "operationId": "getAppProvisioning",
+                "summary": "Read an app's current build and the enabled devices it misses.",
+                "description": "Problem codes: auth.forbidden (403), app.not-found (404), artifact.not-found (404) when the app has no available current build, publication.app-not-in-scope (403).",
+                "tags": [
+                    "provisioning"
+                ],
+                "security": [
+                    {
+                        "session": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "bearer": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "automation": [
+                            "publishing"
+                        ]
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AppId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The app's provisioning.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AppProvisioning"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/artifacts/{artifactId}/ipa": {
+            "get": {
+                "operationId": "downloadArtifactIpa",
+                "summary": "Download a build's IPA for re-signing.",
+                "description": "Streams the artifact's current IPA. Cache-Control: private, no-store.\n\nProblem codes: auth.forbidden (403), artifact.not-found (404), publication.app-not-in-scope (403).",
+                "tags": [
+                    "provisioning"
+                ],
+                "security": [
+                    {
+                        "session": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "bearer": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "automation": [
+                            "publishing"
+                        ]
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ArtifactId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The IPA.",
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/artifacts/{artifactId}/provisioning-profiles": {
+            "post": {
+                "operationId": "createProvisioningProfiles",
+                "summary": "Generate fresh pkg-managed provisioning profiles for re-signing a build.",
+                "description": "For the app's current, available artifact only. For each bundle identifier, the server creates a profile through App Store Connect named pkg-managed with the signing mode and the identifier, replacing earlier profiles of exactly that name and never touching Xcode-managed or other profiles. Each profile has the build's signing mode (development or ad hoc) and the certificates its current profile allows, and lists the same devices: every enabled device of a member who may download the app, and every device the current build already covers that Apple lists as enabled and no member removed. Nothing is signed on the server.\n\nProblem codes: auth.forbidden (403), artifact.not-found (404), artifact.not-current (409), publication.app-not-in-scope (403), provisioning.unconfigured (409), provisioning.team-mismatch (409), provisioning.bundle-id-invalid (422), provisioning.bundle-id-unregistered (422), provisioning.certificate-unavailable (422), provisioning.apple-refused (422), provisioning.apple-unavailable (503).",
+                "tags": [
+                    "provisioning"
+                ],
+                "security": [
+                    {
+                        "session": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "bearer": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "automation": [
+                            "publishing"
+                        ]
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ArtifactId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ProvisioningProfileRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The profiles.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProvisioningProfiles"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Conflict"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/UnprocessableContent"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/ServiceUnavailable"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/uploads/{uploadId}/reprovisioning": {
+            "post": {
+                "operationId": "reprovisionArtifact",
+                "summary": "Replace a current build's IPA in place with a re-signed copy.",
+                "description": "The upload must be the same build signed again: the same team, bundle identifier, version, build, signing mode, compatibility entitlements and embedded app extensions, with an unexpired profile, and the profiles of the app and every extension must list the same devices. The artifact keeps its ID, version and build; its IPA, sha256, size, provisioned devices and profile expiry change in one transaction. Download links issued before keep serving the IPA they were issued for until they expire. No new-build notification is queued; members whose device pkg's current build now covers for the first time are emailed once. Idempotent: repeating it returns outcome existing.\n\nProblem codes: upload.not-found (404), upload.parts-missing (409), upload.closed (409), upload.expired (410), upload.length-mismatch (422), upload.digest-mismatch (422), ipa.* (422), artifact.not-found (404), artifact.not-current (409), publication.app-not-in-scope (403), reprovision.mismatch (422), reprovision.compatibility-change (422), reprovision.devices-inconsistent (422).",
+                "tags": [
+                    "provisioning"
+                ],
+                "security": [
+                    {
+                        "session": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "bearer": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "automation": [
+                            "publishing"
+                        ]
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UploadId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReprovisionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The receipt.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReprovisionReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Conflict"
+                    },
+                    "410": {
+                        "$ref": "#/components/responses/Gone"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/UnprocessableContent"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/webhooks": {
+            "get": {
+                "operationId": "listWebhookEndpoints",
+                "summary": "List outbound webhook endpoints.",
+                "description": "Problem codes: auth.forbidden (403), pagination.invalid-cursor (400).",
+                "tags": [
+                    "provisioning"
+                ],
+                "security": [
+                    {
+                        "session": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "bearer": [
+                            "administrator"
+                        ]
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of endpoints, oldest first, without secrets.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WebhookEndpointPage"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "createWebhookEndpoint",
+                "summary": "Add an outbound webhook endpoint.",
+                "description": "At most 20 endpoints. The response holds the signing secret, shown only now.\n\nProblem codes: auth.forbidden (403), webhook.invalid-url (422), webhook.invalid-events (422), webhook.limit-reached (409).",
+                "tags": [
+                    "provisioning"
+                ],
+                "security": [
+                    {
+                        "session": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "bearer": [
+                            "administrator"
+                        ]
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/WebhookEndpointCreate"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The endpoint and its secret.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WebhookEndpointIssued"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Conflict"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/UnprocessableContent"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/webhooks/failures": {
+            "get": {
+                "operationId": "listWebhookFailures",
+                "summary": "List webhook deliveries that failed permanently.",
+                "description": "Problem codes: auth.forbidden (403), pagination.invalid-cursor (400).",
+                "tags": [
+                    "provisioning"
+                ],
+                "security": [
+                    {
+                        "session": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "bearer": [
+                            "administrator"
+                        ]
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of failures, newest first.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WebhookFailurePage"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/webhooks/{webhookId}": {
+            "patch": {
+                "operationId": "updateWebhookEndpoint",
+                "summary": "Change an outbound webhook endpoint, or enable or disable it.",
+                "description": "Disabling an endpoint cancels its queued deliveries.\n\nProblem codes: auth.forbidden (403), webhook.not-found (404), webhook.invalid-url (422), webhook.invalid-events (422).",
+                "tags": [
+                    "provisioning"
+                ],
+                "security": [
+                    {
+                        "session": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "bearer": [
+                            "administrator"
+                        ]
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/WebhookId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/merge-patch+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/WebhookEndpointPatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changed endpoint.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WebhookEndpoint"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/UnprocessableContent"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteWebhookEndpoint",
+                "summary": "Delete an outbound webhook endpoint and its queued deliveries.",
+                "description": "Problem codes: auth.forbidden (403), webhook.not-found (404).",
+                "tags": [
+                    "provisioning"
+                ],
+                "security": [
+                    {
+                        "session": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "bearer": [
+                            "administrator"
+                        ]
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/WebhookId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Deleted."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/webhooks/{webhookId}/secret": {
+            "post": {
+                "operationId": "rotateWebhookSecret",
+                "summary": "Replace an endpoint's signing secret.",
+                "description": "Deliveries from now on, retries of queued ones included, are signed with the new secret only.\n\nProblem codes: auth.forbidden (403), webhook.not-found (404).",
+                "tags": [
+                    "provisioning"
+                ],
+                "security": [
+                    {
+                        "session": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "bearer": [
+                            "administrator"
+                        ]
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/WebhookId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The endpoint and its new secret, shown only now.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WebhookEndpointIssued"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
+        "/webhooks/{webhookId}/test": {
+            "post": {
+                "operationId": "testWebhookEndpoint",
+                "summary": "Send a test delivery to an endpoint now.",
+                "description": "Sends one webhook.test event, signed like every delivery, waits at most 10 seconds for the answer, and never retries. Works for a disabled endpoint too.\n\nProblem codes: auth.forbidden (403), webhook.not-found (404).",
+                "tags": [
+                    "provisioning"
+                ],
+                "security": [
+                    {
+                        "session": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "bearer": [
+                            "administrator"
+                        ]
+                    }
+                ],
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/WebhookId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "What the endpoint answered.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WebhookTestResult"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
         "/dl/{token}/manifest.plist": {
             "servers": [
                 {
@@ -3016,6 +4199,30 @@
                     "type": "string",
                     "maxLength": 1024
                 }
+            },
+            "DeviceId": {
+                "name": "deviceId",
+                "in": "path",
+                "required": true,
+                "schema": {
+                    "$ref": "#/components/schemas/Id"
+                }
+            },
+            "EnrollmentId": {
+                "name": "enrollmentId",
+                "in": "path",
+                "required": true,
+                "schema": {
+                    "$ref": "#/components/schemas/Id"
+                }
+            },
+            "WebhookId": {
+                "name": "webhookId",
+                "in": "path",
+                "required": true,
+                "schema": {
+                    "$ref": "#/components/schemas/Id"
+                }
             }
         },
         "responses": {
@@ -3350,7 +4557,33 @@
                     "push.unsupported",
                     "push.invalid-token",
                     "automation.credential-invalid",
-                    "automation.not-found"
+                    "automation.not-found",
+                    "device.not-found",
+                    "device.invalid-identifier",
+                    "device.label-required",
+                    "device.limit-reached",
+                    "device.taken",
+                    "device.unsupported",
+                    "device.registration-not-failed",
+                    "enrollment.not-found",
+                    "enrollment.expired",
+                    "enrollment.used",
+                    "enrollment.malformed",
+                    "artifact.not-current",
+                    "provisioning.unconfigured",
+                    "provisioning.team-mismatch",
+                    "provisioning.bundle-id-invalid",
+                    "provisioning.bundle-id-unregistered",
+                    "provisioning.certificate-unavailable",
+                    "provisioning.apple-refused",
+                    "provisioning.apple-unavailable",
+                    "reprovision.mismatch",
+                    "reprovision.compatibility-change",
+                    "reprovision.devices-inconsistent",
+                    "webhook.not-found",
+                    "webhook.invalid-url",
+                    "webhook.invalid-events",
+                    "webhook.limit-reached"
                 ],
                 "description": "A stable, machine-readable reason. Each operation's description lists the codes it can answer with; clients branch on this, never on title or detail. Handle values you do not know."
             },
@@ -3607,6 +4840,10 @@
                     },
                     "createdAt": {
                         "$ref": "#/components/schemas/Timestamp"
+                    },
+                    "deviceEnrollmentSkipped": {
+                        "type": "boolean",
+                        "description": "Whether the member said their iPhone is already registered with the operator's Apple developer account, so the website does not offer enrollment before pkg until they enroll a device. Servers before device enrollment omit it."
                     }
                 }
             },
@@ -3620,6 +4857,10 @@
                         "maxLength": 100,
                         "pattern": "\\S",
                         "description": "The display name: at least one character that is not whitespace. Surrounding whitespace is removed."
+                    },
+                    "deviceEnrollmentSkipped": {
+                        "type": "boolean",
+                        "description": "true to skip device enrollment on the website's home page; false to offer it again."
                     }
                 }
             },
@@ -3961,7 +5202,7 @@
             },
             "Artifact": {
                 "type": "object",
-                "description": "One immutable signed IPA: the only artifact for its app's version/build pair.",
+                "description": "One signed build: the only artifact for its app's version/build pair. Re-provisioning can replace its IPA in place with one signed for more devices, keeping its version, build, team, bundle identifier, signing mode and entitlements; its sha256, size, profileExpiresAt and provisionedDevices then change, and reprovisionedAt says when.",
                 "required": [
                     "id",
                     "appId",
@@ -4072,6 +5313,17 @@
                             "type": "string"
                         },
                         "description": "The device identifiers the embedded provisioning profile covers. Administrators only; null for other members."
+                    },
+                    "reprovisionedAt": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Timestamp"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "When the IPA was last replaced in place by re-provisioning; null when it never was. Servers before re-provisioning omit it."
                     }
                 }
             },
@@ -5495,6 +6747,940 @@
                     "redirectUri": {
                         "type": "string",
                         "description": "The one redirect URI registered for the client. For the CLI's loopback URI, any port is accepted (RFC 8252 section 7.3); the host and path must match exactly."
+                    }
+                }
+            },
+            "DeviceRegistrationState": {
+                "type": "string",
+                "x-extensible-enum": [
+                    "manual",
+                    "pending",
+                    "processing",
+                    "enabled",
+                    "failed"
+                ],
+                "description": "The device's registration with the operator's Apple developer team. manual: the server has no App Store Connect credentials, so the operator registers it by hand. pending: the server is registering it or checking it with Apple. processing: Apple accepted it and is processing it, which can take 24 to 72 hours; no profile can include it yet. enabled: registered and enabled, so profiles can include it. failed: Apple refused it permanently; detail says why, and an administrator can retry once the cause is fixed. Handle values you do not know."
+            },
+            "DeviceRegistration": {
+                "type": "object",
+                "required": [
+                    "state",
+                    "detail",
+                    "updatedAt"
+                ],
+                "properties": {
+                    "state": {
+                        "$ref": "#/components/schemas/DeviceRegistrationState"
+                    },
+                    "detail": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Apple's explanation of a failure, or of the last transient error while pending; null otherwise."
+                    },
+                    "updatedAt": {
+                        "$ref": "#/components/schemas/Timestamp"
+                    }
+                }
+            },
+            "DevicePkgStatus": {
+                "type": "string",
+                "x-extensible-enum": [
+                    "ready",
+                    "waiting-for-build",
+                    "registering",
+                    "processing",
+                    "action-needed"
+                ],
+                "description": "The device relative to the current build of pkg. ready: the embedded profiles of pkg's current build list the device, so pkg installs on it. waiting-for-build: registered with Apple, but pkg's current build does not cover it yet. registering: being registered with Apple. processing: Apple is processing the device (24 to 72 hours). action-needed: the operator has to register the device, because the server has no App Store Connect credentials or Apple refused it. Handle values you do not know."
+            },
+            "MissingApp": {
+                "type": "object",
+                "description": "An app whose current build's embedded profiles do not list the device.",
+                "required": [
+                    "appId",
+                    "name",
+                    "bundleId",
+                    "artifactId",
+                    "version",
+                    "build"
+                ],
+                "properties": {
+                    "appId": {
+                        "$ref": "#/components/schemas/Id"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "bundleId": {
+                        "$ref": "#/components/schemas/BundleId"
+                    },
+                    "artifactId": {
+                        "$ref": "#/components/schemas/Id"
+                    },
+                    "version": {
+                        "$ref": "#/components/schemas/Version"
+                    },
+                    "build": {
+                        "$ref": "#/components/schemas/Version"
+                    }
+                }
+            },
+            "Device": {
+                "type": "object",
+                "description": "A device enrolled to one member. Enrolling captures its identifier; registering it with Apple and including it in a build's provisioning profile are separate facts, reported by registration and pkgStatus.",
+                "required": [
+                    "id",
+                    "udid",
+                    "label",
+                    "name",
+                    "model",
+                    "osBuild",
+                    "member",
+                    "registration",
+                    "pkgStatus",
+                    "missingApps",
+                    "enrolledAt",
+                    "updatedAt"
+                ],
+                "properties": {
+                    "id": {
+                        "$ref": "#/components/schemas/Id"
+                    },
+                    "udid": {
+                        "type": "string",
+                        "description": "The device's unique identifier (UDID), as provisioning profiles list it."
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "The member's name for the device, first the name the device reported."
+                    },
+                    "name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The name the device reported when it enrolled; null when an administrator recorded it."
+                    },
+                    "model": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The hardware model the device reported, such as iPhone17,1; null when unknown."
+                    },
+                    "osBuild": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The OS build the device reported when it enrolled, such as 24A335; null when unknown."
+                    },
+                    "member": {
+                        "$ref": "#/components/schemas/MemberReference"
+                    },
+                    "registration": {
+                        "$ref": "#/components/schemas/DeviceRegistration"
+                    },
+                    "pkgStatus": {
+                        "$ref": "#/components/schemas/DevicePkgStatus"
+                    },
+                    "missingApps": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "$ref": "#/components/schemas/MissingApp"
+                        },
+                        "description": "For an enabled device, the apps signed by the server's pkg team that the device's member may download and whose current build does not cover it; empty when none, and for a device that is not enabled yet. Administrators only; null for other callers."
+                    },
+                    "enrolledAt": {
+                        "$ref": "#/components/schemas/Timestamp"
+                    },
+                    "updatedAt": {
+                        "$ref": "#/components/schemas/Timestamp"
+                    }
+                }
+            },
+            "DevicePage": {
+                "type": "object",
+                "required": [
+                    "items",
+                    "nextCursor"
+                ],
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Device"
+                        }
+                    },
+                    "nextCursor": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 1024,
+                        "description": "Pass as cursor to read the next page; null on the last page."
+                    }
+                }
+            },
+            "MyDevices": {
+                "type": "object",
+                "required": [
+                    "items",
+                    "limit"
+                ],
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Device"
+                        },
+                        "description": "The signed-in member's devices, newest first."
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "How many devices a member may enroll."
+                    }
+                }
+            },
+            "DevicePatch": {
+                "type": "object",
+                "description": "A JSON Merge Patch: only the fields present change.",
+                "properties": {
+                    "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "pattern": "\\S",
+                        "description": "The member's name for the device. Surrounding whitespace is removed."
+                    }
+                }
+            },
+            "DeviceRecord": {
+                "type": "object",
+                "description": "A device an administrator records for an active member.",
+                "required": [
+                    "email",
+                    "udid",
+                    "label"
+                ],
+                "properties": {
+                    "email": {
+                        "$ref": "#/components/schemas/Email"
+                    },
+                    "udid": {
+                        "type": "string",
+                        "minLength": 25,
+                        "maxLength": 40,
+                        "description": "The UDID: 40 hexadecimal digits, or 8 and 16 hexadecimal digits joined by a hyphen."
+                    },
+                    "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "pattern": "\\S"
+                    },
+                    "model": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 100
+                    }
+                }
+            },
+            "DeviceEnrollmentCreate": {
+                "type": "object",
+                "properties": {
+                    "returnTo": {
+                        "type": "string",
+                        "enum": [
+                            "home",
+                            "settings"
+                        ],
+                        "default": "home",
+                        "description": "The website page iOS returns the member to after the device responds: the home page or the device settings."
+                    }
+                }
+            },
+            "DeviceEnrollment": {
+                "type": "object",
+                "description": "A short-lived, single-use enrollment bound to the signed-in member.",
+                "required": [
+                    "id",
+                    "profileUrl",
+                    "expiresAt"
+                ],
+                "properties": {
+                    "id": {
+                        "$ref": "#/components/schemas/Id"
+                    },
+                    "profileUrl": {
+                        "$ref": "#/components/schemas/Url",
+                        "description": "GET /api/me/device-enrollments/{enrollmentId}/profile, the enrollment profile to open in Safari on the device."
+                    },
+                    "expiresAt": {
+                        "$ref": "#/components/schemas/Timestamp"
+                    }
+                }
+            },
+            "ProvisioningApp": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "teamId",
+                    "bundleId",
+                    "name"
+                ],
+                "properties": {
+                    "id": {
+                        "$ref": "#/components/schemas/Id"
+                    },
+                    "teamId": {
+                        "$ref": "#/components/schemas/TeamId"
+                    },
+                    "bundleId": {
+                        "$ref": "#/components/schemas/BundleId"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ProvisioningArtifact": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "version",
+                    "build",
+                    "sha256",
+                    "size",
+                    "signingMode",
+                    "profileExpiresAt",
+                    "extensions"
+                ],
+                "properties": {
+                    "id": {
+                        "$ref": "#/components/schemas/Id"
+                    },
+                    "version": {
+                        "$ref": "#/components/schemas/Version"
+                    },
+                    "build": {
+                        "$ref": "#/components/schemas/Version"
+                    },
+                    "sha256": {
+                        "$ref": "#/components/schemas/Sha256"
+                    },
+                    "size": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "signingMode": {
+                        "type": "string",
+                        "x-extensible-enum": [
+                            "development",
+                            "ad-hoc"
+                        ],
+                        "description": "How the build was signed. Handle values you do not know."
+                    },
+                    "profileExpiresAt": {
+                        "$ref": "#/components/schemas/Timestamp"
+                    },
+                    "extensions": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "$ref": "#/components/schemas/BundleId"
+                        },
+                        "description": "Bundle identifiers of the app extensions embedded in the IPA; null for a build published before the server read extensions."
+                    }
+                }
+            },
+            "ProvisioningDevice": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "udid",
+                    "label",
+                    "member"
+                ],
+                "properties": {
+                    "id": {
+                        "$ref": "#/components/schemas/Id"
+                    },
+                    "udid": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "member": {
+                        "$ref": "#/components/schemas/MemberReference"
+                    }
+                }
+            },
+            "AppProvisioning": {
+                "type": "object",
+                "description": "An app's current build and the enabled devices it does not cover yet.",
+                "required": [
+                    "app",
+                    "artifact",
+                    "missingDevices"
+                ],
+                "properties": {
+                    "app": {
+                        "$ref": "#/components/schemas/ProvisioningApp"
+                    },
+                    "artifact": {
+                        "$ref": "#/components/schemas/ProvisioningArtifact"
+                    },
+                    "missingDevices": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ProvisioningDevice"
+                        },
+                        "description": "Enabled devices of members who may download the app that the current build's embedded profiles do not list."
+                    }
+                }
+            },
+            "AppProvisioningList": {
+                "type": "object",
+                "required": [
+                    "items"
+                ],
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AppProvisioning"
+                        },
+                        "description": "Every app whose current, available build misses at least one enabled device, by name."
+                    }
+                }
+            },
+            "ProvisioningProfileRequest": {
+                "type": "object",
+                "required": [
+                    "bundleIds"
+                ],
+                "properties": {
+                    "bundleIds": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 32,
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/BundleId"
+                        },
+                        "description": "The app's bundle identifier and those of the app extensions embedded in the IPA being re-signed. Each must be the app's identifier or begin with it followed by a period."
+                    }
+                }
+            },
+            "ProvisioningProfile": {
+                "type": "object",
+                "required": [
+                    "bundleId",
+                    "name",
+                    "uuid",
+                    "expiresAt",
+                    "content"
+                ],
+                "properties": {
+                    "bundleId": {
+                        "$ref": "#/components/schemas/BundleId"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "The profile's name in the developer account: pkg-managed, the signing mode and the bundle identifier."
+                    },
+                    "uuid": {
+                        "type": "string"
+                    },
+                    "expiresAt": {
+                        "$ref": "#/components/schemas/Timestamp"
+                    },
+                    "content": {
+                        "type": "string",
+                        "contentEncoding": "base64",
+                        "description": "The signed .mobileprovision Apple generated, in base64."
+                    }
+                }
+            },
+            "ProvisioningProfiles": {
+                "type": "object",
+                "description": "Fresh pkg-managed profiles for re-signing one build.",
+                "required": [
+                    "artifactId",
+                    "signingMode",
+                    "devices",
+                    "profiles"
+                ],
+                "properties": {
+                    "artifactId": {
+                        "$ref": "#/components/schemas/Id"
+                    },
+                    "signingMode": {
+                        "type": "string",
+                        "x-extensible-enum": [
+                            "development",
+                            "ad-hoc"
+                        ],
+                        "description": "How the build was signed. Handle values you do not know."
+                    },
+                    "devices": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "The UDIDs every profile lists."
+                    },
+                    "profiles": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ProvisioningProfile"
+                        }
+                    }
+                }
+            },
+            "ReprovisionRequest": {
+                "type": "object",
+                "required": [
+                    "artifactId"
+                ],
+                "properties": {
+                    "artifactId": {
+                        "$ref": "#/components/schemas/Id",
+                        "description": "The app's current artifact, which the upload replaces in place."
+                    }
+                }
+            },
+            "ReprovisionReceipt": {
+                "type": "object",
+                "description": "What re-provisioning did. Repeating the request returns an equivalent receipt with outcome existing.",
+                "required": [
+                    "app",
+                    "artifact",
+                    "outcome",
+                    "devices",
+                    "membersEmailed"
+                ],
+                "properties": {
+                    "app": {
+                        "$ref": "#/components/schemas/ProvisioningApp"
+                    },
+                    "artifact": {
+                        "type": "object",
+                        "required": [
+                            "id",
+                            "version",
+                            "build",
+                            "sha256",
+                            "size",
+                            "previousSha256",
+                            "profileExpiresAt",
+                            "reprovisionedAt"
+                        ],
+                        "properties": {
+                            "id": {
+                                "$ref": "#/components/schemas/Id"
+                            },
+                            "version": {
+                                "$ref": "#/components/schemas/Version"
+                            },
+                            "build": {
+                                "$ref": "#/components/schemas/Version"
+                            },
+                            "sha256": {
+                                "$ref": "#/components/schemas/Sha256"
+                            },
+                            "size": {
+                                "type": "integer",
+                                "minimum": 1
+                            },
+                            "previousSha256": {
+                                "$ref": "#/components/schemas/Sha256"
+                            },
+                            "profileExpiresAt": {
+                                "$ref": "#/components/schemas/Timestamp"
+                            },
+                            "reprovisionedAt": {
+                                "$ref": "#/components/schemas/Timestamp"
+                            }
+                        }
+                    },
+                    "outcome": {
+                        "type": "string",
+                        "x-extensible-enum": [
+                            "reprovisioned",
+                            "existing"
+                        ],
+                        "description": "reprovisioned: this request replaced the artifact's IPA. existing: the artifact already has this IPA; nothing changed. Handle values you do not know."
+                    },
+                    "devices": {
+                        "type": "object",
+                        "required": [
+                            "added",
+                            "removed"
+                        ],
+                        "properties": {
+                            "added": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "UDIDs the new profiles list that the replaced ones did not."
+                            },
+                            "removed": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "UDIDs the replaced profiles listed that the new ones do not."
+                            }
+                        }
+                    },
+                    "membersEmailed": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Members told by email that pkg now installs on one of their devices. Re-provisioning never queues new-build notifications."
+                    }
+                }
+            },
+            "WebhookEventType": {
+                "type": "string",
+                "x-extensible-enum": [
+                    "device.enrolled",
+                    "device.enabled",
+                    "reprovision.needed"
+                ],
+                "description": "device.enrolled: a member enrolled a device, or an administrator recorded one. device.enabled: Apple enabled a device. reprovision.needed: an enabled device is missing from current builds of apps its member may download. Handle values you do not know."
+            },
+            "WebhookEndpoint": {
+                "type": "object",
+                "description": "Where the server sends signed webhook deliveries. The signing secret is shown only when it is created.",
+                "required": [
+                    "id",
+                    "url",
+                    "events",
+                    "description",
+                    "enabled",
+                    "secretPrefix",
+                    "createdAt",
+                    "updatedAt"
+                ],
+                "properties": {
+                    "id": {
+                        "$ref": "#/components/schemas/Id"
+                    },
+                    "url": {
+                        "$ref": "#/components/schemas/Url"
+                    },
+                    "events": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WebhookEventType"
+                        }
+                    },
+                    "description": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "enabled": {
+                        "type": "boolean",
+                        "description": "Disabled endpoints receive nothing; their queued deliveries are cancelled."
+                    },
+                    "secretPrefix": {
+                        "type": "string",
+                        "description": "The first characters of the signing secret, to recognize it."
+                    },
+                    "createdAt": {
+                        "$ref": "#/components/schemas/Timestamp"
+                    },
+                    "updatedAt": {
+                        "$ref": "#/components/schemas/Timestamp"
+                    }
+                }
+            },
+            "WebhookEndpointPage": {
+                "type": "object",
+                "required": [
+                    "items",
+                    "nextCursor"
+                ],
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WebhookEndpoint"
+                        }
+                    },
+                    "nextCursor": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 1024,
+                        "description": "Pass as cursor to read the next page; null on the last page."
+                    }
+                }
+            },
+            "WebhookEndpointCreate": {
+                "type": "object",
+                "required": [
+                    "url",
+                    "events"
+                ],
+                "properties": {
+                    "url": {
+                        "type": "string",
+                        "maxLength": 2048,
+                        "description": "An https: URL, or an http: URL on localhost, 127.0.0.1 or [::1] for local development."
+                    },
+                    "events": {
+                        "type": "array",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/WebhookEventType"
+                        }
+                    },
+                    "description": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 200
+                    }
+                }
+            },
+            "WebhookEndpointPatch": {
+                "type": "object",
+                "description": "A JSON Merge Patch: only the fields present change.",
+                "properties": {
+                    "url": {
+                        "type": "string",
+                        "maxLength": 2048
+                    },
+                    "events": {
+                        "type": "array",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/WebhookEventType"
+                        }
+                    },
+                    "description": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 200
+                    },
+                    "enabled": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "WebhookEndpointIssued": {
+                "type": "object",
+                "required": [
+                    "endpoint",
+                    "secret"
+                ],
+                "properties": {
+                    "endpoint": {
+                        "$ref": "#/components/schemas/WebhookEndpoint"
+                    },
+                    "secret": {
+                        "type": "string",
+                        "description": "pkgw_ followed by the signing secret. Shown only in this response; any earlier secret stops being used at once."
+                    }
+                }
+            },
+            "WebhookTestResult": {
+                "type": "object",
+                "description": "The outcome of one test delivery, sent at once and never retried.",
+                "required": [
+                    "delivered",
+                    "status",
+                    "error"
+                ],
+                "properties": {
+                    "delivered": {
+                        "type": "boolean",
+                        "description": "Whether the endpoint answered with a 2xx status."
+                    },
+                    "status": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "The endpoint's HTTP status; null when no answer arrived."
+                    },
+                    "error": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Why the delivery failed; null when it succeeded."
+                    }
+                }
+            },
+            "WebhookFailure": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "webhookId",
+                    "url",
+                    "event",
+                    "attempts",
+                    "lastStatus",
+                    "lastError",
+                    "createdAt",
+                    "updatedAt"
+                ],
+                "properties": {
+                    "id": {
+                        "$ref": "#/components/schemas/Id"
+                    },
+                    "webhookId": {
+                        "$ref": "#/components/schemas/Id"
+                    },
+                    "url": {
+                        "$ref": "#/components/schemas/Url"
+                    },
+                    "event": {
+                        "$ref": "#/components/schemas/WebhookEventType"
+                    },
+                    "attempts": {
+                        "type": "integer"
+                    },
+                    "lastStatus": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "lastError": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "createdAt": {
+                        "$ref": "#/components/schemas/Timestamp"
+                    },
+                    "updatedAt": {
+                        "$ref": "#/components/schemas/Timestamp"
+                    }
+                }
+            },
+            "WebhookFailurePage": {
+                "type": "object",
+                "required": [
+                    "items",
+                    "nextCursor"
+                ],
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WebhookFailure"
+                        }
+                    },
+                    "nextCursor": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 1024,
+                        "description": "Pass as cursor to read the next page; null on the last page."
+                    }
+                }
+            },
+            "WebhookEvent": {
+                "type": "object",
+                "description": "The JSON body of a webhook delivery. Headers: Pkg-Webhook-Id (the delivery, the same on every retry), Pkg-Webhook-Event (type), Pkg-Webhook-Timestamp (Unix seconds) and Pkg-Webhook-Signature (sha256= and the lowercase hex HMAC-SHA256, keyed with the endpoint's whole secret, of the timestamp, a period and the raw body). Reject a delivery whose signature does not match or whose timestamp is more than 5 minutes from now.",
+                "required": [
+                    "id",
+                    "type",
+                    "createdAt",
+                    "origin",
+                    "data"
+                ],
+                "properties": {
+                    "id": {
+                        "$ref": "#/components/schemas/Id",
+                        "description": "The delivery's ID, also in Pkg-Webhook-Id."
+                    },
+                    "type": {
+                        "type": "string",
+                        "x-extensible-enum": [
+                            "device.enrolled",
+                            "device.enabled",
+                            "reprovision.needed",
+                            "webhook.test"
+                        ],
+                        "description": "The event type; webhook.test only for a test delivery. Handle values you do not know."
+                    },
+                    "createdAt": {
+                        "$ref": "#/components/schemas/Timestamp"
+                    },
+                    "origin": {
+                        "type": "string",
+                        "description": "The server's origin."
+                    },
+                    "data": {
+                        "type": "object",
+                        "properties": {
+                            "device": {
+                                "type": "object",
+                                "required": [
+                                    "id",
+                                    "label",
+                                    "model",
+                                    "member"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "$ref": "#/components/schemas/Id"
+                                    },
+                                    "label": {
+                                        "type": "string"
+                                    },
+                                    "model": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    },
+                                    "member": {
+                                        "$ref": "#/components/schemas/MemberReference"
+                                    }
+                                }
+                            },
+                            "apps": {
+                                "type": "array",
+                                "items": {
+                                    "$ref": "#/components/schemas/MissingApp"
+                                },
+                                "description": "reprovision.needed: the apps whose current build misses the device."
+                            }
+                        },
+                        "description": "device for device and reprovision events; apps for reprovision.needed; empty for webhook.test."
                     }
                 }
             }

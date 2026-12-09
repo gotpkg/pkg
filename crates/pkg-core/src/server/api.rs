@@ -221,6 +221,82 @@ impl<'a> Api<'a> {
             Body::Json(body),
         )
     }
+
+    /// List every member's enrolled devices.
+    ///
+    /// `GET /api/devices`
+    pub(crate) fn list_devices(
+        &self,
+        limit: Option<u64>,
+        cursor: Option<&str>,
+        pending: Option<bool>,
+    ) -> Result<DevicePage, ApiError> {
+        let mut query: Vec<(&str, String)> = Vec::new();
+        if let Some(value) = limit {
+            query.push(("limit", value.to_string()));
+        }
+        if let Some(value) = cursor {
+            query.push(("cursor", value.to_string()));
+        }
+        if let Some(value) = pending {
+            query.push(("pending", value.to_string()));
+        }
+        self.http.call(Method::GET, "/api/devices", &query, &[], Body::<()>::None)
+    }
+
+    /// List current builds that miss enabled devices.
+    ///
+    /// `GET /api/provisioning/pending`
+    pub(crate) fn list_pending_reprovisions(&self) -> Result<AppProvisioningList, ApiError> {
+        self.http.call(Method::GET, "/api/provisioning/pending", &[], &[], Body::<()>::None)
+    }
+
+    /// Read an app's current build and the enabled devices it misses.
+    ///
+    /// `GET /api/apps/{appId}/provisioning`
+    pub(crate) fn get_app_provisioning(&self, app_id: &str) -> Result<AppProvisioning, ApiError> {
+        self.http.call(
+            Method::GET,
+            &format!("/api/apps/{}/provisioning", segment(app_id)),
+            &[],
+            &[],
+            Body::<()>::None,
+        )
+    }
+
+    /// Generate fresh pkg-managed provisioning profiles for re-signing a build.
+    ///
+    /// `POST /api/artifacts/{artifactId}/provisioning-profiles`
+    pub(crate) fn create_provisioning_profiles(
+        &self,
+        artifact_id: &str,
+        body: &ProvisioningProfileRequest,
+    ) -> Result<ProvisioningProfiles, ApiError> {
+        self.http.call(
+            Method::POST,
+            &format!("/api/artifacts/{}/provisioning-profiles", segment(artifact_id)),
+            &[],
+            &[],
+            Body::Json(body),
+        )
+    }
+
+    /// Replace a current build's IPA in place with a re-signed copy.
+    ///
+    /// `POST /api/uploads/{uploadId}/reprovisioning`
+    pub(crate) fn reprovision_artifact(
+        &self,
+        upload_id: &str,
+        body: &ReprovisionRequest,
+    ) -> Result<ReprovisionReceipt, ApiError> {
+        self.http.call(
+            Method::POST,
+            &format!("/api/uploads/{}/reprovisioning", segment(upload_id)),
+            &[],
+            &[],
+            Body::Json(body),
+        )
+    }
 }
 
 /// An app, identified within the server by its signing team and bundle identifier.
@@ -260,7 +336,23 @@ pub(crate) struct AppPage {
     pub(crate) next_cursor: Option<String>,
 }
 
-/// One immutable signed IPA: the only artifact for its app's version/build pair.
+/// An app's current build and the enabled devices it does not cover yet.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct AppProvisioning {
+    pub(crate) app: ProvisioningApp,
+    pub(crate) artifact: ProvisioningArtifact,
+    /// Enabled devices of members who may download the app that the current build's embedded profiles do not list.
+    #[serde(rename = "missingDevices")]
+    pub(crate) missing_devices: Vec<ProvisioningDevice>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct AppProvisioningList {
+    /// Every app whose current, available build misses at least one enabled device, by name.
+    pub(crate) items: Vec<AppProvisioning>,
+}
+
+/// One signed build: the only artifact for its app's version/build pair. Re-provisioning can replace its IPA in place with one signed for more devices, keeping its version, build, team, bundle identifier, signing mode and entitlements; its sha256, size, profileExpiresAt and provisionedDevices then change, and reprovisionedAt says when.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Artifact {
     #[serde(rename = "appId")]
@@ -284,6 +376,9 @@ pub(crate) struct Artifact {
     pub(crate) provisioned_devices: Option<Vec<String>>,
     #[serde(rename = "publishedAt")]
     pub(crate) published_at: String,
+    /// When the IPA was last replaced in place by re-provisioning; null when it never was. Servers before re-provisioning omit it.
+    #[serde(rename = "reprovisionedAt", default, skip_serializing_if = "Option::is_none")]
+    pub(crate) reprovisioned_at: Option<Option<String>>,
     pub(crate) sha256: String,
     /// How the build was signed. Handle values you do not know.
     #[serde(rename = "signingMode")]
@@ -366,11 +461,59 @@ pub(crate) struct CompatibilityChange {
     pub(crate) previous: Vec<String>,
 }
 
+/// A device enrolled to one member. Enrolling captures its identifier; registering it with Apple and including it in a build's provisioning profile are separate facts, reported by registration and pkgStatus.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Device {
+    #[serde(rename = "enrolledAt")]
+    pub(crate) enrolled_at: String,
+    pub(crate) id: String,
+    /// The member's name for the device, first the name the device reported.
+    pub(crate) label: String,
+    pub(crate) member: MemberReference,
+    /// For an enabled device, the apps signed by the server's pkg team that the device's member may download and whose current build does not cover it; empty when none, and for a device that is not enabled yet. Administrators only; null for other callers.
+    #[serde(rename = "missingApps")]
+    pub(crate) missing_apps: Option<Vec<MissingApp>>,
+    /// The hardware model the device reported, such as iPhone17,1; null when unknown.
+    pub(crate) model: Option<String>,
+    /// The name the device reported when it enrolled; null when an administrator recorded it.
+    pub(crate) name: Option<String>,
+    /// The OS build the device reported when it enrolled, such as 24A335; null when unknown.
+    #[serde(rename = "osBuild")]
+    pub(crate) os_build: Option<String>,
+    #[serde(rename = "pkgStatus")]
+    pub(crate) pkg_status: String,
+    pub(crate) registration: DeviceRegistration,
+    /// The device's unique identifier (UDID), as provisioning profiles list it.
+    pub(crate) udid: String,
+    #[serde(rename = "updatedAt")]
+    pub(crate) updated_at: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct DevicePage {
+    pub(crate) items: Vec<Device>,
+    /// Pass as cursor to read the next page; null on the last page.
+    #[serde(rename = "nextCursor")]
+    pub(crate) next_cursor: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct DeviceRegistration {
+    /// Apple's explanation of a failure, or of the last transient error while pending; null otherwise.
+    pub(crate) detail: Option<String>,
+    pub(crate) state: String,
+    #[serde(rename = "updatedAt")]
+    pub(crate) updated_at: String,
+}
+
 /// The signed-in member.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Me {
     #[serde(rename = "createdAt")]
     pub(crate) created_at: String,
+    /// Whether the member said their iPhone is already registered with the operator's Apple developer account, so the website does not offer enrollment before pkg until they enroll a device. Servers before device enrollment omit it.
+    #[serde(rename = "deviceEnrollmentSkipped", default, skip_serializing_if = "Option::is_none")]
+    pub(crate) device_enrollment_skipped: Option<bool>,
     /// The member's verified address.
     pub(crate) email: String,
     /// The member's profile image (GET /api/members/{memberId}/image, with a version so a changed image gets a new URL), or null without one.
@@ -449,11 +592,33 @@ pub(crate) enum MemberPutDelivery {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct MemberReference {
+    pub(crate) email: String,
+    #[serde(rename = "memberId")]
+    pub(crate) member_id: String,
+    pub(crate) name: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct MemberRemovalReceipt {
     pub(crate) email: String,
     /// invitation-withdrawn: the address had no account and is no longer listed. account-disabled: the account can no longer sign in and every credential it held was revoked. already-disabled: nothing changed. Handle values you do not know.
     pub(crate) outcome: String,
     pub(crate) revoked: RevocationCounts,
+}
+
+/// An app whose current build's embedded profiles do not list the device.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct MissingApp {
+    #[serde(rename = "appId")]
+    pub(crate) app_id: String,
+    #[serde(rename = "artifactId")]
+    pub(crate) artifact_id: String,
+    pub(crate) build: String,
+    #[serde(rename = "bundleId")]
+    pub(crate) bundle_id: String,
+    pub(crate) name: String,
+    pub(crate) version: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -544,6 +709,73 @@ pub(crate) struct PreflightVerdictNewestRelease {
     pub(crate) version: String,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ProvisioningApp {
+    #[serde(rename = "bundleId")]
+    pub(crate) bundle_id: String,
+    pub(crate) id: String,
+    pub(crate) name: String,
+    #[serde(rename = "teamId")]
+    pub(crate) team_id: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ProvisioningArtifact {
+    pub(crate) build: String,
+    /// Bundle identifiers of the app extensions embedded in the IPA; null for a build published before the server read extensions.
+    pub(crate) extensions: Option<Vec<String>>,
+    pub(crate) id: String,
+    #[serde(rename = "profileExpiresAt")]
+    pub(crate) profile_expires_at: String,
+    pub(crate) sha256: String,
+    /// How the build was signed. Handle values you do not know.
+    #[serde(rename = "signingMode")]
+    pub(crate) signing_mode: String,
+    pub(crate) size: u64,
+    pub(crate) version: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ProvisioningDevice {
+    pub(crate) id: String,
+    pub(crate) label: String,
+    pub(crate) member: MemberReference,
+    pub(crate) udid: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ProvisioningProfile {
+    #[serde(rename = "bundleId")]
+    pub(crate) bundle_id: String,
+    /// The signed .mobileprovision Apple generated, in base64.
+    pub(crate) content: String,
+    #[serde(rename = "expiresAt")]
+    pub(crate) expires_at: String,
+    /// The profile's name in the developer account: pkg-managed, the signing mode and the bundle identifier.
+    pub(crate) name: String,
+    pub(crate) uuid: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ProvisioningProfileRequest {
+    /// The app's bundle identifier and those of the app extensions embedded in the IPA being re-signed. Each must be the app's identifier or begin with it followed by a period.
+    #[serde(rename = "bundleIds")]
+    pub(crate) bundle_ids: Vec<String>,
+}
+
+/// Fresh pkg-managed profiles for re-signing one build.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ProvisioningProfiles {
+    #[serde(rename = "artifactId")]
+    pub(crate) artifact_id: String,
+    /// The UDIDs every profile lists.
+    pub(crate) devices: Vec<String>,
+    pub(crate) profiles: Vec<ProvisioningProfile>,
+    /// How the build was signed. Handle values you do not know.
+    #[serde(rename = "signingMode")]
+    pub(crate) signing_mode: String,
+}
+
 /// What publication did. Repeating the request returns an equivalent receipt with outcome existing.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct PublicationReceipt {
@@ -611,6 +843,49 @@ pub(crate) struct PublicationRequest {
     pub(crate) expected_current_artifact_id: Option<String>,
     /// Release notes; may be empty. Must explain a compatibility change.
     pub(crate) notes: String,
+}
+
+/// What re-provisioning did. Repeating the request returns an equivalent receipt with outcome existing.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ReprovisionReceipt {
+    pub(crate) app: ProvisioningApp,
+    pub(crate) artifact: ReprovisionReceiptArtifact,
+    pub(crate) devices: ReprovisionReceiptDevices,
+    /// Members told by email that pkg now installs on one of their devices. Re-provisioning never queues new-build notifications.
+    #[serde(rename = "membersEmailed")]
+    pub(crate) members_emailed: u64,
+    /// reprovisioned: this request replaced the artifact's IPA. existing: the artifact already has this IPA; nothing changed. Handle values you do not know.
+    pub(crate) outcome: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ReprovisionReceiptArtifact {
+    pub(crate) build: String,
+    pub(crate) id: String,
+    #[serde(rename = "previousSha256")]
+    pub(crate) previous_sha256: String,
+    #[serde(rename = "profileExpiresAt")]
+    pub(crate) profile_expires_at: String,
+    #[serde(rename = "reprovisionedAt")]
+    pub(crate) reprovisioned_at: String,
+    pub(crate) sha256: String,
+    pub(crate) size: u64,
+    pub(crate) version: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ReprovisionReceiptDevices {
+    /// UDIDs the new profiles list that the replaced ones did not.
+    pub(crate) added: Vec<String>,
+    /// UDIDs the replaced profiles listed that the new ones do not.
+    pub(crate) removed: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ReprovisionRequest {
+    /// The app's current artifact, which the upload replaces in place.
+    #[serde(rename = "artifactId")]
+    pub(crate) artifact_id: String,
 }
 
 /// How many of each kind of credential or record the change revoked or deleted.

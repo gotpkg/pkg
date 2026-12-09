@@ -10,6 +10,7 @@ import {
     type FixtureIpaOptions,
     fixtureEntitlements,
     fixtureIpaEntries,
+    fixtureCertificateSerial,
     fixtureProfile,
 } from "../testing/fixtures/ipa";
 import { fixtureExecutable } from "../testing/fixtures/macho";
@@ -85,6 +86,8 @@ describe("inspectIpa", () => {
                 keychainAccessGroups: [],
                 associatedDomains: [],
             },
+            extensions: [],
+            signingCertificates: [fixtureCertificateSerial],
         });
     });
 

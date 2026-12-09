@@ -4,7 +4,9 @@ import { workersServerContext } from "@gotpkg/server-api/workers";
 import type { ServerConfig, ServerContext } from "@gotpkg/server-core";
 import {
     ConfigError,
+    drainDeviceRegistrations,
     drainNotifications,
+    drainWebhookDeliveries,
     parseServerConfig,
     runMaintenance,
 } from "@gotpkg/server-core";
@@ -94,12 +96,23 @@ export async function serve(request: Request, env: Env, ctx: ExecutionContext): 
     );
 }
 
-/** The cron trigger: deliver queued notifications, then expire and delete what is due. */
+/**
+ * The cron trigger: deliver queued notifications, register devices with Apple (which can queue
+ * webhook events), deliver webhooks, then expire and delete what is due.
+ */
 export async function runScheduled(env: Env): Promise<void> {
     const context = await serverContext(env);
     const delivered = await drainNotifications(context);
+    const registered = await drainDeviceRegistrations(context);
+    const webhooks = await drainWebhookDeliveries(context);
     const maintained = await runMaintenance(context);
     console.log(
-        JSON.stringify({ event: "scheduled", notifications: delivered, maintenance: maintained }),
+        JSON.stringify({
+            event: "scheduled",
+            notifications: delivered,
+            registrations: registered,
+            webhooks,
+            maintenance: maintained,
+        }),
     );
 }

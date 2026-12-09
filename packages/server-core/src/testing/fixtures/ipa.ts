@@ -1,4 +1,4 @@
-import { signedDataEnvelope } from "./cms";
+import { fixtureCertificate, signedDataEnvelope } from "./cms";
 import { fixtureExecutable } from "./macho";
 import { binaryPlist, type FixtureValue, xmlPlist } from "./plist";
 import { buildZip, type FixtureEntry } from "./zip";
@@ -21,7 +21,25 @@ export interface FixtureIpaOptions {
     readonly entitlements?: Record<string, FixtureValue>;
     /** UIDeviceFamily: 1 iPhone, 2 iPad. Default [1]. */
     readonly deviceFamilies?: number[];
+    /** App extensions, each signed with its own profile. Default none. */
+    readonly extensions?: readonly FixtureExtension[];
+    /** Serial numbers (hexadecimal) of the profile's developer certificates. Default one. */
+    readonly certificateSerials?: readonly string[];
 }
+
+/** An app extension; what it leaves out it takes from the app. */
+export interface FixtureExtension {
+    readonly bundleId: string;
+    /** The .appex folder's name. Default the bundle identifier's last component. */
+    readonly name?: string;
+    /** Where in the app it lies. Default PlugIns. */
+    readonly folder?: "PlugIns" | "Extensions";
+    readonly teamId?: string;
+    readonly devices?: string[];
+    readonly profileExpiresAt?: Date;
+}
+
+export const fixtureCertificateSerial = "9A1B2C3D4E5F6071";
 
 const year = 365 * 24 * 60 * 60 * 1000;
 
@@ -35,19 +53,57 @@ export function buildFixtureIpa(options: FixtureIpaOptions): Uint8Array {
 
 /** The entries of {@link buildFixtureIpa}, for tests that alter or add some. */
 export function fixtureIpaEntries(options: FixtureIpaOptions): FixtureEntry[] {
+    const resolved = {
+        ...options,
+        profileExpiresAt: options.profileExpiresAt ?? new Date(Date.now() + year),
+    };
     const app = `Payload/${options.name}.app/`;
-    const executable = executableName(options.name);
     return [
         { name: "Payload/" },
-        { name: app },
-        { name: `${app}Info.plist`, data: fixtureInfoPlist(options) },
-        { name: `${app}embedded.mobileprovision`, data: fixtureProfile(options) },
+        ...bundleEntries(app, resolved, fixtureInfoPlist(resolved)),
+        { name: `${app}_CodeSignature/CodeResources`, data: xmlPlist({ files: {} }) },
+        ...(options.extensions ?? []).flatMap(extension =>
+            extensionEntries(app, resolved, extension),
+        ),
+    ];
+}
+
+function bundleEntries(folder: string, options: FixtureIpaOptions, info: Uint8Array) {
+    return [
+        { name: folder },
+        { name: `${folder}Info.plist`, data: info },
+        { name: `${folder}embedded.mobileprovision`, data: fixtureProfile(options) },
         {
-            name: `${app}${executable}`,
+            name: `${folder}${executableName(options.name)}`,
             data: fixtureExecutable({ entitlements: xmlPlist(fixtureEntitlements(options)) }),
         },
-        { name: `${app}_CodeSignature/CodeResources`, data: xmlPlist({ files: {} }) },
     ];
+}
+
+function extensionEntries(
+    app: string,
+    options: FixtureIpaOptions,
+    extension: FixtureExtension,
+): FixtureEntry[] {
+    const name = extension.name ?? extension.bundleId.split(".").at(-1) ?? "Extension";
+    const signed: FixtureIpaOptions = {
+        ...options,
+        name,
+        bundleId: extension.bundleId,
+        teamId: extension.teamId ?? options.teamId,
+        devices: extension.devices ?? options.devices,
+        profileExpiresAt: extension.profileExpiresAt ?? options.profileExpiresAt,
+        entitlements: {},
+    };
+    const info = binaryPlist({
+        CFBundleIdentifier: extension.bundleId,
+        CFBundleExecutable: executableName(name),
+        CFBundlePackageType: "XPC!",
+        CFBundleShortVersionString: options.version,
+        CFBundleVersion: options.build,
+        NSExtension: { NSExtensionPointIdentifier: "com.apple.usernotifications.service" },
+    });
+    return bundleEntries(`${app}${extension.folder ?? "PlugIns"}/${name}.appex/`, signed, info);
 }
 
 export function executableName(name: string): string {
@@ -93,7 +149,9 @@ export function fixtureProfile(
         ApplicationIdentifierPrefix: [options.teamId],
         CreationDate: new Date(expiresAt.getTime() - year),
         Platform: ["iOS"],
-        DeveloperCertificates: [new Uint8Array(16)],
+        DeveloperCertificates: (options.certificateSerials ?? [fixtureCertificateSerial]).map(
+            fixtureCertificate,
+        ),
         Entitlements: {
             "application-identifier": `${options.teamId}.${options.bundleId}`,
             "com.apple.developer.team-identifier": options.teamId,

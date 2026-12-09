@@ -7,6 +7,7 @@ import { ServerError } from "../errors";
 import { enqueuePublication, queuedRecipients } from "../notifications/enqueue";
 import { commit, guard } from "../persistence/atomic";
 import { type Publisher, publisherActor } from "../publishing/publisher";
+import { emailPkgReady } from "../reprovisioning/pkg-ready";
 import { newId } from "../tokens";
 import type { UploadRow } from "../uploads/records";
 import { discardUploadBytes } from "../uploads/uploads";
@@ -128,6 +129,10 @@ export async function publishNew(
     if (upload.artworkKey && decision.app?.artworkKey)
         await context.storage.delete(decision.app.artworkKey);
     const recipients = await queuedRecipients(context, artifactId);
+    await emailPkgReady(context, {
+        ...inspection,
+        extensions: inspection.extensions ?? null,
+    });
     return receiptFor(context, artifactId, { published: true, recipients });
 }
 
@@ -156,6 +161,8 @@ function artifactValues(
         compatibility: inspection.compatibility,
         compatibilityChanges: decision.assessment.compatibilityChanges,
         provisionedDevices: inspection.provisionedDevices,
+        extensions: inspection.extensions ?? null,
+        signingCertificates: inspection.signingCertificates ?? null,
         notes: input.notes,
         storageKey: upload.storageKey,
         publishedAt: ids.now,

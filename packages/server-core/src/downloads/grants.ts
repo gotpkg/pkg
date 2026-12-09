@@ -1,4 +1,5 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { artifactState, type ArtifactRow } from "../catalog/artifacts";
 import type { ActiveMember, ServerContext } from "../context";
@@ -35,7 +36,9 @@ export function refuseUnavailable(artifact: ArtifactRow, now: Date): void {
 
 /**
  * A short-lived capability to download one artifact, and the record that the member asked to
- * install it. Only the token's hash is stored.
+ * install it. Only the token's hash is stored. The grant pins the IPA the artifact has when the
+ * grant is written, read inside that write, so re-provisioning never switches its bytes and
+ * never leaves it pinning an IPA already replaced.
  */
 export async function grantStatements(
     context: ServerContext,
@@ -46,6 +49,8 @@ export async function grantStatements(
     },
 ): Promise<{ grant: InstallationGrant; statements: AtomicStatement[] }> {
     const { db } = context.persistence;
+    const current = (column: SQLiteColumn) =>
+        sql`(select ${column} from ${artifacts} where ${artifacts.id} = ${grant.artifact.id})`;
     const token = newSecret(context.random);
     const now = context.clock.now();
     const expiresAt = new Date(now.getTime() + context.config.limits.grantLifetimeMs);
@@ -62,6 +67,9 @@ export async function grantStatements(
                 tokenHash: await hashSecret(context.sha256, token),
                 artifactId: grant.artifact.id,
                 memberId: grant.memberId,
+                storageKey: current(artifacts.storageKey),
+                sha256: current(artifacts.sha256),
+                size: current(artifacts.size),
                 createdAt: now,
                 expiresAt,
             }),

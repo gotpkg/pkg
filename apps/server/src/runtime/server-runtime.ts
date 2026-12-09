@@ -3,17 +3,21 @@ import { join } from "node:path";
 
 import {
     authRevocation,
+    configuredAppleDeveloper,
     createServerApp,
+    fetchWebhookTransport,
     resendEmailSender,
     type ServerAppOptions,
 } from "@gotpkg/server-api";
 import type {
+    AppleDeveloper,
     ArtifactStorage,
     Clock,
     EmailSender,
     NotificationDelivery,
     ServerConfig,
     ServerContext,
+    WebhookTransport,
 } from "@gotpkg/server-core";
 
 import { createApnsSender } from "../apns/sender";
@@ -30,6 +34,9 @@ export interface ServerContextOptions {
     clock?: Clock;
     email?: EmailSender;
     notifications?: NotificationDelivery;
+    /** Replaces App Store Connect, or its absence (null). */
+    apple?: AppleDeveloper | null;
+    webhooks?: WebhookTransport;
 }
 
 export interface ServerRuntimeOptions extends ServerContextOptions {
@@ -77,6 +84,8 @@ export function openServerContext(
             email: options.email ?? emailSender(config),
             notifications: options.notifications ?? apns,
             authRevocation: authRevocation(sqlite.persistence),
+            apple: options.apple === undefined ? configuredAppleDeveloper(config) : options.apple,
+            webhooks: options.webhooks ?? fetchWebhookTransport(),
         },
         async close() {
             await apns?.close();

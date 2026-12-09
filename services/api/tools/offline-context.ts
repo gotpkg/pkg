@@ -40,5 +40,7 @@ export function offlineServerContext(): ServerContext {
         email: { send: () => unused("email") },
         notifications: null,
         authRevocation: authRevocation(persistence),
+        apple: null,
+        webhooks: refusing("webhooks"),
     };
 }

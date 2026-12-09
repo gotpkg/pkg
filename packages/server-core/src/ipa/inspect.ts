@@ -1,12 +1,13 @@
 import type { ServerLimits } from "../config/limits";
 import { ServerError } from "../errors";
-import { isDict, parsePlist, PlistError, type PlistDict, stringAt } from "../plist/plist";
-import { signedContent } from "./cms";
+import { isDict, type PlistDict, stringAt } from "../plist/plist";
 import { compatibilityOf } from "./compatibility";
+import { readExtensions } from "./extensions";
 import { readAppInfo } from "./info-plist";
 import type { InspectedIpa } from "./inspection";
 import { iosSimulatorPlatform, readCodeSignature } from "./macho";
-import { profileCovers, type ProvisioningProfile, readProfile } from "./profile";
+import { parseOrRefuse, readProfileEntry, refuseExpired } from "./metadata";
+import { profileCovers, type ProvisioningProfile } from "./profile";
 import { type RangeSource, readCentralDirectory, type ZipEntry } from "./zip";
 import { asArchiveError, openEntry, readEntry } from "./zip-entry";
 
@@ -20,8 +21,9 @@ export type InspectionLimits = Pick<
 
 /**
  * Reads what an IPA really is from its own Info.plist, embedded provisioning profile and the main
- * executable's code signature, through ranged reads that touch only those entries. These are
- * structural checks; they do not replace Apple's signature and entitlement validation.
+ * executable's code signature, and from each app extension's Info.plist and profile, through
+ * ranged reads that touch only those entries. These are structural checks; they do not replace
+ * Apple's signature and entitlement validation.
  */
 export async function inspectIpa(
     source: RangeSource,
@@ -38,7 +40,10 @@ export async function inspectIpa(
     const infoEntry = entry("Info.plist");
     if (!infoEntry) throw new ServerError("ipa.metadata-invalid", "The app has no Info.plist.");
     const info = readAppInfo(
-        await readPlist(source, infoEntry, limits.ipaMetadataMaxBytes, "Info.plist"),
+        parseOrRefuse(
+            await readEntry(source, infoEntry, limits.ipaMetadataMaxBytes),
+            "The app's Info.plist",
+        ),
     );
     if (info.builtForSimulator) throw simulator();
     const profileEntry = entry("embedded.mobileprovision");
@@ -48,24 +53,14 @@ export async function inspectIpa(
             "The app has no embedded provisioning profile, so it is not signed for devices.",
         );
     }
-    const profileBytes = await readEntry(source, profileEntry, limits.ipaMetadataMaxBytes);
-    const profile = readProfile(
-        parseOrRefuse(signedContent(profileBytes), "The provisioning profile"),
-    );
+    const profile = await readProfileEntry(source, profileEntry, limits.ipaMetadataMaxBytes);
     const executableEntry = entry(info.executable);
     if (!executableEntry)
         throw new ServerError("ipa.metadata-invalid", "The app's executable is missing.");
     const entitlements = await signedEntitlements(source, executableEntry, limits);
-    if (profile.expiresAt <= now) {
-        throw new ServerError(
-            "ipa.profile-expired",
-            `The provisioning profile expired on ${profile.expiresAt.toISOString()}.`,
-            {
-                facts: { profileExpiresAt: profile.expiresAt.toISOString() },
-            },
-        );
-    }
+    refuseExpired(profile, now, "The app's");
     checkIdentity(info.bundleId, profile, entitlements);
+    const app = { directory: appDirectory, teamId: profile.teamId };
     return {
         teamId: profile.teamId,
         bundleId: info.bundleId,
@@ -78,6 +73,8 @@ export async function inspectIpa(
         profileExpiresAt: profile.expiresAt,
         provisionedDevices: profile.devices,
         compatibility: compatibilityOf(entitlements, profile.signingMode),
+        extensions: await readExtensions(source, entries, app, limits, now),
+        signingCertificates: profile.certificates,
     };
 }
 
@@ -97,27 +94,6 @@ function singleApp(entries: readonly ZipEntry[]): string {
         );
     }
     return [...apps][0] ?? "";
-}
-
-async function readPlist(source: RangeSource, entry: ZipEntry, maxBytes: number, label: string) {
-    return parseOrRefuse(await readEntry(source, entry, maxBytes), `The app's ${label}`);
-}
-
-function parseOrRefuse(bytes: Uint8Array, label: string) {
-    try {
-        return parsePlist(bytes);
-    } catch (error) {
-        if (error instanceof PlistError) {
-            throw new ServerError(
-                "ipa.metadata-invalid",
-                `${label} is not a valid property list.`,
-                {
-                    cause: error,
-                },
-            );
-        }
-        throw error;
-    }
 }
 
 async function signedEntitlements(

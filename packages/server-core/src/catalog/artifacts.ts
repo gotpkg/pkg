@@ -29,6 +29,8 @@ export interface Artifact {
     readonly compatibilityChanges: CompatibilityChange[];
     /** The profile's device identifiers; administrators only, null for everyone else. */
     readonly provisionedDevices: string[] | null;
+    /** When re-provisioning last replaced the IPA; null when it never did. */
+    readonly reprovisionedAt: Date | null;
 }
 
 export function artifactState(
@@ -66,5 +68,6 @@ export function presentArtifact(
         compatibility: row.compatibility,
         compatibilityChanges: row.compatibilityChanges,
         provisionedDevices: context.viewer.role === "administrator" ? row.provisionedDevices : null,
+        reprovisionedAt: row.reprovisionedAt,
     };
 }

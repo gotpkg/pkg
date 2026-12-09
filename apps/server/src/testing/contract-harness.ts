@@ -8,9 +8,11 @@ import { fileURLToPath } from "node:url";
 import type { ContractHarness, HarnessFactory } from "@gotpkg/server-api/contract";
 import { parseServerConfig } from "@gotpkg/server-core";
 import {
+    FakeAppleDeveloper,
     ManualClock,
     RecordingEmailSender,
     ScriptedNotificationDelivery,
+    ScriptedWebhookTransport,
 } from "@gotpkg/server-core/testing";
 
 import { openServerRuntime } from "../runtime/server-runtime";
@@ -43,11 +45,15 @@ export function nodeHarnessFactory(
         const clock = new ManualClock(setup.now);
         const email = new RecordingEmailSender();
         const notifications = new ScriptedNotificationDelivery();
+        const apple = new FakeAppleDeveloper();
+        const webhooks = new ScriptedWebhookTransport();
         const runtime = openServerRuntime(config, {
             migrations,
             clock,
             email,
             notifications,
+            apple: setup.appleConfigured ? apple : null,
+            webhooks,
             updateRateLimit: setup.updateRateLimit,
         });
         const server = await serveRuntime(runtime, {
@@ -61,6 +67,8 @@ export function nodeHarnessFactory(
             clock,
             email,
             notifications,
+            apple,
+            webhooks,
             fetch: request => forward(request, server.url),
             async dispose() {
                 await server.stop();

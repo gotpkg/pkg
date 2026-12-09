@@ -15,6 +15,10 @@ export const allowList = sqliteTable(
         memberId: text("member_id")
             .unique()
             .references(() => user.id),
+        /** The member said their iPhone is already registered, so the home page skips enrollment. */
+        deviceEnrollmentSkipped: integer("device_enrollment_skipped", { mode: "boolean" })
+            .notNull()
+            .default(false),
         addedAt: timestamp("added_at").notNull(),
         updatedAt: timestamp("updated_at").notNull(),
     },

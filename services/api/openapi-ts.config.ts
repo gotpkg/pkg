@@ -18,6 +18,7 @@ export default defineConfig({
                     "PUT /me/image",
                     "PUT /uploads/{uploadId}/parts/{partNumber}",
                     "PUT /uploads/{uploadId}/artwork",
+                    "POST /device-enrollments/responses",
                     "GET /dl/{token}/manifest.plist",
                     "HEAD /dl/{token}/manifest.plist",
                     "GET /dl/{token}/app.ipa",

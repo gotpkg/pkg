@@ -1,7 +1,7 @@
-import { and, eq, inArray, isNull, lte, notExists, type SQL } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lte, notExists, type SQL, sql } from "drizzle-orm";
 
 import type { ServerContext } from "./context";
-import { artifacts, uploads } from "./db/catalog";
+import { apps, artifacts, uploads } from "./db/catalog";
 import { grants, updateCredentials } from "./db/delivery";
 import { pruneLaunchReports } from "./installations/installations";
 import { discardUploadBytes } from "./uploads/uploads";
@@ -19,9 +19,10 @@ export interface MaintenanceSummary {
 
 /**
  * Periodic cleanup, safe to repeat and to run concurrently: expires abandoned uploads, deletes the
- * private bytes of every finished upload no artifact uses until storage confirms it (never an
- * object an artifact uses), and deletes expired grants, expired update credentials and launch
- * reports past retention.
+ * private bytes of every finished upload no artifact uses and no unexpired grant pins until storage
+ * confirms it (never an object an artifact uses, so an IPA re-provisioning replaced lives until
+ * the last grant issued for it expires), and deletes expired grants, expired update credentials
+ * and launch reports past retention.
  */
 export async function runMaintenance(context: ServerContext): Promise<MaintenanceSummary> {
     const { db } = context.persistence;
@@ -32,13 +33,19 @@ export async function runMaintenance(context: ServerContext): Promise<Maintenanc
             .from(artifacts)
             .where(eq(artifacts.storageKey, uploads.storageKey)),
     );
+    const unpinned = notExists(
+        db
+            .select({ tokenHash: grants.tokenHash })
+            .from(grants)
+            .where(and(eq(grants.storageKey, uploads.storageKey), gt(grants.expiresAt, now))),
+    );
     // Marking first fences publication; the bytes go below, and again on later runs if needed.
     const expired = await db
         .update(uploads)
         .set({ state: "expired" })
         .where(and(eq(uploads.state, "staged"), lte(uploads.expiresAt, now), unused))
         .returning({ id: uploads.id });
-    const discards = await discardFinishedUploads(context, unused);
+    const discards = await discardFinishedUploads(context, [unused, unpinned]);
     const expiredGrants = await db
         .delete(grants)
         .where(lte(grants.expiresAt, now))
@@ -56,25 +63,37 @@ export async function runMaintenance(context: ServerContext): Promise<Maintenanc
     };
 }
 
-/** One storage failure leaves that upload for the next run and does not stop the others. */
+/**
+ * One storage failure leaves that upload for the next run and does not stop the others. Artwork
+ * the upload brought stays while its app shows it.
+ */
 async function discardFinishedUploads(
     context: ServerContext,
-    unused: SQL,
+    unreferenced: readonly SQL[],
 ): Promise<{ discardedUploads: number; discardFailures: number }> {
     const pending = await context.persistence.db
-        .select()
+        .select({
+            upload: uploads,
+            artworkShown:
+                sql<boolean>`exists (select 1 from ${apps} where ${apps.artworkKey} = ${uploads.artworkKey})`.mapWith(
+                    Boolean,
+                ),
+        })
         .from(uploads)
         .where(
             and(
                 inArray(uploads.state, ["expired", "aborted", "published"]),
                 isNull(uploads.bytesDiscardedAt),
-                unused,
+                ...unreferenced,
             ),
         );
     let discardFailures = 0;
-    for (const upload of pending) {
+    for (const { upload, artworkShown } of pending) {
         try {
-            await discardUploadBytes(context, upload);
+            await discardUploadBytes(
+                context,
+                artworkShown ? { ...upload, artworkKey: null } : upload,
+            );
         } catch {
             discardFailures++;
         }

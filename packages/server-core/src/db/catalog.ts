@@ -67,11 +67,17 @@ export const artifacts = sqliteTable(
         provisionedDevices: text("provisioned_devices", { mode: "json" })
             .$type<string[]>()
             .notNull(),
+        /** The app extensions' bundle IDs and profiles; null for builds published before they were read. */
+        extensions: text("extensions", { mode: "json" }).$type<ExtensionProfile[]>(),
+        /** Serial numbers (uppercase hex) of the certificates the app's profile allows; null before they were read. */
+        signingCertificates: text("signing_certificates", { mode: "json" }).$type<string[]>(),
         notes: text("notes").notNull(),
+        /** Changes when re-provisioning replaces the IPA. */
         storageKey: text("storage_key").notNull().unique(),
         publishedAt: timestamp("published_at").notNull(),
         publishedBy: text("published_by").notNull(),
         withdrawnAt: timestamp("withdrawn_at"),
+        reprovisionedAt: timestamp("reprovisioned_at"),
     },
     table => [
         unique("artifacts_release_unique").on(table.appId, table.versionKey, table.buildKey),
@@ -148,4 +154,14 @@ export interface StoredInspection {
     readonly profileExpiresAt: string;
     readonly provisionedDevices: string[];
     readonly compatibility: Compatibility;
+    /** Absent in inspections stored before extensions were read. */
+    readonly extensions?: ExtensionProfile[];
+    readonly signingCertificates?: string[];
+}
+
+/** An embedded app extension and the devices its own provisioning profile lists. */
+export interface ExtensionProfile {
+    readonly bundleId: string;
+    readonly provisionedDevices: string[];
+    readonly profileExpiresAt: string;
 }

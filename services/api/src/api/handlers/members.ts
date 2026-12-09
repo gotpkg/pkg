@@ -8,6 +8,7 @@ import {
     removeMember,
     removeProfileImage,
     renameMember,
+    setDeviceEnrollmentSkipped,
 } from "@gotpkg/server-core";
 
 import type { ApiEnv } from "../env";
@@ -38,9 +39,12 @@ export function memberHandlers(
 
         async updateMe(c) {
             const { memberId } = memberOf(c);
-            const { name } = c.req.valid("json");
+            const { name, deviceEnrollmentSkipped } = c.req.valid("json");
             if (name !== undefined) {
                 await renameMember(context, memberId, name);
+            }
+            if (deviceEnrollmentSkipped !== undefined) {
+                await setDeviceEnrollmentSkipped(context, memberId, deviceEnrollmentSkipped);
             }
             return c.json(await me(context, memberId), 200);
         },

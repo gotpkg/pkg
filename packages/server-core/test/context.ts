@@ -11,7 +11,9 @@ import {
     RecordingEmailSender,
     ScriptedNotificationDelivery,
 } from "../src/testing/adapters";
+import { FakeAppleDeveloper } from "../src/testing/apple";
 import { MemoryArtifactStorage } from "../src/testing/memory-storage";
+import { ScriptedWebhookTransport } from "../src/testing/webhooks";
 import { memoryPersistence } from "./database";
 
 export const testNow = new Date("2026-12-08T12:00:00.000Z");
@@ -34,6 +36,9 @@ export interface TestContext extends ServerContext {
     readonly clock: ManualClock;
     readonly email: RecordingEmailSender;
     readonly notifications: ScriptedNotificationDelivery;
+    /** An App Store Connect team; replace the context's `apple` with null for a server without one. */
+    readonly apple: FakeAppleDeveloper;
+    readonly webhooks: ScriptedWebhookTransport;
 }
 
 /** A server on an in-memory database with test doubles for every port. */
@@ -52,6 +57,8 @@ export async function testContext(
         email: new RecordingEmailSender(),
         notifications: new ScriptedNotificationDelivery(),
         authRevocation: betterAuthRevocation(persistence.db),
+        apple: new FakeAppleDeveloper(),
+        webhooks: new ScriptedWebhookTransport(),
     };
 }
 

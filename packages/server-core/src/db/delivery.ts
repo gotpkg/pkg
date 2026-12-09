@@ -24,6 +24,13 @@ export const grants = sqliteTable(
         memberId: text("member_id")
             .notNull()
             .references(() => user.id),
+        /**
+         * The IPA the artifact had when the grant was issued, which the grant keeps serving after
+         * re-provisioning; null for grants issued before grants recorded it.
+         */
+        storageKey: text("storage_key"),
+        sha256: text("sha256"),
+        size: integer("size"),
         createdAt: timestamp("created_at").notNull(),
         expiresAt: timestamp("expires_at").notNull(),
     },

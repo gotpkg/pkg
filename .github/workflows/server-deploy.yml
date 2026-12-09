@@ -15,7 +15,10 @@
 # PKG_SERVER_EMAIL_FROM, PKG_SERVER_APNS_KEY_ID, PKG_SERVER_APNS_TEAM_ID and, optionally,
 # PKG_SERVER_WORKER_NAME. The Worker sends email through Cloudflare Email Service from
 # PKG_SERVER_EMAIL_FROM's address, whose domain is onboarded to Email Service in the same account;
-# it needs no email secret.
+# it needs no email secret. Optionally, the variables PKG_SERVER_APP_STORE_CONNECT_ISSUER_ID,
+# PKG_SERVER_APP_STORE_CONNECT_KEY_ID, PKG_SERVER_PROFILE_SIGNING_CERTIFICATE and
+# PKG_SERVER_DEVICE_LIMIT and the secrets PKG_SERVER_APP_STORE_CONNECT_PRIVATE_KEY and
+# PKG_SERVER_PROFILE_SIGNING_KEY turn on device registration and signed enrollment profiles.
 
 name: Deploy the server
 
@@ -140,6 +143,12 @@ jobs:
                   PKG_SERVER_APNS_KEY_ID: ${{ vars.PKG_SERVER_APNS_KEY_ID }}
                   PKG_SERVER_APNS_TEAM_ID: ${{ vars.PKG_SERVER_APNS_TEAM_ID }}
                   PKG_SERVER_APNS_PRIVATE_KEY: ${{ secrets.PKG_SERVER_APNS_PRIVATE_KEY }}
+                  PKG_SERVER_APP_STORE_CONNECT_ISSUER_ID: ${{ vars.PKG_SERVER_APP_STORE_CONNECT_ISSUER_ID }}
+                  PKG_SERVER_APP_STORE_CONNECT_KEY_ID: ${{ vars.PKG_SERVER_APP_STORE_CONNECT_KEY_ID }}
+                  PKG_SERVER_APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.PKG_SERVER_APP_STORE_CONNECT_PRIVATE_KEY }}
+                  PKG_SERVER_PROFILE_SIGNING_CERTIFICATE: ${{ vars.PKG_SERVER_PROFILE_SIGNING_CERTIFICATE }}
+                  PKG_SERVER_PROFILE_SIGNING_KEY: ${{ secrets.PKG_SERVER_PROFILE_SIGNING_KEY }}
+                  PKG_SERVER_DEVICE_LIMIT: ${{ vars.PKG_SERVER_DEVICE_LIMIT }}
                   COMMIT: ${{ needs.changes.outputs.sha }}
               run: |
                   varlock run --path ../.. --filter 'CLOUDFLARE_*,PKG_SERVER_*' -- \

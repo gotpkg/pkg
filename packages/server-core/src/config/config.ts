@@ -23,6 +23,8 @@ export interface PublicServerConfig {
     readonly storage: StorageKind;
     readonly protocolVersions: readonly number[];
     readonly updateProtocolVersions: readonly number[];
+    /** How many devices each member may enroll. */
+    readonly deviceLimit: number;
 }
 
 export interface PrivateServerConfig {
@@ -39,6 +41,20 @@ export interface PrivateServerConfig {
     readonly apns: {
         readonly keyId: string;
         readonly teamId: string;
+        readonly privateKey: string;
+    } | null;
+    /** The App Store Connect API key that registers devices and generates profiles; null without one. */
+    readonly appStoreConnect: {
+        readonly issuerId: string;
+        readonly keyId: string;
+        /** PEM (PKCS #8) of the .p8 file. */
+        readonly privateKey: string;
+    } | null;
+    /** What signs enrollment profiles; null to serve them unsigned. */
+    readonly profileSigning: {
+        /** PEM certificates, the signing certificate first. */
+        readonly certificateChain: string;
+        /** PEM (PKCS #8). */
         readonly privateKey: string;
     } | null;
     readonly s3: {
@@ -124,6 +140,10 @@ function buildConfig(
             storage: (environment.PKG_SERVER_STORAGE ?? defaultStorage) as StorageKind,
             protocolVersions: [1],
             updateProtocolVersions: [1],
+            deviceLimit:
+                environment.PKG_SERVER_DEVICE_LIMIT === undefined
+                    ? 5
+                    : Number(environment.PKG_SERVER_DEVICE_LIMIT),
         },
         private: {
             authSecret: environment.PKG_SERVER_AUTH_SECRET,
@@ -142,8 +162,22 @@ function buildConfig(
                     : {
                           keyId: value("PKG_SERVER_APNS_KEY_ID"),
                           teamId: value("PKG_SERVER_APNS_TEAM_ID"),
-                          // Single-line environments carry the PEM's newlines as `\n`.
-                          privateKey: value("PKG_SERVER_APNS_PRIVATE_KEY").replaceAll("\\n", "\n"),
+                          privateKey: pem(value("PKG_SERVER_APNS_PRIVATE_KEY")),
+                      },
+            appStoreConnect:
+                environment.PKG_SERVER_APP_STORE_CONNECT_KEY_ID === undefined
+                    ? null
+                    : {
+                          issuerId: value("PKG_SERVER_APP_STORE_CONNECT_ISSUER_ID"),
+                          keyId: value("PKG_SERVER_APP_STORE_CONNECT_KEY_ID"),
+                          privateKey: pem(value("PKG_SERVER_APP_STORE_CONNECT_PRIVATE_KEY")),
+                      },
+            profileSigning:
+                environment.PKG_SERVER_PROFILE_SIGNING_KEY === undefined
+                    ? null
+                    : {
+                          certificateChain: pem(value("PKG_SERVER_PROFILE_SIGNING_CERTIFICATE")),
+                          privateKey: pem(value("PKG_SERVER_PROFILE_SIGNING_KEY")),
                       },
             s3:
                 environment.PKG_SERVER_STORAGE === "s3"
@@ -166,4 +200,9 @@ function buildConfig(
                 : null,
         limits,
     };
+}
+
+/** Single-line environments carry a PEM's newlines as `\n`. */
+function pem(value: string): string {
+    return value.replaceAll("\\n", "\n");
 }

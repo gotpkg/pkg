@@ -50,6 +50,17 @@ export const environmentSchema = z.object({
     PKG_SERVER_APNS_KEY_ID: optional,
     PKG_SERVER_APNS_TEAM_ID: optional,
     PKG_SERVER_APNS_PRIVATE_KEY: optional,
+    PKG_SERVER_APP_STORE_CONNECT_ISSUER_ID: optional,
+    PKG_SERVER_APP_STORE_CONNECT_KEY_ID: optional,
+    PKG_SERVER_APP_STORE_CONNECT_PRIVATE_KEY: optional,
+    PKG_SERVER_PROFILE_SIGNING_CERTIFICATE: optional,
+    PKG_SERVER_PROFILE_SIGNING_KEY: optional,
+    PKG_SERVER_DEVICE_LIMIT: optional.refine(
+        value =>
+            value === undefined ||
+            (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 100),
+        { error: "Use a whole number from 1 to 100." },
+    ),
     PKG_SERVER_S3_ENDPOINT: optional,
     PKG_SERVER_S3_BUCKET: optional,
     PKG_SERVER_S3_REGION: optional,
@@ -73,6 +84,21 @@ export function crossFieldIssues(environment: Environment, runtime: Runtime): Co
             false,
         ),
         ...apnsIssues(environment),
+        ...groupIssues(
+            environment,
+            [
+                "PKG_SERVER_APP_STORE_CONNECT_ISSUER_ID",
+                "PKG_SERVER_APP_STORE_CONNECT_KEY_ID",
+                "PKG_SERVER_APP_STORE_CONNECT_PRIVATE_KEY",
+            ],
+            false,
+        ),
+        ...groupIssues(
+            environment,
+            ["PKG_SERVER_PROFILE_SIGNING_CERTIFICATE", "PKG_SERVER_PROFILE_SIGNING_KEY"],
+            false,
+        ),
+        ...pemIssues(environment),
         ...nodeIssues(environment, runtime),
     ];
 }
@@ -152,6 +178,25 @@ function apnsIssues(environment: Environment): ConfigIssue[] {
         });
     }
     return issues;
+}
+
+const pemMarkers = [
+    ["PKG_SERVER_APP_STORE_CONNECT_PRIVATE_KEY", "-----BEGIN PRIVATE KEY-----", ".p8 key file"],
+    [
+        "PKG_SERVER_PROFILE_SIGNING_CERTIFICATE",
+        "-----BEGIN CERTIFICATE-----",
+        "PEM certificate chain",
+    ],
+    ["PKG_SERVER_PROFILE_SIGNING_KEY", "-----BEGIN PRIVATE KEY-----", "PEM (PKCS #8) private key"],
+] as const;
+
+function pemIssues(environment: Environment): ConfigIssue[] {
+    return pemMarkers.flatMap(([variable, marker, what]) => {
+        const value = environment[variable];
+        return value === undefined || value.includes(marker)
+            ? []
+            : [{ variable, message: `Use the contents of the ${what}, starting ${marker}.` }];
+    });
 }
 
 function nodeIssues(environment: Environment, runtime: Runtime): ConfigIssue[] {

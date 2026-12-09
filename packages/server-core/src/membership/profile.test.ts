@@ -10,6 +10,7 @@ import {
     readProfileImage,
     removeProfileImage,
     renameMember,
+    setDeviceEnrollmentSkipped,
     setProfileImage,
 } from "./profile";
 import { removeMember } from "./removal";
@@ -31,6 +32,24 @@ describe("member profiles", () => {
         expect(initialsOf("Ada Lovelace")).toBe("AL");
         expect(initialsOf("ada")).toBe("A");
         expect(initialsOf("Ada King Lovelace")).toBe("AL");
+    });
+
+    it("remembers whether the member said their iPhone is already registered", async () => {
+        const context = await testContext();
+        const member = await seedMember(context, "member@example.com");
+        expect((await getMemberProfile(context, member.memberId))?.deviceEnrollmentSkipped).toBe(
+            false,
+        );
+
+        const skipped = await setDeviceEnrollmentSkipped(context, member.memberId, true);
+
+        expect(skipped.deviceEnrollmentSkipped).toBe(true);
+        expect(skipped.name).toBe(member.name);
+        const offered = await setDeviceEnrollmentSkipped(context, member.memberId, false);
+        expect(offered.deviceEnrollmentSkipped).toBe(false);
+        await expect(
+            setDeviceEnrollmentSkipped(context, "mem_unknown", true),
+        ).rejects.toMatchObject({ code: "member.not-found" });
     });
 
     it("stores an image without its metadata, replaces it, and removes it", async () => {

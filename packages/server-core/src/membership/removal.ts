@@ -1,4 +1,4 @@
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq, gt, isNull } from "drizzle-orm";
 
 import { auditStatement } from "../audit";
 import type { ActiveMember, ServerContext } from "../context";
@@ -12,6 +12,7 @@ import {
     updateCredentials,
 } from "../db/delivery";
 import { allowList, invitations, profileImages } from "../db/membership";
+import { deviceEnrollments, devices } from "../db/provisioning";
 import { ServerError } from "../errors";
 import { commit } from "../persistence/atomic";
 import type { AtomicStatement } from "../ports";
@@ -46,7 +47,8 @@ const nothingRevoked: RevocationCounts = {
  * Removes an address. Without an account, it leaves the allow list and its invitation stops
  * working. An account is disabled and, in the same atomic unit, loses its sessions, OAuth tokens,
  * update credentials, download grants, push subscriptions, pending notifications, launch reports,
- * installation records and profile image. The last active administrator cannot be removed.
+ * installation records, profile image, enrolled devices and unfinished device enrollments. The last
+ * active administrator cannot be removed.
  */
 export async function removeMember(
     context: ServerContext,
@@ -134,6 +136,20 @@ function revocationStatements(
         db.delete(installationRequests).where(eq(installationRequests.memberId, memberId)),
         db.delete(clientInstallations).where(eq(clientInstallations.memberId, memberId)),
         db.delete(profileImages).where(eq(profileImages.memberId, memberId)),
+        db
+            .update(devices)
+            .set({ removedAt: now, updatedAt: now })
+            .where(and(eq(devices.memberId, memberId), isNull(devices.removedAt))),
+        db
+            .update(deviceEnrollments)
+            .set({ expiresAt: now })
+            .where(
+                and(
+                    eq(deviceEnrollments.memberId, memberId),
+                    isNull(deviceEnrollments.completedAt),
+                    gt(deviceEnrollments.expiresAt, now),
+                ),
+            ),
     ];
 }
 

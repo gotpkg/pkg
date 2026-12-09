@@ -16,6 +16,7 @@ export function presentArtifact(artifact: Artifact): WireArtifact {
         profileExpiresAt: artifact.profileExpiresAt.toISOString(),
         publishedAt: artifact.publishedAt.toISOString(),
         withdrawnAt: artifact.withdrawnAt?.toISOString() ?? null,
+        reprovisionedAt: artifact.reprovisionedAt?.toISOString() ?? null,
     };
 }
 
