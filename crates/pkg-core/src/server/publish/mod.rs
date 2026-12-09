@@ -20,6 +20,7 @@ use self::project::Project;
 use self::xcode::{Tools, Verification};
 use crate::server::api::PublicationRequest;
 use crate::server::catalog::ReleaseNumbers;
+use crate::server::groups::{self, GroupReference};
 use crate::server::ipa::{self, Ipa};
 use crate::server::oauth::now_seconds;
 use crate::server::session::Session;
@@ -53,6 +54,7 @@ impl Client {
             notes,
             expect_current,
             allow_compatibility_changes,
+            groups,
             mode,
         } = request;
         let mut run = Run {
@@ -60,6 +62,8 @@ impl Client {
             notes,
             expect_current,
             allow_compatibility_changes,
+            requested_groups: groups,
+            groups: None,
             dry_run: mode.is_dry_run(),
             warnings: Vec::new(),
             observed_current: None,
@@ -78,6 +82,10 @@ struct Run<'a> {
     notes: String,
     expect_current: Option<ExpectedCurrent>,
     allow_compatibility_changes: bool,
+    /// The groups a new app is to get, by ID or name, as requested.
+    requested_groups: Vec<String>,
+    /// The groups a new app is to get, once read from the server; `None` without any.
+    groups: Option<Vec<GroupReference>>,
     dry_run: bool,
     warnings: Vec<String>,
     /// The current build the server reported when publishing began, before any build: what
@@ -97,9 +105,11 @@ impl Run<'_> {
         let verification = self.verify(&ipa, progress)?;
         checks::icloud_environment_present(&ipa)?;
         let session = Session::open(self.settings, server)?;
+        self.choose_groups(&session)?;
         progress(Progress::Server(ServerStep::Preflight));
         let verdict = checks::preflight(&session, &Candidate::of(&ipa))?;
         self.observed_current = verdict.inner.current_artifact_id.clone();
+        self.refuse_groups_for_existing_app(&verdict, &session)?;
         self.refuse(&verdict, &session, BuildNumberSource::Ipa, Some(&ipa.path))?;
         if self.dry_run {
             return Ok(self.dry_receipt(
@@ -136,6 +146,7 @@ impl Run<'_> {
         let tools = Tools::new(&self.settings.child_env);
         let xcodebuild = tools.xcodebuild()?;
         let session = Session::open(self.settings, server)?;
+        self.choose_groups(&session)?;
         if !self.dry_run
             && let Some(prepare) = &project.prepare
         {
@@ -183,6 +194,7 @@ impl Run<'_> {
             }
         }
         self.observed_current = verdict.inner.current_artifact_id.clone();
+        self.refuse_groups_for_existing_app(&verdict, &session)?;
         if version.is_some() {
             self.refuse(&verdict, &session, source, None)?;
         }
@@ -212,6 +224,7 @@ impl Run<'_> {
         let verification = self.verify(&ipa, progress)?;
         progress(Progress::Server(ServerStep::Preflight));
         let verdict = checks::preflight(&session, &Candidate::of(&ipa))?;
+        self.refuse_groups_for_existing_app(&verdict, &session)?;
         self.refuse(&verdict, &session, source, Some(&ipa.path))?;
         self.publish(
             &session,
@@ -325,6 +338,55 @@ impl Run<'_> {
         )
     }
 
+    /// Reads the server's groups for the ones the request names. Only an administrator's login
+    /// may choose them: an automation credential is refused before anything is read or built.
+    fn choose_groups(&mut self, session: &Session) -> Result<(), Error> {
+        if self.requested_groups.is_empty() {
+            return Ok(());
+        }
+        if self.settings.server_token.is_some() {
+            return Err(Error::new(
+                ErrorKind::PermissionDenied,
+                "an automation credential cannot choose which groups may download a new app; only \
+                 an administrator's login can",
+            )
+            .with_details(ErrorDetails {
+                server: Some(session.origin().to_string()),
+                argument: Some("group".into()),
+                reason: Some("auth.forbidden".into()),
+                ..Default::default()
+            }));
+        }
+        let all = groups::all_groups(session)?;
+        self.groups = Some(groups::find_all(session, &all, &self.requested_groups)?);
+        Ok(())
+    }
+
+    /// Refuses to choose groups for an app the server already has: publishing never changes who
+    /// can download an app.
+    fn refuse_groups_for_existing_app(
+        &self,
+        verdict: &Verdict,
+        session: &Session,
+    ) -> Result<(), Error> {
+        let (Some(_), Some(app)) = (&self.groups, &verdict.inner.app_id) else {
+            return Ok(());
+        };
+        let bundle_id = &verdict.candidate.bundle_id;
+        Err(Error::precondition(format!(
+            "{} already has {bundle_id}, and publishing never changes which groups may download an \
+             app",
+            session.origin()
+        ))
+        .with_details(ErrorDetails {
+            server: Some(session.origin().to_string()),
+            reason: Some("publication.existing-app-groups".into()),
+            apps: Some(vec![app.clone()]),
+            ..Default::default()
+        })
+        .recover(Recovery::ServerAppAccess(bundle_id.clone())))
+    }
+
     fn expected_current(&self) -> Option<String> {
         match &self.expect_current {
             Some(ExpectedCurrent::Nothing) => None,
@@ -359,6 +421,10 @@ impl Run<'_> {
             description: description.map(Some),
             expected_current_artifact_id: expected.clone(),
             allow_compatibility_changes: self.allow_compatibility_changes,
+            group_ids: self
+                .groups
+                .as_ref()
+                .map(|groups| groups.iter().map(|group| group.id.clone()).collect()),
         };
         let published = upload::publish(session, &staged, &publication, progress)
             .map_err(|error| checks::explain_conflict(error, session, ipa))?;
@@ -407,6 +473,7 @@ impl Run<'_> {
             apple_verification: apple_verification(verification),
             provisioning_updates,
             compatibility_changes: verdict.changes(),
+            groups: self.groups.clone(),
             unknown: Vec::new(),
         })
     }
@@ -468,6 +535,7 @@ impl Run<'_> {
             apple_verification: apple_verification(verification),
             provisioning_updates,
             compatibility_changes: verdict.changes(),
+            groups: self.groups.clone(),
             unknown,
         }
     }
@@ -523,6 +591,7 @@ impl Run<'_> {
             )),
             provisioning_updates: inputs.allow_provisioning_updates,
             compatibility_changes: Vec::new(),
+            groups: self.groups.clone(),
             unknown,
         })
     }

@@ -77,6 +77,130 @@ impl<'a> Api<'a> {
         )
     }
 
+    /// List the server's groups, one page at a time: All members first, then custom groups by name.
+    ///
+    /// `GET /api/groups`
+    pub(crate) fn list_groups(
+        &self,
+        limit: Option<u64>,
+        cursor: Option<&str>,
+    ) -> Result<GroupPage, ApiError> {
+        let mut query: Vec<(&str, String)> = Vec::new();
+        if let Some(value) = limit {
+            query.push(("limit", value.to_string()));
+        }
+        if let Some(value) = cursor {
+            query.push(("cursor", value.to_string()));
+        }
+        self.http.call(Method::GET, "/api/groups", &query, &[], Body::<()>::None)
+    }
+
+    /// Create a custom group.
+    ///
+    /// `POST /api/groups`
+    pub(crate) fn create_group(&self, body: &GroupCreate) -> Result<Group, ApiError> {
+        self.http.call(Method::POST, "/api/groups", &[], &[], Body::Json(body))
+    }
+
+    /// Read a group and the apps it may download.
+    ///
+    /// `GET /api/groups/{groupId}`
+    pub(crate) fn get_group(&self, group_id: &str) -> Result<GroupDetails, ApiError> {
+        self.http.call(
+            Method::GET,
+            &format!("/api/groups/{}", segment(group_id)),
+            &[],
+            &[],
+            Body::<()>::None,
+        )
+    }
+
+    /// Rename a custom group or change its description.
+    ///
+    /// `PATCH /api/groups/{groupId}`
+    pub(crate) fn update_group(
+        &self,
+        group_id: &str,
+        reader: &mut dyn std::io::Read,
+        length: u64,
+    ) -> Result<Group, ApiError> {
+        self.http.call(
+            Method::PATCH,
+            &format!("/api/groups/{}", segment(group_id)),
+            &[],
+            &[],
+            Body::<()>::Stream { reader, length, content_type: "application/merge-patch+json" },
+        )
+    }
+
+    /// Delete a custom group.
+    ///
+    /// `DELETE /api/groups/{groupId}`
+    pub(crate) fn delete_group(&self, group_id: &str) -> Result<GroupDeletionReceipt, ApiError> {
+        self.http.call(
+            Method::DELETE,
+            &format!("/api/groups/{}", segment(group_id)),
+            &[],
+            &[],
+            Body::<()>::None,
+        )
+    }
+
+    /// List a group's addresses, one page at a time, in address order.
+    ///
+    /// `GET /api/groups/{groupId}/members`
+    pub(crate) fn list_group_members(
+        &self,
+        group_id: &str,
+        limit: Option<u64>,
+        cursor: Option<&str>,
+    ) -> Result<MemberPage, ApiError> {
+        let mut query: Vec<(&str, String)> = Vec::new();
+        if let Some(value) = limit {
+            query.push(("limit", value.to_string()));
+        }
+        if let Some(value) = cursor {
+            query.push(("cursor", value.to_string()));
+        }
+        self.http.call(
+            Method::GET,
+            &format!("/api/groups/{}/members", segment(group_id)),
+            &query,
+            &[],
+            Body::<()>::None,
+        )
+    }
+
+    /// Add an invited or active address to a custom group.
+    ///
+    /// `PUT /api/groups/{groupId}/members/{email}`
+    pub(crate) fn add_group_member(&self, group_id: &str, email: &str) -> Result<Member, ApiError> {
+        self.http.call(
+            Method::PUT,
+            &format!("/api/groups/{}/members/{}", segment(group_id), segment(email)),
+            &[],
+            &[],
+            Body::<()>::None,
+        )
+    }
+
+    /// Take an address out of a custom group.
+    ///
+    /// `DELETE /api/groups/{groupId}/members/{email}`
+    pub(crate) fn remove_group_member(
+        &self,
+        group_id: &str,
+        email: &str,
+    ) -> Result<Member, ApiError> {
+        self.http.call(
+            Method::DELETE,
+            &format!("/api/groups/{}/members/{}", segment(group_id), segment(email)),
+            &[],
+            &[],
+            Body::<()>::None,
+        )
+    }
+
     /// List the catalog's apps, one page at a time, by name.
     ///
     /// `GET /api/apps`
@@ -130,6 +254,23 @@ impl<'a> Api<'a> {
             &query,
             &[],
             Body::<()>::None,
+        )
+    }
+
+    /// Choose the groups that may download an app.
+    ///
+    /// `PUT /api/apps/{appId}/groups`
+    pub(crate) fn set_app_groups(
+        &self,
+        app_id: &str,
+        body: &AppGroupsPut,
+    ) -> Result<App, ApiError> {
+        self.http.call(
+            Method::PUT,
+            &format!("/api/apps/{}/groups", segment(app_id)),
+            &[],
+            &[],
+            Body::Json(body),
         )
     }
 
@@ -235,6 +376,8 @@ pub(crate) struct App {
     /// The current build; null when none is selected.
     pub(crate) current: Option<Artifact>,
     pub(crate) description: Option<String>,
+    /// The groups that may download the app, All members first: for administrators only, null for everyone else. Empty when only administrators can see and download it.
+    pub(crate) groups: Option<Vec<GroupReference>>,
     pub(crate) id: String,
     pub(crate) name: String,
     /// The newest version/build ever published for this app, withdrawn ones included.
@@ -244,6 +387,14 @@ pub(crate) struct App {
     pub(crate) team_id: String,
     #[serde(rename = "updatedAt")]
     pub(crate) updated_at: String,
+}
+
+/// The groups that may download an app, replacing the ones it has.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct AppGroupsPut {
+    /// all-members for every member, custom group IDs, or both. An empty list leaves the app to administrators only. The server's pkg app must keep all-members.
+    #[serde(rename = "groupIds")]
+    pub(crate) group_ids: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -366,6 +517,90 @@ pub(crate) struct CompatibilityChange {
     pub(crate) previous: Vec<String>,
 }
 
+/// A member group. Every server has the built-in group All members, ID all-members, whose members are always every invited or active address on the allow list; it cannot be renamed, deleted or edited. Administrators create custom groups of invited or active addresses. Each app names the groups that may download it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Group {
+    /// The apps the group may download.
+    #[serde(rename = "appCount")]
+    pub(crate) app_count: u64,
+    /// true for All members.
+    #[serde(rename = "builtIn")]
+    pub(crate) built_in: bool,
+    pub(crate) description: Option<String>,
+    pub(crate) id: String,
+    /// The invited or active addresses in the group.
+    #[serde(rename = "memberCount")]
+    pub(crate) member_count: u64,
+    /// Unique among the server's groups, compared without regard to case or surrounding spaces.
+    pub(crate) name: String,
+}
+
+/// An app a group may download.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct GroupApp {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    /// Whether this is the app's only group, so that without it only administrators can see and download the app.
+    #[serde(rename = "soleGroup")]
+    pub(crate) sole_group: bool,
+}
+
+/// A new custom group.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct GroupCreate {
+    /// Trimmed; empty or null for none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) description: Option<Option<String>>,
+    /// Trimmed. Refused with 409 group.name-taken when another group, All members included, has it without regard to case.
+    pub(crate) name: String,
+}
+
+/// What deleting a custom group did.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct GroupDeletionReceipt {
+    /// The apps the group could download, by name. soleGroup marks each app left with no group, which only administrators can now see and download.
+    pub(crate) apps: Vec<GroupApp>,
+    pub(crate) group: GroupReference,
+}
+
+/// A group and the apps it may download.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct GroupDetails {
+    /// The apps the group may download.
+    #[serde(rename = "appCount")]
+    pub(crate) app_count: u64,
+    /// Every app the group may download, by name.
+    pub(crate) apps: Vec<GroupApp>,
+    /// true for All members.
+    #[serde(rename = "builtIn")]
+    pub(crate) built_in: bool,
+    pub(crate) description: Option<String>,
+    pub(crate) id: String,
+    /// The invited or active addresses in the group.
+    #[serde(rename = "memberCount")]
+    pub(crate) member_count: u64,
+    /// Unique among the server's groups, compared without regard to case or surrounding spaces.
+    pub(crate) name: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct GroupPage {
+    pub(crate) items: Vec<Group>,
+    /// Pass as cursor to read the next page; null on the last page.
+    #[serde(rename = "nextCursor")]
+    pub(crate) next_cursor: Option<String>,
+}
+
+/// A group, named.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct GroupReference {
+    /// Whether this is All members, the server's built-in group.
+    #[serde(rename = "builtIn")]
+    pub(crate) built_in: bool,
+    pub(crate) id: String,
+    pub(crate) name: String,
+}
+
 /// The signed-in member.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Me {
@@ -391,6 +626,8 @@ pub(crate) struct Member {
     pub(crate) added_at: String,
     /// The allow-listed address, trimmed and lowercased.
     pub(crate) email: String,
+    /// The custom groups listing this address, by name. Every invited or active address also belongs to All members, which is not listed here.
+    pub(crate) groups: Vec<GroupReference>,
     /// The account's profile image; null without one.
     #[serde(rename = "imageUrl")]
     pub(crate) image_url: Option<String>,
@@ -430,11 +667,14 @@ pub(crate) struct MemberPage {
     pub(crate) next_cursor: Option<String>,
 }
 
-/// Allow-list an address, or send a new invitation to one already listed. A role, when given, also sets the entry's role.
+/// Allow-list an address, or send a new invitation to one already listed. A role, when given, also sets the entry's role; groups, when given, add the address to those custom groups.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct MemberPut {
     /// email sends the invitation to the address; link sends nothing and returns invitationUrl so the administrator can deliver it another way.
     pub(crate) delivery: MemberPutDelivery,
+    /// Custom groups to add the address to, in the same write as the listing; groups it already belongs to stay. They apply before the address joins.
+    #[serde(rename = "groupIds", default, skip_serializing_if = "Option::is_none")]
+    pub(crate) group_ids: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) role: Option<RoleInput>,
 }
@@ -585,7 +825,7 @@ pub(crate) struct PublicationReceiptCurrent {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct PublicationReceiptNotifications {
     pub(crate) recipients: u64,
-    /// queued: notifications to opted-in members were recorded for delivery in the same transaction. none: nothing was queued (an existing artifact, or no subscribers). Handle values you do not know.
+    /// queued: notifications to opted-in members who may access the app were recorded for delivery in the same transaction. none: nothing was queued (an existing artifact, or no subscribers). Handle values you do not know.
     pub(crate) state: String,
 }
 
@@ -609,6 +849,9 @@ pub(crate) struct PublicationRequest {
     /// The app's current artifact as the publisher last saw it (null for none, including a new app). Publication selects the new artifact as current only if it still is; otherwise it answers 409 publication.current-changed and leaves the upload staged.
     #[serde(rename = "expectedCurrentArtifactId")]
     pub(crate) expected_current_artifact_id: Option<String>,
+    /// The groups that may download a new app, instead of All members: all-members, custom group IDs, or an empty list for administrators only. Only for an app the server does not have yet (409 publication.existing-app-groups otherwise), and only from an administrator (403 auth.forbidden for an automation credential). Omit it to keep the default, or an existing app's groups.
+    #[serde(rename = "groupIds", default, skip_serializing_if = "Option::is_none")]
+    pub(crate) group_ids: Option<Vec<String>>,
     /// Release notes; may be empty. Must explain a compatibility change.
     pub(crate) notes: String,
 }

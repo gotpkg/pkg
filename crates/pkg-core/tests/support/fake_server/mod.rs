@@ -6,6 +6,7 @@
 //! Shared by pkg-core's server tests and pkg's process tests (`#[path]`).
 
 mod catalog;
+mod groups;
 mod http;
 mod oauth;
 mod publishing;
@@ -29,6 +30,8 @@ pub(crate) const PUBLISHED_AT: &str = "2026-11-20T10:00:00Z";
 pub(crate) const PROFILE_EXPIRES_AT: &str = "2027-11-20T10:00:00Z";
 /// The device every build's profile covers.
 pub(crate) const DEVICE: &str = "00008110-000A1B2C3D4E5F6A";
+/// The built-in group's ID.
+pub(crate) const ALL_MEMBERS: &str = "all-members";
 
 /// Answers the requests under `/_fixture/`, which the server does not record: a test's way to
 /// hand files to the fake tools pkg runs.
@@ -74,6 +77,18 @@ pub(crate) struct App {
     /// The current artifact's ID.
     pub(crate) current: Option<String>,
     pub(crate) artifacts: Vec<Artifact>,
+    /// The IDs of the groups that may download it; `all-members` for everyone.
+    pub(crate) groups: Vec<String>,
+}
+
+/// A custom group.
+#[derive(Clone, Debug)]
+pub(crate) struct Group {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) description: Option<String>,
+    /// Its addresses.
+    pub(crate) members: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -144,6 +159,10 @@ pub(crate) struct State {
     origin: String,
     pub(crate) members: Vec<Member>,
     pub(crate) apps: Vec<App>,
+    /// The custom groups; All members is implied.
+    pub(crate) groups: Vec<Group>,
+    /// The team and bundle identifier of the server's pkg app, which must keep All members.
+    pub(crate) pkg_app: Option<(String, String)>,
     pub(crate) uploads: Vec<Upload>,
     pub(crate) faults: Faults,
     /// Every request but `/_fixture/` ones, in arrival order.
@@ -178,6 +197,8 @@ impl FakeServer {
             origin: origin.clone(),
             members: Vec::new(),
             apps: Vec::new(),
+            groups: Vec::new(),
+            pkg_app: None,
             uploads: Vec::new(),
             faults: Faults::default(),
             requests: Vec::new(),
@@ -330,6 +351,7 @@ impl State {
             description: None,
             current: None,
             artifacts: Vec::new(),
+            groups: vec![ALL_MEMBERS.into()],
         });
         self.apps.sort_by(|left, right| left.name.cmp(&right.name));
         id

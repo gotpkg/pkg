@@ -96,11 +96,14 @@
 //! # Server operations
 //!
 //! `server_login`, `server_logout`, `server_apps`, `server_app`, `server_members`,
-//! `server_member_add`, `server_member_remove`, and `server_publish` work with a pkg server
-//! through server protocol 1, the HTTP API that `services/api/openapi.canonical.json` describes and
-//! from which this crate's client is generated. They never run mise and never read or write mise's
-//! configuration; `server_login` and `server_publish` report `Progress::Server` steps, and
-//! `server_publish` also delivers the output of the tools it runs as `Progress::Output` on stderr.
+//! `server_member_add`, `server_member_remove`, `server_groups`, `server_group_create`,
+//! `server_group_rename`, `server_group_delete`, `server_group_members`,
+//! `server_group_members_add`, `server_group_members_remove`, `server_app_access`, and
+//! `server_publish` work with a pkg server through server protocol 1, the HTTP API that
+//! `services/api/openapi.canonical.json` describes and from which this crate's client is
+//! generated. They never run mise and never read or write mise's configuration; `server_login`
+//! and `server_publish` report `Progress::Server` steps, and `server_publish` also delivers the
+//! output of the tools it runs as `Progress::Output` on stderr.
 //!
 //! A server is named by its origin: `https://host[:port]`, or `http://` only for a loopback host
 //! (`localhost`, `127.0.0.1`, `[::1]`). Each request names its server explicitly or not at all;
@@ -131,10 +134,29 @@
 //! unconfirmed. A dry run of either reads the discovery document or the saved connection and writes
 //! nothing, opens no browser, and revokes nothing.
 //!
-//! `server_apps`, `server_app`, and `server_members` read one page (limit 1 to 100) of the server's
-//! paginated collections. `server_app` accepts the server's app ID or a bundle identifier exactly one
-//! app uses. `server_member_add` and `server_member_remove` change the allow list; their dry runs read
-//! the allow list to predict the outcome and send no email.
+//! `server_apps`, `server_app`, `server_members`, `server_groups`, and `server_group_members` read
+//! one page (limit 1 to 100) of the server's paginated collections. `server_app` and
+//! `server_app_access` accept the server's app ID or a bundle identifier exactly one app uses.
+//! `server_member_add` and `server_member_remove` change the allow list; their dry runs read the
+//! allow list to predict the outcome and send no email.
+//!
+//! Groups decide which members may download each app. The built-in All members (ID `all-members`)
+//! holds every invited or active address; administrators create custom groups of addresses. Every
+//! request that names a group takes its ID or its name, compared without regard to case or
+//! surrounding spaces, and resolves it by reading the server's groups: an unknown one is
+//! `NotFound` with `Recovery::ServerGroups`. Renaming, deleting, or changing the addresses of All
+//! members is refused with `Conflict` before any write. `server_group_members_add` and
+//! `server_group_members_remove` read the allow list first and change nothing when an address is
+//! unlisted (`NotFound`) or, when adding, disabled (`Conflict`); their receipts give each
+//! address's outcome. `server_app_access` reports an app's groups or replaces them
+//! (`AccessChange`); an empty set leaves the app to administrators only, and it writes nothing
+//! when the app already has exactly the groups asked for. `MemberAddRequest::groups` adds the
+//! address to custom groups in the same write as the invitation. `PublishRequest::groups` chooses
+//! a new app's groups: it is refused with `PermissionDenied` for an automation credential, and,
+//! before anything is built or uploaded, with `PreconditionFailed` and `Recovery::ServerAppAccess`
+//! when the preflight shows the server already has the app. Every dry run makes only reads; a dry
+//! run of `server_app_access` cannot tell which app is the server's pkg app, which must keep All
+//! members.
 //!
 //! `server_publish` takes either an IPA path or Xcode build inputs (`pkg-server.toml` in the request's
 //! directory, overridden field by field by the request). Building runs the configured `prepare`
