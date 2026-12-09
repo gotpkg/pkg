@@ -2,7 +2,7 @@
 id: proposal.0010
 title: Member Groups and Per-App Download Permissions
 authors: [Mark Malstrom]
-status: draft
+status: awaiting-implementation
 pull-request: https://github.com/gotpkg/pkg/pull/21
 issues: []
 supersedes: []
@@ -189,4 +189,4 @@ Proposal 0010 is independently implementable without [Proposal 0009](0009-automa
 
 ## Open questions
 
-None blocking the draft. The proposal remains `draft` until the human settles it and authorizes implementation.
+None.

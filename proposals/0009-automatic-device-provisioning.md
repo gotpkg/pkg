@@ -2,7 +2,7 @@
 id: proposal.0009
 title: Automatic Device Provisioning and Local Re-Signing
 authors: [Mark Malstrom]
-status: draft
+status: awaiting-implementation
 pull-request: https://github.com/gotpkg/pkg/pull/21
 issues: []
 supersedes: []
@@ -207,4 +207,4 @@ Proposal 0009 is independently implementable without [Proposal 0010](0010-member
 
 ## Open questions
 
-None blocking the draft. The proposal remains `draft` until the human settles it and authorizes implementation.
+None.
