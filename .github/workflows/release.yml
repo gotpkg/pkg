@@ -1,8 +1,8 @@
 # Merging Knope's release pull request is the explicit release authorization the process
 # requires. This workflow runs the gate and builds, smoke-tests and attests the five archives,
 # then writes the installer and the archives' SHA256SUMS manifest and installs pkg with them. It
-# also builds the personal app store's Docker image for amd64 and arm64 and pushes it to
-# ghcr.io/gotpkg/pkg-store as `<version>` and `latest`; a rerun after a later failure pushes the
+# also builds the pkg server's Docker image for amd64 and arm64 and pushes it to
+# ghcr.io/gotpkg/pkg-server as `<version>` and `latest`; a rerun after a later failure pushes the
 # same tags again. Only when all of that passes does `knope release` tag `v<version>` and publish
 # the GitHub release with the archives, the installer, the manifest and the changelog entry, the
 # last irreversible step. The check that gotpkg.dev serves the new installer follows it, only
@@ -64,7 +64,7 @@ jobs:
             attestations: write
 
     image:
-        name: Publish the store image
+        name: Publish the server image
         needs: [check, build]
         runs-on: ubuntu-latest
         permissions:
@@ -92,12 +92,12 @@ jobs:
               with:
                   context: .
                   file: apps/server/Dockerfile
-                  target: store
+                  target: server
                   platforms: linux/amd64,linux/arm64
                   push: true
                   tags: |
-                      ghcr.io/gotpkg/pkg-store:${{ steps.version.outputs.version }}
-                      ghcr.io/gotpkg/pkg-store:latest
+                      ghcr.io/gotpkg/pkg-server:${{ steps.version.outputs.version }}
+                      ghcr.io/gotpkg/pkg-server:latest
                   labels: |
                       org.opencontainers.image.source=https://github.com/${{ github.repository }}
                       org.opencontainers.image.version=${{ steps.version.outputs.version }}
@@ -105,7 +105,7 @@ jobs:
                       org.opencontainers.image.licenses=MIT
             - uses: actions/attest-build-provenance@v4.2.2
               with:
-                  subject-name: ghcr.io/gotpkg/pkg-store
+                  subject-name: ghcr.io/gotpkg/pkg-server
                   subject-digest: ${{ steps.push.outputs.digest }}
                   push-to-registry: true
 

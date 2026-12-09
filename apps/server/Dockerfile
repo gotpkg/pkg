@@ -1,17 +1,17 @@
-# The personal app store's images, built from the repository root:
+# The pkg server's images, built from the repository root:
 #
-#   docker build -f apps/server/Dockerfile .                                  # the store (default)
+#   docker build -f apps/server/Dockerfile .                                  # the server (default)
 #   docker build -f apps/server/Dockerfile --target apns-sender .             # the APNs Container
-#   docker build -f apps/server/Dockerfile --build-arg STORE_IMAGE_ROLE=apns-sender .
+#   docker build -f apps/server/Dockerfile --build-arg PKG_SERVER_IMAGE_ROLE=apns-sender .
 #
 # The build argument exists for Wrangler, which builds Cloudflare Containers without --target.
 # Both images run self-contained bundles as the unprivileged `node` user and need no node_modules.
 # Each carries pkg's LICENSE and THIRD_PARTY_NOTICES.md, the bundled packages' notices, in /app.
 # Plain Dockerfile syntax only, so the classic builder and BuildKit both build it; the APNs stages
-# come first so the classic builder reaches `--target apns-sender` without building the store.
+# come first so the classic builder reaches `--target apns-sender` without building the server.
 
 ARG NODE_IMAGE=node:26.13.1-bookworm-slim
-ARG STORE_IMAGE_ROLE=store
+ARG PKG_SERVER_IMAGE_ROLE=server
 
 FROM ${NODE_IMAGE} AS dependencies
 RUN npm install --global pnpm@12.21.0
@@ -20,16 +20,16 @@ WORKDIR /repo
 # member's manifest is present, as the frozen lockfile describes all of them.
 COPY pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY site/package.json site/
-COPY packages/store-core/package.json packages/store-core/
+COPY packages/server-core/package.json packages/server-core/
 COPY services/api/package.json services/api/
 COPY apps/web/package.json apps/web/
 COPY apps/server/package.json apps/server/
-RUN pnpm install --frozen-lockfile --filter "@gotpkg/store-server..." --filter "@gotpkg/store-web..."
+RUN pnpm install --frozen-lockfile --filter "@gotpkg/server-node..." --filter "@gotpkg/server-web..."
 
 FROM dependencies AS build-apns-sender
-COPY packages/store-core packages/store-core
+COPY packages/server-core packages/server-core
 COPY apps/server apps/server
-RUN STORE_BUILD=apns-sender pnpm --filter @gotpkg/store-server exec rolldown --config rolldown.config.ts
+RUN PKG_SERVER_BUILD=apns-sender pnpm --filter @gotpkg/server-node exec rolldown --config rolldown.config.ts
 
 FROM ${NODE_IMAGE} AS apns-sender
 ENV NODE_ENV=production \
@@ -41,23 +41,23 @@ USER node
 EXPOSE 8080
 CMD ["node", "/app/apns-sender.js"]
 
-FROM dependencies AS build-store
-COPY packages/store-core packages/store-core
+FROM dependencies AS build-server
+COPY packages/server-core packages/server-core
 COPY services/api services/api
 COPY apps/web apps/web
 COPY apps/server apps/server
 # The website's Node page handler first: the server's build copies it beside main.js.
-RUN cd apps/web && STORE_WEB_BUILD=node pnpm exec astro build
-RUN pnpm --filter @gotpkg/store-server exec rolldown --config rolldown.config.ts
+RUN cd apps/web && PKG_SERVER_WEB_BUILD=node pnpm exec astro build
+RUN pnpm --filter @gotpkg/server-node exec rolldown --config rolldown.config.ts
 
-FROM ${NODE_IMAGE} AS store
+FROM ${NODE_IMAGE} AS server
 ENV NODE_ENV=production \
-    STORE_DATA_DIR=/data \
+    PKG_SERVER_DATA_DIR=/data \
     PORT=3000
 WORKDIR /app
-COPY --from=build-store /repo/apps/server/dist/store /app
+COPY --from=build-server /repo/apps/server/dist/server /app
 COPY LICENSE THIRD_PARTY_NOTICES.md /app/
-COPY apps/server/docker/pkg-store-recover /usr/local/bin/pkg-store-recover
+COPY apps/server/docker/pkg-server-recover /usr/local/bin/pkg-server-recover
 # The SQLite database and artifacts live on this volume; the server runs as `node` (uid 1000).
 RUN mkdir /data && chown node:node /data
 VOLUME /data
@@ -67,4 +67,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
     CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.PORT}/api/health`).then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "/app/main.js"]
 
-FROM ${STORE_IMAGE_ROLE}
+FROM ${PKG_SERVER_IMAGE_ROLE}

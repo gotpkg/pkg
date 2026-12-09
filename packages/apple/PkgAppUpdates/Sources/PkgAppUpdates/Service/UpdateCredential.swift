@@ -1,19 +1,19 @@
 import Foundation
 
-/// A usable shared update credential and the store it belongs to.
+/// A usable shared update credential and the server it belongs to.
 struct UpdateCredential: Sendable {
-    let origin: StoreOrigin
+    let origin: ServerOrigin
     let secret: String
 }
 
 /// Either a usable credential or the status that explains why there is none.
 enum CredentialResolution: Sendable {
     case usable(UpdateCredential)
-    case unusable(UpdateStatus, knownOrigin: StoreOrigin?)
+    case unusable(UpdateStatus, knownOrigin: ServerOrigin?)
 }
 
 enum SharedUpdateItem {
-    static func resolve(_ lookup: SharedItemLookup, pinnedOrigin: StoreOrigin?, now: Date)
+    static func resolve(_ lookup: SharedItemLookup, pinnedOrigin: ServerOrigin?, now: Date)
         -> CredentialResolution
     {
         switch lookup {
@@ -28,7 +28,7 @@ enum SharedUpdateItem {
         }
     }
 
-    private static func resolve(_ value: Data, pinnedOrigin: StoreOrigin?, now: Date)
+    private static func resolve(_ value: Data, pinnedOrigin: ServerOrigin?, now: Date)
         -> CredentialResolution
     {
         guard let item = try? Item(parsing: value) else {
@@ -50,12 +50,12 @@ enum SharedUpdateItem {
 extension SharedUpdateItem {
     private struct Item {
         let expiresAt: Date
-        let origin: StoreOrigin
+        let origin: ServerOrigin
         let secret: String
 
         init(parsing value: Data) throws(JSONFields.Mismatch) {
             let fields = try JSONFields(parsing: value)
-            guard let origin = StoreOrigin(string: try fields.string("origin")) else {
+            guard let origin = ServerOrigin(string: try fields.string("origin")) else {
                 throw JSONFields.Mismatch()
             }
             _ = try fields.positiveInteger("protocolVersion")

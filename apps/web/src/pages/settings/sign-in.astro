@@ -29,7 +29,7 @@ const { client } = Astro.locals.api;
 /** Which form failed, so its error shows beside it. */
 type Failed = "passkeys" | "authenticator" | "password";
 let failed: { form: Failed; error: unknown } | null = null;
-/** An authenticator secret the store issued, waiting for its first code. */
+/** An authenticator secret the server issued, waiting for its first code. */
 let pendingTotp: string | null = null;
 
 if (Astro.request.method === "POST") {
@@ -55,7 +55,9 @@ if (Astro.request.method === "POST") {
             } else {
                 failed = {
                     form: "authenticator",
-                    error: error ?? { message: "The store didn’t return an authenticator secret." },
+                    error: error ?? {
+                        message: "The server didn’t return an authenticator secret.",
+                    },
                 };
             }
             break;

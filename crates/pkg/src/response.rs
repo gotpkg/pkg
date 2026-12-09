@@ -21,7 +21,7 @@ pub trait RenderOutput: Serialize {
 pub struct Response {
     pub result: Value,
     pub text: String,
-    /// Diagnostics for stderr, such as a store that does not exist yet.
+    /// Diagnostics for stderr, such as a server that does not exist yet.
     pub warnings: Vec<String>,
 }
 

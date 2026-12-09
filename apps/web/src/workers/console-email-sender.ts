@@ -1,7 +1,7 @@
-import type { EmailSender } from "@gotpkg/store-core";
+import type { EmailSender } from "@gotpkg/server-core";
 
 /**
- * `vite dev`'s email: each message's text in the terminal, so a local store can be joined without
+ * `vite dev`'s email: each message's text in the terminal, so a local server can be joined without
  * an email provider. Never part of a build.
  */
 export function createEmailSender(): EmailSender {

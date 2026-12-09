@@ -60,8 +60,8 @@ pub enum Requirement {
     Mise,
     /// The Homebrew or App Store catalog, over HTTPS.
     Network,
-    /// A pkg store, over HTTPS, with a saved login or an automation credential.
-    Store,
+    /// A pkg server, over HTTPS, with a saved login or an automation credential.
+    Server,
     /// Xcode's `xcodebuild` on a Mac, which builds and signs the app.
     Xcode,
 }
@@ -71,7 +71,7 @@ impl Requirement {
         match self {
             Requirement::Mise => "mise",
             Requirement::Network => "network",
-            Requirement::Store => "store",
+            Requirement::Server => "server",
             Requirement::Xcode => "xcode",
         }
     }
@@ -200,8 +200,8 @@ pub const RESOURCES: &[(&str, &str, Audience)] = &[
         Audience::People,
     ),
     (
-        "store",
-        "Publish iOS apps to your private app store and manage who can install them",
+        "server",
+        "Publish iOS apps to your pkg server and manage who can install them",
         Audience::People,
     ),
     ("cli", "Find the command for a task", Audience::Agents),
@@ -315,7 +315,7 @@ pub struct CommandDescription {
     pub arguments: Vec<ArgumentDescription>,
     pub effect: EffectDescription,
     /// What the command needs besides pkg: `mise` (the executable, run in your home directory),
-    /// `network` (the Homebrew or App Store catalog), `store` (a pkg store with a login or an
+    /// `network` (the Homebrew or App Store catalog), `server` (a pkg server with a login or an
     /// automation credential), or `xcode` (Xcode on a Mac).
     pub requires: Vec<String>,
     /// Whether the command accepts `--dry-run`.

@@ -1,9 +1,9 @@
 {
     "openapi": "3.1.0",
     "info": {
-        "title": "pkg store",
+        "title": "pkg server",
         "version": "1.0.0",
-        "description": "Store protocol version 1 of a private, self-hosted pkg app store: discovery, members and the allow list, the catalog, installation grants, publishing, native-client credentials, the update protocol (version 1, under /api/updates/v1) and downloads. This hand-written document generates the server's routes; the server serves the canonical document, this one merged with its Better Auth endpoints under /api/auth, at /api/openapi.json, and clients generate from that. services/api/README.md owns the authorization, publication and notification semantics this document cannot express. Unknown request fields are ignored. Values of x-extensible-enum fields may gain members: handle values you do not know. Every error is RFC 9457 application/problem+json with a stable code.",
+        "description": "Server protocol version 1 of a private, self-hosted pkg server: discovery, members and the allow list, the catalog, installation grants, publishing, native-client credentials, the update protocol (version 1, under /api/updates/v1) and downloads. This hand-written document generates the server's routes; the server serves the canonical document, this one merged with its Better Auth endpoints under /api/auth, at /api/openapi.json, and clients generate from that. services/api/README.md owns the authorization, publication and notification semantics this document cannot express. Unknown request fields are ignored. Values of x-extensible-enum fields may gain members: handle values you do not know. Every error is RFC 9457 application/problem+json with a stable code.",
         "license": {
             "name": "MIT",
             "identifier": "MIT"
@@ -78,10 +78,10 @@
                 }
             }
         },
-        "/store": {
+        "/server": {
             "get": {
-                "operationId": "getStore",
-                "summary": "Describe the store: its name, origin, protocol versions, sign-in methods and OAuth configuration.",
+                "operationId": "getServer",
+                "summary": "Describe the server: its name, origin, protocol versions, sign-in methods and OAuth configuration.",
                 "description": "Reachable before sign-in. Every value comes from the server's configuration, never from the request.",
                 "tags": [
                     "discovery"
@@ -89,11 +89,11 @@
                 "security": [],
                 "responses": {
                     "200": {
-                        "description": "The store's public description.",
+                        "description": "The server's public description.",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/StoreDiscovery"
+                                    "$ref": "#/components/schemas/ServerDiscovery"
                                 }
                             }
                         }
@@ -196,7 +196,7 @@
             "put": {
                 "operationId": "putMyImage",
                 "summary": "Set the signed-in member's profile image.",
-                "description": "The body is the image itself: a square-cropped JPEG or PNG of at most 1024 by 1024 pixels and 2 MB, with Content-Length. The store identifies the format by content, not by name or declared type, removes location and every other metadata block without re-encoding the pixels, and replaces any previous image.\n\nProblem codes: request.length-required (411), image.too-large (413), image.unsupported-type (415), image.dimensions-too-large (422), image.malformed (422).",
+                "description": "The body is the image itself: a square-cropped JPEG or PNG of at most 1024 by 1024 pixels and 2 MB, with Content-Length. The server identifies the format by content, not by name or declared type, removes location and every other metadata block without re-encoding the pixels, and replaces any previous image.\n\nProblem codes: request.length-required (411), image.too-large (413), image.unsupported-type (415), image.dimensions-too-large (422), image.malformed (422).",
                 "tags": [
                     "members"
                 ],
@@ -297,7 +297,7 @@
             "get": {
                 "operationId": "getMemberImage",
                 "summary": "Read a member's profile image.",
-                "description": "Only signed-in members of this store can read images. A member without an image, or a disabled account, answers 404.\n\nProblem codes: image.not-found (404), member.not-found (404).",
+                "description": "Only signed-in members of this server can read images. A member without an image, or a disabled account, answers 404.\n\nProblem codes: image.not-found (404), member.not-found (404).",
                 "tags": [
                     "members"
                 ],
@@ -1151,7 +1151,7 @@
         "/publishing/preflight": {
             "post": {
                 "operationId": "preflightPublication",
-                "summary": "Check a release against the store before building or uploading it.",
+                "summary": "Check a release against the server before building or uploading it.",
                 "description": "Read-only: it creates no upload and changes nothing, so dry runs call it. An automation credential restricted to other apps gets publication.app-not-in-scope among the problems.\n\nProblem codes: auth.forbidden (403), automation.credential-invalid (401), request.invalid (422).",
                 "tags": [
                     "publishing"
@@ -1590,7 +1590,7 @@
             "post": {
                 "operationId": "publishUpload",
                 "summary": "Validate a complete upload and publish it as an immutable artifact.",
-                "description": "Idempotent: repeating it after success returns the same artifact with outcome existing, and so does publishing identical bytes and metadata already published by another upload; neither changes the current build nor queues notifications again. The store verifies every part and the whole digest, then reads the IPA's real Info.plist and embedded provisioning profile; it trusts no filename or client-declared metadata. Publication of the artifact, its selection as current and the notification outbox entries happen in one transaction. A refusal leaves the upload staged and publishes nothing.\n\nProblem codes: upload.not-found (404), upload.parts-missing (409), upload.closed (409), upload.expired (410), upload.length-mismatch (422), upload.digest-mismatch (422), ipa.invalid-archive (422), ipa.limits-exceeded (422), ipa.unsafe-path (422), ipa.app-bundle (422), ipa.metadata-invalid (422), ipa.unsigned (422), ipa.simulator (422), ipa.profile-unsupported (422), ipa.profile-mismatch (422), ipa.profile-expired (422), publication.version-build-reused (409), publication.metadata-conflict (409), publication.not-newer (409), publication.compatibility-change (409), publication.compatibility-notes-required (422), publication.current-changed (409), publication.app-not-in-scope (403), publication.text-too-long (422).",
+                "description": "Idempotent: repeating it after success returns the same artifact with outcome existing, and so does publishing identical bytes and metadata already published by another upload; neither changes the current build nor queues notifications again. The server verifies every part and the whole digest, then reads the IPA's real Info.plist and embedded provisioning profile; it trusts no filename or client-declared metadata. Publication of the artifact, its selection as current and the notification outbox entries happen in one transaction. A refusal leaves the upload staged and publishes nothing.\n\nProblem codes: upload.not-found (404), upload.parts-missing (409), upload.closed (409), upload.expired (410), upload.length-mismatch (422), upload.digest-mismatch (422), ipa.invalid-archive (422), ipa.limits-exceeded (422), ipa.unsafe-path (422), ipa.app-bundle (422), ipa.metadata-invalid (422), ipa.unsigned (422), ipa.simulator (422), ipa.profile-unsupported (422), ipa.profile-mismatch (422), ipa.profile-expired (422), publication.version-build-reused (409), publication.metadata-conflict (409), publication.not-newer (409), publication.compatibility-change (409), publication.compatibility-notes-required (422), publication.current-changed (409), publication.app-not-in-scope (403), publication.text-too-long (422).",
                 "tags": [
                     "publishing"
                 ],
@@ -1864,7 +1864,7 @@
             "put": {
                 "operationId": "issueUpdateCredential",
                 "summary": "Issue or rotate this pkg installation's shared update credential.",
-                "description": "The credential is bound to the member, this client installation and the store's configured pkg signing team, and expires after 30 days.\n\nProblem codes: auth.forbidden (403: the access token was not issued to the pkg-ios client).",
+                "description": "The credential is bound to the member, this client installation and the server's configured pkg signing team, and expires after 30 days.\n\nProblem codes: auth.forbidden (403: the access token was not issued to the pkg-ios client).",
                 "tags": [
                     "clients"
                 ],
@@ -2263,7 +2263,7 @@
             "post": {
                 "operationId": "reportLaunch",
                 "summary": "Report the build an app installation is running.",
-                "description": "Reports for apps the store does not know are recorded too. The store keeps the latest report per member and installation; records unseen for 180 days are deleted.\n\nProblem codes: update.credential-missing (401), update.credential-expired (401), update.credential-revoked (401), update.team-mismatch (403), update.invalid-request (422), rate-limited (429), server.unavailable (503).",
+                "description": "Reports for apps the server does not know are recorded too. The server keeps the latest report per member and installation; records unseen for 180 days are deleted.\n\nProblem codes: update.credential-missing (401), update.credential-expired (401), update.credential-revoked (401), update.team-mismatch (403), update.invalid-request (422), rate-limited (429), server.unavailable (503).",
                 "tags": [
                     "updates"
                 ],
@@ -2857,14 +2857,14 @@
             "session": {
                 "type": "apiKey",
                 "in": "cookie",
-                "name": "__Secure-pkg-store.session_token",
-                "description": "The browser session cookie set when signing in on the store's website (Secure, HttpOnly, SameSite=Lax). Role names in a requirement: administrator. Unsafe requests from a browser must be same-origin."
+                "name": "__Secure-pkg-server.session_token",
+                "description": "The browser session cookie set when signing in on the server's website (Secure, HttpOnly, SameSite=Lax). Role names in a requirement: administrator. Unsafe requests from a browser must be same-origin."
             },
             "bearer": {
                 "type": "http",
                 "scheme": "bearer",
                 "bearerFormat": "OAuth 2.0 access token (pkga_…)",
-                "description": "An access token issued to the preconfigured pkg-ios or pkg-cli client for the API audience (see GET /api/store). The store checks the token, its revocation, and the member's current membership on every request. Role names in a requirement: administrator (the member's role) and pkg-ios (a token issued to the iOS client)."
+                "description": "An access token issued to the preconfigured pkg-ios or pkg-cli client for the API audience (see GET /api/server). The server checks the token, its revocation, and the member's current membership on every request. Role names in a requirement: administrator (the member's role) and pkg-ios (a token issued to the iOS client)."
             },
             "automation": {
                 "type": "http",
@@ -3210,14 +3210,14 @@
                 "minLength": 3,
                 "maxLength": 320,
                 "pattern": "^\\s*[^@\\s]+@[^@\\s]+\\s*$",
-                "description": "An email address. The store matches addresses case-insensitively after trimming surrounding whitespace, and answers with the trimmed, lowercased form."
+                "description": "An email address. The server matches addresses case-insensitively after trimming surrounding whitespace, and answers with the trimmed, lowercased form."
             },
             "Version": {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 64,
                 "pattern": "^[0-9]{1,15}(\\.[0-9]{1,15}){0,2}$",
-                "description": "An app version or build number: one to three dot-separated non-negative integers. The store compares versions numerically component by component, missing components counting as zero, and never lexically: 1.10 is newer than 1.9, and 2 equals 2.0.0."
+                "description": "An app version or build number: one to three dot-separated non-negative integers. The server compares versions numerically component by component, missing components counting as zero, and never lexically: 1.10 is newer than 1.9, and 2 equals 2.0.0."
             },
             "OSVersion": {
                 "type": "string",
@@ -3367,7 +3367,7 @@
                 "properties": {
                     "type": {
                         "type": "string",
-                        "description": "A URI naming the kind of problem: urn:pkg-store:problem:<code>. Handle values you do not know."
+                        "description": "A URI naming the kind of problem: urn:pkg-server:problem:<code>. Handle values you do not know."
                     },
                     "title": {
                         "type": "string",
@@ -3507,7 +3507,7 @@
                         "items": {
                             "type": "string"
                         },
-                        "description": "The scopes a native or CLI client requests: store, and offline_access for a refresh token."
+                        "description": "The scopes a native or CLI client requests: server, and offline_access for a refresh token."
                     },
                     "ios": {
                         "$ref": "#/components/schemas/OAuthClientRegistration"
@@ -3517,7 +3517,7 @@
                     }
                 }
             },
-            "StoreDiscovery": {
+            "ServerDiscovery": {
                 "type": "object",
                 "description": "What a client needs before signing in. Contains nothing private.",
                 "required": [
@@ -3530,14 +3530,14 @@
                 "properties": {
                     "origin": {
                         "type": "string",
-                        "description": "The store's canonical HTTPS origin, from its configuration."
+                        "description": "The server's canonical HTTPS origin, from its configuration."
                     },
                     "protocolVersions": {
                         "type": "array",
                         "items": {
                             "type": "integer"
                         },
-                        "description": "Store protocol versions this server supports. This document describes version 1."
+                        "description": "Server protocol versions this server supports. This document describes version 1."
                     },
                     "updateProtocolVersions": {
                         "type": "array",
@@ -3555,7 +3555,7 @@
                                 "magic-link",
                                 "password-totp"
                             ],
-                            "description": "A sign-in method the store offers. Handle values you do not know."
+                            "description": "A sign-in method the server offers. Handle values you do not know."
                         },
                         "description": "The sign-in methods the website offers."
                     },
@@ -3634,7 +3634,7 @@
             },
             "Member": {
                 "type": "object",
-                "description": "An entry of the store's allow list.",
+                "description": "An entry of the server's allow list.",
                 "required": [
                     "email",
                     "state",
@@ -4101,7 +4101,7 @@
             },
             "CallerAppState": {
                 "type": "object",
-                "description": "What the store knows about the calling member and this app.",
+                "description": "What the server knows about the calling member and this app.",
                 "required": [
                     "lastRequest",
                     "lastReport",
@@ -4166,7 +4166,7 @@
             },
             "App": {
                 "type": "object",
-                "description": "An app, identified within the store by its signing team and bundle identifier.",
+                "description": "An app, identified within the server by its signing team and bundle identifier.",
                 "required": [
                     "id",
                     "teamId",
@@ -4351,7 +4351,7 @@
                                 "type": "null"
                             }
                         ],
-                        "description": "The store's app with this team and bundle identifier; null when the store has none."
+                        "description": "The server's app with this team and bundle identifier; null when the server has none."
                     },
                     "appName": {
                         "type": [
@@ -4382,7 +4382,7 @@
                     },
                     "updateAvailable": {
                         "type": "boolean",
-                        "description": "Whether the store's current build is newer than the reported one."
+                        "description": "Whether the server's current build is newer than the reported one."
                     }
                 }
             },
@@ -4500,7 +4500,7 @@
                 "properties": {
                     "maxSize": {
                         "type": "integer",
-                        "description": "The largest IPA the store accepts, in bytes."
+                        "description": "The largest IPA the server accepts, in bytes."
                     },
                     "partSize": {
                         "type": "integer",
@@ -4591,7 +4591,7 @@
                                 "type": "null"
                             }
                         ],
-                        "description": "The app with this team and bundle identifier; null when the store has none yet."
+                        "description": "The app with this team and bundle identifier; null when the server has none yet."
                     },
                     "newestRelease": {
                         "oneOf": [
@@ -5106,7 +5106,7 @@
                     },
                     "secret": {
                         "type": "string",
-                        "description": "pkgp_ followed by the secret. Shown only in this response; the store keeps only its hash. Send it as Authorization: Bearer."
+                        "description": "pkgp_ followed by the secret. Shown only in this response; the server keeps only its hash. Send it as Authorization: Bearer."
                     }
                 }
             },
@@ -5122,14 +5122,14 @@
                 "properties": {
                     "credential": {
                         "type": "string",
-                        "description": "pkgu_ followed by the secret. The store keeps only its hash."
+                        "description": "pkgu_ followed by the secret. The server keeps only its hash."
                     },
                     "expiresAt": {
                         "$ref": "#/components/schemas/Timestamp"
                     },
                     "origin": {
                         "type": "string",
-                        "description": "The store's canonical origin."
+                        "description": "The server's canonical origin."
                     },
                     "protocolVersion": {
                         "type": "integer",
@@ -5375,11 +5375,11 @@
                             "unavailable",
                             "unknown-app"
                         ],
-                        "description": "up-to-date: the running build is the current one or newer. available: release is newer and installable on this OS. unavailable: release is newer but cannot be installed (reason). unknown-app: the store has no app with this team and bundle identifier. Handle values you do not know."
+                        "description": "up-to-date: the running build is the current one or newer. available: release is newer and installable on this OS. unavailable: release is newer but cannot be installed (reason). unknown-app: the server has no app with this team and bundle identifier. Handle values you do not know."
                     },
                     "runningBuildWithdrawn": {
                         "type": "boolean",
-                        "description": "Whether the store withdrew the build that is running."
+                        "description": "Whether the server withdrew the build that is running."
                     },
                     "release": {
                         "oneOf": [

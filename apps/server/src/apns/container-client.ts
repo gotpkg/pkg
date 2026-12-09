@@ -1,16 +1,16 @@
-import type { NotificationDelivery } from "@gotpkg/store-core";
+import type { NotificationDelivery } from "@gotpkg/server-core";
 
 import { DELIVERIES_PATH, deliveriesResponse } from "./container-protocol";
 
 export interface ContainerClientOptions {
     /** Reaches the Container, such as its Durable Object stub's `fetch`. */
     fetch: (request: Request) => Promise<Response>;
-    /** `STORE_APNS_SENDER_SECRET`, the same value the Container was started with. */
+    /** `PKG_SERVER_APNS_SENDER_SECRET`, the same value the Container was started with. */
     secret: string;
 }
 
 /**
- * Store-core's notification delivery through the APNs Container, for the Worker. Uses only the
+ * Server-core's notification delivery through the APNs Container, for the Worker. Uses only the
  * Fetch API, so it runs in workerd. Rejects, with nothing attempted, unless the Container answers
  * with one result per delivery.
  */

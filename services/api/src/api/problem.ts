@@ -1,4 +1,4 @@
-/** The stable codes the API adds to store-core's refusals. */
+/** The stable codes the API adds to server-core's refusals. */
 export type ApiProblemCode =
     | "request.malformed"
     | "request.unsupported-media-type"
@@ -20,9 +20,9 @@ export type ProblemBody = {
     code: string;
 };
 
-/** The problem `type` URI for a code: urn:pkg-store:problem:<code>. */
+/** The problem `type` URI for a code: urn:pkg-server:problem:<code>. */
 export function problemType(code: string): string {
-    return `urn:pkg-store:problem:${code}`;
+    return `urn:pkg-server:problem:${code}`;
 }
 
 export function problemBody(

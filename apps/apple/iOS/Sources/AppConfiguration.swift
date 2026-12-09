@@ -1,5 +1,5 @@
 import Foundation
-import StoreDomain
+import PkgDomain
 
 /// What this build of pkg says about itself in its Info.plist, from Project.swift's build
 /// settings.

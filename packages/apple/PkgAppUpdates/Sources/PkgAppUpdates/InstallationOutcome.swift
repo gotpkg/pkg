@@ -14,8 +14,8 @@ public enum InstallationOutcome: Equatable, Sendable {
     /// Another installation request has not finished yet.
     case inProgress
 
-    /// The store refused the request because the offer is no longer current or eligible; the SDK checked again, so
-    /// ``UpdateController/status`` shows what the store offers now.
+    /// The server refused the request because the offer is no longer current or eligible; the SDK checked again, so
+    /// ``UpdateController/status`` shows what the server offers now.
     case offerChanged
 
     /// The app's ``InstallationPreparation`` threw, so nothing was handed to iOS.

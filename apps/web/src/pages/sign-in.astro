@@ -21,7 +21,7 @@ import { setFlash, takeFlash } from "../server/flash";
 type Step = "password" | "code" | "forgot";
 
 const { client } = Astro.locals.api;
-const { store } = Astro.locals.page;
+const { server } = Astro.locals.page;
 const query = Astro.url.searchParams;
 const search = Astro.url.search;
 const target = safeRedirectPath(query.get("redirect") ?? "") ?? "/";
@@ -101,9 +101,9 @@ if (Astro.request.method === "POST") {
                 if (intent === "code") {
                     return Astro.redirect(target, 303);
                 }
-                // The store always asks for the code after a correct password; a session here
+                // The server always asks for the code after a correct password; a session here
                 // would break that rule, so it is not used.
-                passwordError = "The store didn’t ask for your authentication code. Try again.";
+                passwordError = "The server didn’t ask for your authentication code. Try again.";
                 break;
             case "refused":
                 step = intent === "code" ? "code" : "password";
@@ -141,8 +141,8 @@ function withStep(next: Step | null): string {
         <h1 class="page-title">Sign in</h1>
         {authorization ? (
             <p class="muted">
-                Sign in to connect {oauthClientName(query.get("client_id") ?? "")} to the store
-                at{" "} {new URL(store.origin).host}.
+                Sign in to connect {oauthClientName(query.get("client_id") ?? "")} to the server
+                at{" "} {new URL(server.origin).host}.
             </p>
         ) : null}
     </div>
@@ -187,7 +187,7 @@ function withStep(next: Step | null): string {
             </form>
             {linkSentTo === null ? null : (
                 <Notice tone="success">
-                    If {linkSentTo} is on this store’s list, a sign-in link is on its way. It works
+                    If {linkSentTo} is on this server’s list, a sign-in link is on its way. It works
                     once, for 10 minutes.
                 </Notice>
             )}

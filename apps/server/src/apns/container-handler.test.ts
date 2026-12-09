@@ -1,4 +1,4 @@
-import type { NotificationDelivery, PushDelivery } from "@gotpkg/store-core";
+import type { NotificationDelivery, PushDelivery } from "@gotpkg/server-core";
 import { describe, expect, it } from "vitest";
 
 import { createContainerNotificationDelivery } from "./container-client";
@@ -10,10 +10,10 @@ const delivery: PushDelivery = {
     id: "delivery-1",
     token: "ab".repeat(32),
     environment: "development",
-    topic: "dev.gotpkg.store",
+    topic: "dev.gotpkg.pkg",
     payload: {
         aps: { alert: { title: "New build available", body: "Open pkg." }, sound: "default" },
-        pkg: { origin: "https://store.example", app: "app_01", artifact: "art_02" },
+        pkg: { origin: "https://server.example", app: "app_01", artifact: "art_02" },
     },
 };
 

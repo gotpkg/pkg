@@ -1,5 +1,5 @@
-// Writes the canonical OpenAPI document, what the store serves at /api/openapi.json, to a file:
-// `mise run store:generate` keeps openapi.canonical.json current, and `store:generate:check`
+// Writes the canonical OpenAPI document, what the server serves at /api/openapi.json, to a file:
+// `mise run server:generate` keeps openapi.canonical.json current, and `server:generate:check`
 // compares it. It runs tools/openapi-worker.ts in workerd through Wrangler, with a throwaway local
 // D1 database that is not kept.
 //

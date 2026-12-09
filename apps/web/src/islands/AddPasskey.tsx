@@ -7,7 +7,7 @@ import { useHydrated } from "./use-hydrated";
 type Added = { kind: "idle" } | { kind: "added" } | { kind: "failed"; error: unknown };
 
 /**
- * Creates a passkey for the signed-in member with their device's own prompt. When the store wants
+ * Creates a passkey for the signed-in member with their device's own prompt. When the server wants
  * a recent sign-in first, says so and offers it, coming back to `returnTo`. With `reload`, the page
  * reloads afterwards to list the new passkey.
  */

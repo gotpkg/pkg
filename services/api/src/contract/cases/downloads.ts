@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { OpenStore } from "../index";
-import type { Client, TestStore } from "../store";
+import type { OpenServer } from "../index";
+import type { Client, TestServer } from "../server";
 
 import { publish } from "../publishing";
-import { json } from "../store";
+import { json } from "../server";
 
 type Grant = { itmsServicesUrl: string; manifestUrl: string; expiresAt: string };
 
@@ -19,21 +19,21 @@ async function grantFor(
     return { manifest, ipa: manifest.replace(/manifest\.plist$/, "app.ipa") };
 }
 
-async function installer(store: TestStore) {
-    return store.anonymous();
+async function installer(server: TestServer) {
+    return server.anonymous();
 }
 
-export function downloadCases(open: OpenStore): void {
+export function downloadCases(open: OpenServer): void {
     describe("downloads", () => {
         it("serves the manifest and the IPA to a capability, with ranges and private caching", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             const receipt = await publish(admin.browser, {
                 name: "Box & <Co>",
                 bundleId: "com.example.box",
             });
             const paths = await grantFor(admin.browser, receipt.artifact.id);
-            const client = await installer(store);
+            const client = await installer(server);
 
             const manifest = await client.get(paths.manifest);
             expect(manifest.status).toBe(200);
@@ -83,16 +83,16 @@ export function downloadCases(open: OpenStore): void {
         });
 
         it("allows repeated requests until expiry and checks the capability every time", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const member = await store.member(admin, "dl@example.test");
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const member = await server.member(admin, "dl@example.test");
             const receipt = await publish(admin.browser);
             const paths = await grantFor(member.browser, receipt.artifact.id);
-            const client = await installer(store);
+            const client = await installer(server);
             expect((await client.get(paths.ipa)).status).toBe(200);
             expect((await client.get(paths.ipa)).status).toBe(200);
 
-            store.harness.clock.advance(15 * 60 * 1000 + 1000);
+            server.harness.clock.advance(15 * 60 * 1000 + 1000);
             const expired = await client.get(paths.manifest);
             expect(expired.status).toBe(410);
             expect(await expired.json()).toMatchObject({ code: "download.expired" });
@@ -100,25 +100,25 @@ export function downloadCases(open: OpenStore): void {
         });
 
         it("stops a grant when the build is withdrawn or the member removed", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const member = await store.member(admin, "gone@example.test");
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const member = await server.member(admin, "gone@example.test");
             const receipt = await publish(admin.browser);
             const memberPaths = await grantFor(member.browser, receipt.artifact.id);
             await admin.browser.delete("/api/members/gone%40example.test");
-            expect((await store.anonymous().get(memberPaths.ipa)).status).toBe(404);
+            expect((await server.anonymous().get(memberPaths.ipa)).status).toBe(404);
 
             const adminPaths = await grantFor(admin.browser, receipt.artifact.id);
             await admin.browser.post(`/api/artifacts/${receipt.artifact.id}/withdrawal`);
-            const withdrawn = await store.anonymous().get(adminPaths.ipa);
+            const withdrawn = await server.anonymous().get(adminPaths.ipa);
             expect(withdrawn.status).toBe(410);
             expect(await withdrawn.clone().json()).toMatchObject({ code: "artifact.withdrawn" });
             expect(withdrawn.headers.get("Cache-Control")).toBe("private, no-store");
         });
 
         it("answers an unknown capability with a problem, never a redirect", async () => {
-            const store = await open();
-            const response = await store.browser().get("/dl/not-a-token/app.ipa");
+            const server = await open();
+            const response = await server.browser().get("/dl/not-a-token/app.ipa");
             expect(response.status).toBe(404);
             expect(response.headers.get("Location")).toBeNull();
             expect(response.headers.get("Content-Type")).toContain("application/problem+json");

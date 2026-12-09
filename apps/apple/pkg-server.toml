@@ -1,0 +1,8 @@
+# Publishes pkg itself with `pkg server publish --team <TEAM_ID>` from this directory. The team is
+# operator-specific, so it is not recorded here; Config/Identity.local.xcconfig sets the bundle ID.
+workspace = "Pkg.xcworkspace"
+scheme = "Pkg"
+configuration = "Release"
+export-method = "development"
+description = "pkg server client"
+prepare = ["tuist", "generate", "--no-open"]

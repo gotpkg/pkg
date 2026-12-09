@@ -1,7 +1,7 @@
-// The Node store for the end-to-end suite, as Playwright's `webServer`: apps/server's harness
-// (`startStoreServer`) on a fresh SQLite database and artifact directory, serving the Node build's
+// The Node server for the end-to-end suite, as Playwright's `webServer`: apps/server's harness
+// (`startPkgServer`) on a fresh SQLite database and artifact directory, serving the Node build's
 // pages (dist/node/server/entry.mjs), sending email to the suite's mail sink and notifications to
-// its scripted APNs. Run with Node from apps/web/ after `mise run store:build:node`.
+// its scripted APNs. Run with Node from apps/web/ after `mise run server:build:node`.
 //
 // apps/server and the API are TypeScript sources written for a bundler, so Vite's module loader
 // runs them here, as the server's own build would bundle them.
@@ -24,26 +24,31 @@ const loader = await createServer({
     logLevel: "error",
     server: { middlewareMode: true, hmr: false, ws: false },
 });
-const { startStoreServer } = await loader.ssrLoadModule("@gotpkg/store-server");
+const { startPkgServer } = await loader.ssrLoadModule("@gotpkg/server-node");
 const { sinkEmailSender } = await loader.ssrLoadModule("/e2e/support/sink-email-sender.ts");
 const { scriptedNotificationDelivery } = await loader.ssrLoadModule(
     "/e2e/support/scripted-notification-delivery.ts",
 );
 const { handlePage } = await import(pathToFileURL("dist/node/server/entry.mjs").href);
 
-const dataDir = mkdtempSync(join(tmpdir(), "pkg-store-e2e-"));
-const store = await startStoreServer({
-    env: { ...process.env, STORE_STORAGE: "filesystem", STORE_DATA_DIR: dataDir, PORT: port },
+const dataDir = mkdtempSync(join(tmpdir(), "pkg-server-e2e-"));
+const server = await startPkgServer({
+    env: {
+        ...process.env,
+        PKG_SERVER_STORAGE: "filesystem",
+        PKG_SERVER_DATA_DIR: dataDir,
+        PORT: port,
+    },
     hostname: "127.0.0.1",
     migrations: "../../services/api/drizzle",
     pages: handlePage,
     email: sinkEmailSender(mailbox),
     notifications: scriptedNotificationDelivery(),
 });
-console.log(`Node store listening at ${store.url}`);
+console.log(`Node server listening at ${server.url}`);
 
 async function stop() {
-    await store.stop();
+    await server.stop();
     await loader.close();
     rmSync(dataDir, { recursive: true, force: true });
     process.exit(0);

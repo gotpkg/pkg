@@ -30,7 +30,7 @@ describe("encodeWithinLimit", () => {
         expect(qualities).toEqual([...qualities].sort((a, b) => b - a));
     });
 
-    test("fails rather than upload a photo the store would refuse", async () => {
+    test("fails rather than upload a photo the server would refuse", async () => {
         await expect(
             encodeWithinLimit(async () => blobOfSize(MAX_IMAGE_BYTES + 1)),
         ).rejects.toThrow(/2 MB/);

@@ -48,7 +48,7 @@ let newAddress = "";
 
 function refusal(failure: unknown): string {
     return hasProblemCode(failure, "member.last-administrator")
-        ? "This is the store’s last administrator. Make someone else an administrator first."
+        ? "This is the server’s last administrator. Make someone else an administrator first."
         : problemMessage(failure);
 }
 

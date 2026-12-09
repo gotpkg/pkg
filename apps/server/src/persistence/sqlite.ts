@@ -1,6 +1,6 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
-import type { AtomicStatement, Persistence } from "@gotpkg/store-core";
+import type { AtomicStatement, Persistence } from "@gotpkg/server-core";
 import { drizzle } from "drizzle-orm/node-sqlite";
 import { migrate } from "drizzle-orm/node-sqlite/migrator";
 
@@ -22,7 +22,7 @@ interface PreparableStatement {
 }
 
 /**
- * The store's SQLite database on one connection, migrated before it is returned. An atomic unit
+ * The server's SQLite database on one connection, migrated before it is returned. An atomic unit
  * runs synchronously between BEGIN and COMMIT, so no other statement can reach the connection
  * while its transaction is open.
  */

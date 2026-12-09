@@ -1,8 +1,8 @@
 import { defineConfig } from "@hey-api/openapi-ts";
 
-// The pages' client: types and an SDK for every store operation and Better Auth endpoint in the
+// The pages' client: types and an SDK for every API operation and Better Auth endpoint in the
 // API's canonical document. Generated code is committed and never edited; `mise run
-// store:generate` rewrites it.
+// server:generate` rewrites it.
 export default defineConfig({
     input: "../../services/api/openapi.canonical.json",
     output: "./src/api/generated",

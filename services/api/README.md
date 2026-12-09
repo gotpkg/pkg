@@ -1,28 +1,28 @@
-# pkg store API
+# pkg server API
 
-`@gotpkg/store-api` is the HTTP surface of a pkg personal app store: the operations under `/api`, Better Auth under `/api/auth`, and the download capabilities under `/dl`. It runs unchanged on Cloudflare Workers (D1 and R2) and on Node (SQLite and a directory or S3 bucket); store-core (`packages/store-core`) owns the domain rules it calls.
+`@gotpkg/server-api` is the HTTP surface of a pkg server: the operations under `/api`, Better Auth under `/api/auth`, and the download capabilities under `/dl`. It runs unchanged on Cloudflare Workers (D1 and R2) and on Node (SQLite and a directory or S3 bucket); server-core (`packages/server-core`) owns the domain rules it calls.
 
-Two documents own the contract. [`openapi.json`](openapi.json) owns every operation, schema, status, problem code, pagination rule and the upload and download wire formats. This README owns what OpenAPI cannot express: who may call what, how membership and sign-in behave, how a publication moves through its states, what a grant and a notification promise, and what a deployment must keep true. [`openapi.canonical.json`](openapi.canonical.json) is `openapi.json` merged with the Better Auth endpoints the store offers; every client generates from it.
+Two documents own the contract. [`openapi.json`](openapi.json) owns every operation, schema, status, problem code, pagination rule and the upload and download wire formats. This README owns what OpenAPI cannot express: who may call what, how membership and sign-in behave, how a publication moves through its states, what a grant and a notification promise, and what a deployment must keep true. [`openapi.canonical.json`](openapi.canonical.json) is `openapi.json` merged with the Better Auth endpoints the server offers; every client generates from it.
 
 ## Credentials and what each may do
 
 Every request carries at most one credential. A bearer token's prefix says which kind it is.
 
-| Credential            | How it is sent                                                             | What it may do                                                                                                                               | Limits                                                                                                                                         |
-| --------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Browser session       | `__Secure-pkg-store.session_token` cookie (Secure, HttpOnly, SameSite=Lax) | Every member operation and Better Auth's account endpoints; administrator operations when the member is an administrator                     | 30 days, renewed daily while used; revoked by sign-out, password reset, password change (other sessions), member removal and operator recovery |
-| OAuth access token    | `Authorization: Bearer pkga_…`, issued to `pkg-ios` or `pkg-cli`           | The same operations as a session; the `/api/clients/…` operations only with a token issued to `pkg-ios`                                      | 1 hour; refresh tokens (`pkgr_…`) rotate on every use and last 30 days; refused unless issued for this store's API audience                    |
-| Automation credential | `Authorization: Bearer pkgp_…`                                             | Publishing only: preflight, uploads and publication, optionally restricted to listed app IDs                                                 | Expires (1 to 366 days, default 90); revocable; stops working when its creator is no longer an active administrator                            |
-| Update credential     | `Authorization: Bearer pkgu_…`                                             | Only `/api/updates/v1`: update checks, grants for the current eligible artifact of an app signed by the store's pkg team, and launch reports | 30 days; a rotated credential keeps working for at most 24 hours; revoked by logout, store switch, member removal and administrator revocation |
-| Download capability   | The token in `/dl/<token>/…`                                               | GET and HEAD of one artifact's manifest and IPA                                                                                              | 15 minutes; rechecked on every request                                                                                                         |
+| Credential            | How it is sent                                                              | What it may do                                                                                                                                | Limits                                                                                                                                          |
+| --------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser session       | `__Secure-pkg-server.session_token` cookie (Secure, HttpOnly, SameSite=Lax) | Every member operation and Better Auth's account endpoints; administrator operations when the member is an administrator                      | 30 days, renewed daily while used; revoked by sign-out, password reset, password change (other sessions), member removal and operator recovery  |
+| OAuth access token    | `Authorization: Bearer pkga_…`, issued to `pkg-ios` or `pkg-cli`            | The same operations as a session; the `/api/clients/…` operations only with a token issued to `pkg-ios`                                       | 1 hour; refresh tokens (`pkgr_…`) rotate on every use and last 30 days; refused unless issued for this server's API audience                    |
+| Automation credential | `Authorization: Bearer pkgp_…`                                              | Publishing only: preflight, uploads and publication, optionally restricted to listed app IDs                                                  | Expires (1 to 366 days, default 90); revocable; stops working when its creator is no longer an active administrator                             |
+| Update credential     | `Authorization: Bearer pkgu_…`                                              | Only `/api/updates/v1`: update checks, grants for the current eligible artifact of an app signed by the server's pkg team, and launch reports | 30 days; a rotated credential keeps working for at most 24 hours; revoked by logout, server switch, member removal and administrator revocation |
+| Download capability   | The token in `/dl/<token>/…`                                                | GET and HEAD of one artifact's manifest and IPA                                                                                               | 15 minutes; rechecked on every request                                                                                                          |
 
-The store keeps only SHA-256 hashes of OAuth tokens, automation and update credentials, download tokens, invitation tokens and sign-in link tokens.
+The server keeps only SHA-256 hashes of OAuth tokens, automation and update credentials, download tokens, invitation tokens and sign-in link tokens.
 
 An operation's `security` in `openapi.json` decides which credentials it accepts. Role names in a requirement narrow it: `administrator` (the member's role at the time of the request), `pkg-ios` (an access token issued to the iOS client) and `publishing` (an automation credential). A request with no credential gets 401 `auth.unauthenticated` (`update.credential-missing` on the update protocol). A credential of a kind the operation does not accept, or a member without the role, gets 403 `auth.forbidden`. Every member credential is checked against current membership on every request: a session or token of a disabled member stops working at once, and a role change applies to the next request.
 
-Nothing is reachable without a member credential except `GET /api/health`, `GET /api/store`, the OAuth authorization server metadata, Better Auth's sign-in and invitation endpoints, and `/dl` with a valid capability.
+Nothing is reachable without a member credential except `GET /api/health`, `GET /api/server`, the OAuth authorization server metadata, Better Auth's sign-in and invitation endpoints, and `/dl` with a valid capability.
 
-Unsafe browser requests must come from the store's own origin: a request with an `Origin` or `Sec-Fetch-Site` header that is not same-origin gets 403 `auth.cross-origin`. The API answers no CORS requests. Native clients and the CLI send neither header.
+Unsafe browser requests must come from the server's own origin: a request with an `Origin` or `Sec-Fetch-Site` header that is not same-origin gets 403 `auth.cross-origin`. The API answers no CORS requests. Native clients and the CLI send neither header.
 
 ## Membership
 
@@ -34,19 +34,19 @@ The allow list holds the addresses that may have accounts. Addresses match case-
 - An expired link can ask for a fresh one (`POST /api/auth/invitation/renew`). The answer is the same whether or not an email went out; one is sent only while the address is still invited.
 - A sign-in link requested for an invited address (`POST /api/auth/sign-in/magic-link`) is emailed as a fresh invitation with the sign-in link lifetime, replacing older links. For an address that is not listed, or is disabled, the answer is the same and no email is sent.
 - Removing an address (`DELETE /api/members/{email}`) withdraws a pending invitation, or disables the account. Disabling revokes, in one atomic write, the member's sessions, OAuth access and refresh tokens, update credentials, outstanding download grants and push subscriptions, and deletes their launch reports. The receipt counts what was revoked. The last active administrator can be neither removed nor demoted (409 `member.last-administrator`).
-- The bootstrap administrator: while the allow list has no administrator, the configured `STORE_ADMIN_EMAIL` is listed as an invited administrator. Nothing is emailed at startup. The operator enters that address on the sign-in page and receives a short-lived link that accepts the invitation. There is no first-visitor registration.
+- The bootstrap administrator: while the allow list has no administrator, the configured `PKG_SERVER_ADMIN_EMAIL` is listed as an invited administrator. Nothing is emailed at startup. The operator enters that address on the sign-in page and receives a short-lived link that accepts the invitation. There is no first-visitor registration.
 
 No endpoint creates an account any other way: Better Auth's sign-up endpoint is disabled, the magic link refuses sign-up, and the database hook that guards every Better Auth user creation refuses all of them. Only active members get a session, whatever the sign-in method.
 
-Profile images are visible only to signed-in members of the same store. An upload is a square JPEG or PNG of at most 1024 by 1024 pixels and 2 MB, identified by its content; the store removes every metadata block without re-encoding and keeps the result in artifact storage. Removing the image or disabling the account deletes it.
+Profile images are visible only to signed-in members of the same server. An upload is a square JPEG or PNG of at most 1024 by 1024 pixels and 2 MB, identified by its content; the server removes every metadata block without re-encoding and keeps the result in artifact storage. Removing the image or disabling the account deletes it.
 
 ## Sign-in
 
 The website offers three independent methods. Each ends in a session only for an active member.
 
-Passkeys use the relying party ID of `STORE_ORIGIN`'s host. Registering one needs a session created in the last 10 minutes, which an accepted invitation or a fresh sign-in provides.
+Passkeys use the relying party ID of `PKG_SERVER_ORIGIN`'s host. Registering one needs a session created in the last 10 minutes, which an accepted invitation or a fresh sign-in provides.
 
-Sign-in links (Better Auth's magic links) are emailed only to active members, last 10 minutes, work once, and stop working when a newer link is requested for the same address. Their redirect targets must be paths on the store's own origin. A consumed, expired or superseded link cannot create a session.
+Sign-in links (Better Auth's magic links) are emailed only to active members, last 10 minutes, work once, and stop working when a newer link is requested for the same address. Their redirect targets must be paths on the server's own origin. A consumed, expired or superseded link cannot create a session.
 
 Passwords always need TOTP:
 
@@ -61,7 +61,7 @@ Recovery from lost credentials uses a passkey or a sign-in link. Email access is
 
 Better Auth endpoints answer with Better Auth's error body (`{ "code", "message" }`). A refusal that needs recent sign-in is 403 `SESSION_NOT_FRESH`.
 
-Better Auth endpoints the store does not offer are disabled and absent from the canonical document: sign-up, user updates and email changes, account deletion, email verification, social sign-in and account linking, username availability checks, TOTP URI reads, email codes, backup codes, dynamic and administrative OAuth client management, introspection, UserInfo, end-session and stored-consent management. The list is `DISABLED_PATHS` in `src/auth/constants.ts`.
+Better Auth endpoints the server does not offer are disabled and absent from the canonical document: sign-up, user updates and email changes, account deletion, email verification, social sign-in and account linking, username availability checks, TOTP URI reads, email codes, backup codes, dynamic and administrative OAuth client management, introspection, UserInfo, end-session and stored-consent management. The list is `DISABLED_PATHS` in `src/auth/constants.ts`.
 
 ## Native and CLI sign-in
 
@@ -69,14 +69,14 @@ Better Auth's OAuth provider issues tokens to two preconfigured public clients. 
 
 | Client    | Redirect URI                                                     | Used by                                              |
 | --------- | ---------------------------------------------------------------- | ---------------------------------------------------- |
-| `pkg-ios` | `pkg-store://oauth/callback`, exactly                            | The pkg iOS app through `ASWebAuthenticationSession` |
-| `pkg-cli` | `http://127.0.0.1/callback` with any port (RFC 8252 section 7.3) | `pkg store login`                                    |
+| `pkg-ios` | `pkg-server://oauth/callback`, exactly                           | The pkg iOS app through `ASWebAuthenticationSession` |
+| `pkg-cli` | `http://127.0.0.1/callback` with any port (RFC 8252 section 7.3) | `pkg server login`                                   |
 
-Both use the authorization code flow with PKCE (S256 only) and `state`, request the scopes `store offline_access`, and pass `resource=<origin>/api` to the authorization and token requests. `GET /api/store` publishes the issuer, endpoints, client IDs and audience. Clients compare the issuer with the `iss` parameter of each authorization response (RFC 9207). The callback carries only the one-time code, never a session or token.
+Both use the authorization code flow with PKCE (S256 only) and `state`, request the scopes `server offline_access`, and pass `resource=<origin>/api` to the authorization and token requests. `GET /api/server` publishes the issuer, endpoints, client IDs and audience. Clients compare the issuer with the `iss` parameter of each authorization response (RFC 9207). The callback carries only the one-time code, never a session or token.
 
 The person approves the requesting client on the website's consent page every time: consent is not remembered between authorizations. Sign-in on the way may use any of the three methods. A sign-in link opened in another browser continues the authorization when its redirect target is `/api/auth/oauth2/authorize` with the original query.
 
-Access tokens are opaque and looked up on every request: a revoked or expired token, one issued to another client, one issued for another audience (another store's tokens included), and one whose member is no longer active are all refused. Refresh tokens rotate on every use; presenting a rotated refresh token again is refused. Logging out revokes the refresh token at `/api/auth/oauth2/revoke` and calls `DELETE /api/clients/{clientInstallationId}`.
+Access tokens are opaque and looked up on every request: a revoked or expired token, one issued to another client, one issued for another audience (another server's tokens included), and one whose member is no longer active are all refused. Refresh tokens rotate on every use; presenting a rotated refresh token again is refused. Logging out revokes the refresh token at `/api/auth/oauth2/revoke` and calls `DELETE /api/clients/{clientInstallationId}`.
 
 ## Catalog, publication and grants
 
@@ -101,12 +101,12 @@ A member requests installation of one available artifact (`POST /api/artifacts/{
 
 A pkg installation identifies itself with a random `clientInstallationId`. With an access token issued to `pkg-ios` it can:
 
-- Issue or rotate its shared update credential (`PUT /api/clients/{id}/update-credential`). The credential is bound to the member, that client installation and the store's configured pkg team (`STORE_PKG_TEAM_ID`).
+- Issue or rotate its shared update credential (`PUT /api/clients/{id}/update-credential`). The credential is bound to the member, that client installation and the server's configured pkg team (`PKG_SERVER_PKG_TEAM_ID`).
 - Revoke a credential it found in the keychain from an earlier installation (`POST /api/update-credentials/revocation`); the answer never says whether it was valid.
-- Subscribe to notifications (`PUT /api/clients/{id}/push-subscription`) with the APNs token, the environment from its own signed `aps-environment`, and its bundle ID as topic. The store refuses (422 `push.unsupported`) a topic other than `STORE_PKG_BUNDLE_ID` or any subscription when it has no APNs configuration; catalog access and installation still work.
+- Subscribe to notifications (`PUT /api/clients/{id}/push-subscription`) with the APNs token, the environment from its own signed `aps-environment`, and its bundle ID as topic. The server refuses (422 `push.unsupported`) a topic other than `PKG_SERVER_PKG_BUNDLE_ID` or any subscription when it has no APNs configuration; catalog access and installation still work.
 - Revoke everything it holds (`DELETE /api/clients/{id}`).
 
-The update credential works only on `/api/updates/v1`. A check names the calling app's team, bundle identifier, version, build and OS version; the bundle identifier is the app's claim, not an authenticated identity, which is why any app in pkg's keychain access group is an operator trust decision. A check never creates a grant and its answer contains no URL. A grant is refused (409 `update.offer-stale`) unless the artifact is the current, available artifact of an app signed by the credential's team. Update operations are rate limited per credential and answer 429 or 503 with `Retry-After` in seconds. The store keeps the latest launch report per member and installation, with first and last seen times, and deletes reports unseen for 180 days.
+The update credential works only on `/api/updates/v1`. A check names the calling app's team, bundle identifier, version, build and OS version; the bundle identifier is the app's claim, not an authenticated identity, which is why any app in pkg's keychain access group is an operator trust decision. A check never creates a grant and its answer contains no URL. A grant is refused (409 `update.offer-stale`) unless the artifact is the current, available artifact of an app signed by the credential's team. Update operations are rate limited per credential and answer 429 or 503 with `Retry-After` in seconds. The server keeps the latest launch report per member and installation, with first and last seen times, and deletes reports unseen for 180 days.
 
 ## Notifications
 
@@ -117,7 +117,11 @@ The payload is a generic alert and opaque references, never a grant, token or UR
 ```json
 {
     "aps": { "alert": { "title": "…", "body": "…" }, "sound": "default" },
-    "pkg": { "origin": "https://store.example.com", "app": "<App.id>", "artifact": "<Artifact.id>" }
+    "pkg": {
+        "origin": "https://server.example.com",
+        "app": "<App.id>",
+        "artifact": "<Artifact.id>"
+    }
 }
 ```
 
@@ -125,52 +129,52 @@ pkg ignores a notification whose `origin` is not its active connection's canonic
 
 ## Deployment invariants
 
-- `STORE_ORIGIN` decides the public origin, the passkey relying party ID, the OAuth issuer and audience, every link the store sends, and the only trusted origin. Nothing is derived from `Host`, `X-Forwarded-*` or `Origin` headers. Moving a store to another domain requires every member to enroll passkeys again and every client to reconnect.
-- The client address used for rate limits comes from one header the harness sets and the client cannot: `cf-connecting-ip` on Workers; on Node, a header the server writes after discarding any client-supplied copy and trusting forwarded addresses only from `STORE_TRUSTED_PROXIES`.
+- `PKG_SERVER_ORIGIN` decides the public origin, the passkey relying party ID, the OAuth issuer and audience, every link the server sends, and the only trusted origin. Nothing is derived from `Host`, `X-Forwarded-*` or `Origin` headers. Moving a server to another domain requires every member to enroll passkeys again and every client to reconnect.
+- The client address used for rate limits comes from one header the harness sets and the client cannot: `cf-connecting-ip` on Workers; on Node, a header the server writes after discarding any client-supplied copy and trusting forwarded addresses only from `PKG_SERVER_TRUSTED_PROXIES`.
 - Download capabilities, invitation links and sign-in links never appear in application logs, analytics, error reports or problem responses. Email delivery failures are logged with the provider's reason only. Invitation URLs carry the token in the fragment (`/join#token=…`), which browsers do not send to servers. Infrastructure logs (Cloudflare Logpush, reverse proxy access logs) must drop or redact the path of `/dl/` requests and the query of `/api/auth/magic-link/verify` and `/api/auth/reset-password/`; `/dl` responses must never enter a shared cache.
 - Residual risk: anyone holding an unexpired download URL can download that artifact until the grant expires or the member is disabled, and anyone holding an unexpired sign-in or invitation link can sign in as its address. Nothing can recall an IPA already downloaded or remove an installed app.
 - Better Auth's rate limits, verification values and sessions live in the database on both runtimes; nothing depends on isolate memory or eventually consistent storage.
-- Email goes out from the sender in `STORE_EMAIL_FROM` (`Name <address>` or a bare address). On Workers it is sent through Cloudflare Email Service's `send_email` binding `EMAIL` (`cloudflareEmailSender`), which may send only from that address, on a domain onboarded to Email Service in the same account; there is no email credential. On Docker it is sent through Resend's HTTP API with `STORE_RESEND_API_KEY` (`resendEmailSender`). Either adapter rejects a message the provider did not accept with an `EmailDeliveryError` whose text names the provider and its error code or status only, never the message or its link.
+- Email goes out from the sender in `PKG_SERVER_EMAIL_FROM` (`Name <address>` or a bare address). On Workers it is sent through Cloudflare Email Service's `send_email` binding `EMAIL` (`cloudflareEmailSender`), which may send only from that address, on a domain onboarded to Email Service in the same account; there is no email credential. On Docker it is sent through Resend's HTTP API with `PKG_SERVER_RESEND_API_KEY` (`resendEmailSender`). Either adapter rejects a message the provider did not accept with an `EmailDeliveryError` whose text names the provider and its error code or status only, never the message or its link.
 
 ## Operator recovery
 
 When every administrator has lost access, the operator runs the recovery tool with deployment or database credentials. There is no HTTP route for it.
 
 ```sh
-mise run store:recover -- [--email <address>] [--dry-run]                   # Workers production
-mise run store:recover:preview -- [--email <address>] [--dry-run]           # Workers preview
-docker compose exec store pkg-store-recover [--email <address>] [--dry-run]  # Node
+mise run server:recover -- [--email <address>] [--dry-run]                   # Workers production
+mise run server:recover:preview -- [--email <address>] [--dry-run]           # Workers preview
+docker compose exec server pkg-server-recover [--email <address>] [--dry-run]  # Node
 ```
 
-On Workers, `tools/recover-account.ts --environment production|preview` runs the command in a local workerd bound to the deployment's remote D1 database and R2 bucket. It names them as the deploy does (`STORE_WORKER_NAME`, default `pkg-store`, with `-preview` appended for the preview), finds the database's id through `wrangler d1 list`, and stops if the account has no such database. It needs Cloudflare credentials for that database and the deployment's `STORE_*` configuration, which Varlock supplies.
+On Workers, `tools/recover-account.ts --environment production|preview` runs the command in a local workerd bound to the deployment's remote D1 database and R2 bucket. It names them as the deploy does (`PKG_SERVER_WORKER_NAME`, default `pkg-server`, with `-preview` appended for the preview), finds the database's id through `wrangler d1 list`, and stops if the account has no such database. It needs Cloudflare credentials for that database and the deployment's `PKG_SERVER_*` configuration, which Varlock supplies.
 
-`--email` defaults to `STORE_ADMIN_EMAIL` and must name an active account. The tool deletes the account's passkeys, password and TOTP authenticator, revokes its sessions, OAuth tokens, update credentials and grants, and emails a sign-in link to the account's own address, which the operator configured. It prints a JSON audit receipt and records it in the database. `--dry-run` reports what it would revoke and changes and sends nothing.
+`--email` defaults to `PKG_SERVER_ADMIN_EMAIL` and must name an active account. The tool deletes the account's passkeys, password and TOTP authenticator, revokes its sessions, OAuth tokens, update credentials and grants, and emails a sign-in link to the account's own address, which the operator configured. It prints a JSON audit receipt and records it in the database. `--dry-run` reports what it would revoke and changes and sends nothing.
 
 ## Migrations
 
-Migrations live in `drizzle/`, one directory each, and only run forward: on Workers, `mise run store:deploy` and the deploy workflow apply them to D1 before the Worker deploys; on Docker, the server applies them at startup, before it accepts requests. A migration that drops or renames a table or column is destructive, and so is the table rebuild Drizzle writes for SQLite column changes. The deploy workflow refuses a push that adds one, and the operator deploys it by hand:
+Migrations live in `drizzle/`, one directory each, and only run forward: on Workers, `mise run server:deploy` and the deploy workflow apply them to D1 before the Worker deploys; on Docker, the server applies them at startup, before it accepts requests. A migration that drops or renames a table or column is destructive, and so is the table rebuild Drizzle writes for SQLite column changes. The deploy workflow refuses a push that adds one, and the operator deploys it by hand:
 
-1. Record a restore point. On Workers, `pnpm --dir apps/web exec wrangler d1 time-travel info <database>` prints the database's current bookmark, and `wrangler d1 export <database> --remote --output <file>` keeps a copy; the database is named like the Worker, `pkg-store` unless `STORE_WORKER_NAME` says otherwise. On Docker, stop the store and copy the `store-data` volume.
-2. Deploy the merged commit with `mise run store:deploy`, or start the new image.
+1. Record a restore point. On Workers, `pnpm --dir apps/web exec wrangler d1 time-travel info <database>` prints the database's current bookmark, and `wrangler d1 export <database> --remote --output <file>` keeps a copy; the database is named like the Worker, `pkg-server` unless `PKG_SERVER_WORKER_NAME` says otherwise. On Docker, stop the server and copy the `server-data` volume.
+2. Deploy the merged commit with `mise run server:deploy`, or start the new image.
 3. If the migration lost or damaged data, restore the restore point (`wrangler d1 time-travel restore <database> --bookmark <bookmark>`, or the volume copy) and deploy the previous commit or image. Everything written after the restore point is lost.
 
 ## Using the package
 
 ```ts
-import { createStoreApp, authRevocation, cloudflareEmailSender } from "@gotpkg/store-api";
-import { workersStoreContext } from "@gotpkg/store-api/workers";
+import { createServerApp, authRevocation, cloudflareEmailSender } from "@gotpkg/server-api";
+import { workersServerContext } from "@gotpkg/server-api/workers";
 
-const app = createStoreApp(context, { clientAddressHeader: "cf-connecting-ip" });
+const app = createServerApp(context, { clientAddressHeader: "cf-connecting-ip" });
 // app.fetch(request) serves /api/* and /dl/*.
 ```
 
-`@gotpkg/store-api/contract` exports `contractSuite(name, factory)`, the runtime-neutral Vitest suite that each harness runs against its own adapters. `src/contract/workers.test.ts` runs it in workerd against D1 and R2.
+`@gotpkg/server-api/contract` exports `contractSuite(name, factory)`, the runtime-neutral Vitest suite that each harness runs against its own adapters. `src/contract/workers.test.ts` runs it in workerd against D1 and R2.
 
-| Task                                     | Does                                                                                  |
-| ---------------------------------------- | ------------------------------------------------------------------------------------- |
-| `mise run store:generate`                | Routes from `openapi.json`, then `openapi.canonical.json`, then the TypeScript client |
-| `mise run store:generate:check`          | Fails when a generated file, the canonical document or the migrations are stale       |
-| `mise run store:auth:schema`             | Regenerates Better Auth's Drizzle schema into store-core                              |
-| `mise run store:db:generate <name>`      | Writes the next migration to `drizzle/`                                               |
-| `mise run store:test:api`                | The contract suite in workerd, and the tools on Node                                  |
-| `mise run store:openapi:breaking [base]` | Fails when the canonical document would break an existing client                      |
+| Task                                      | Does                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------- |
+| `mise run server:generate`                | Routes from `openapi.json`, then `openapi.canonical.json`, then the TypeScript client |
+| `mise run server:generate:check`          | Fails when a generated file, the canonical document or the migrations are stale       |
+| `mise run server:auth:schema`             | Regenerates Better Auth's Drizzle schema into server-core                             |
+| `mise run server:db:generate <name>`      | Writes the next migration to `drizzle/`                                               |
+| `mise run server:test:api`                | The contract suite in workerd, and the tools on Node                                  |
+| `mise run server:openapi:breaking [base]` | Fails when the canonical document would break an existing client                      |

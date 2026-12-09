@@ -1,4 +1,4 @@
-import StoreDomain
+import PkgDomain
 import UIKit
 import UserNotifications
 
@@ -31,7 +31,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationC
     }
 
     /// Opening a notification shows its app's current availability, fetched afresh, and only
-    /// for the signed-in store it names. UIKit asserts that the completion handler runs on the
+    /// for the signed-in server it names. UIKit asserts that the completion handler runs on the
     /// main thread; the `async` form of this method completes on whatever thread its task ends.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,

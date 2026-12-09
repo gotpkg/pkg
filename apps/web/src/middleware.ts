@@ -50,7 +50,7 @@ async function signedInMember(client: Client): Promise<Me | null> {
     if (response?.status === 401 || hasProblemCode(error, "member.inactive")) {
         return null;
     }
-    throw new Error(`The store API refused GET /api/me: ${problemMessage(error)}`);
+    throw new Error(`The API refused GET /api/me: ${problemMessage(error)}`);
 }
 
 function withCookies(response: Response, setCookies: readonly string[]): Response {

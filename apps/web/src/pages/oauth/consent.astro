@@ -14,8 +14,8 @@ import { signedInMember } from "../../server/member";
  * bound to the client's PKCE challenge; this page never sees a token.
  */
 const member = signedInMember(Astro.locals);
-// The store has no name; its host tells the member which store they are connecting.
-const host = new URL(Astro.locals.page.store.origin).host;
+// The server has no name; its host tells the member which server they are connecting to.
+const host = new URL(Astro.locals.page.server.origin).host;
 const search = Astro.url.search;
 const authorization = isAuthorizationRequest(search);
 const client = oauthClientName(Astro.url.searchParams.get("client_id") ?? "");
@@ -43,7 +43,7 @@ if (Astro.request.method === "POST" && authorization) {
                 <h1 class="page-title">Allow {client} to use your account at {host}?</h1>
                 <p>
                     {client} will act as <strong>{member.email}</strong> at {host}: it can list the
-                    store’s apps, request installations, and manage your profile and notifications.
+                    server’s apps, request installations, and manage your profile and notifications.
                     You can sign it out at any time from {client}.
                 </p>
                 {error === null ? null : <Notice tone="danger">{error}</Notice>}

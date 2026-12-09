@@ -13,18 +13,18 @@ public enum UpdateStatus: Equatable, Sendable {
     /// Pkg's shared item exists but could not be read, or is not a valid update credential.
     case credentialUnreadable
 
-    /// The shared credential belongs to a store other than ``UpdateConfiguration/pinnedOrigin``.
+    /// The shared credential belongs to a server other than ``UpdateConfiguration/pinnedOrigin``.
     case originMismatch(expected: URL, actual: URL)
 
-    /// The store says the app's team is not the team the operator's pkg build is signed by.
+    /// The server says the app's team is not the team the operator's pkg build is signed by.
     case teamMismatch
 
-    /// Pkg must connect to the store before the app can check: its shared credential is missing, expired, or revoked.
+    /// Pkg must connect to the server before the app can check: its shared credential is missing, expired, or revoked.
     ///
     /// ``UpdateController/openPkg()`` opens pkg, which signs in or refreshes the credential.
     case pkgMustConnect(PkgConnectionReason)
 
-    /// The store has no app with this team and bundle identifier.
+    /// The server has no app with this team and bundle identifier.
     case unknownApp
 
     /// The running build is the newest eligible build.
@@ -40,13 +40,13 @@ public enum UpdateStatus: Equatable, Sendable {
     case failed(UpdateFailure)
 }
 
-/// Why pkg must connect to the store.
+/// Why pkg must connect to the server.
 public enum PkgConnectionReason: Equatable, Sendable {
-    /// Pkg has not stored a shared update credential, or the store does not know it.
+    /// Pkg has not stored a shared update credential, or the server does not know it.
     case credentialMissing
     /// The shared update credential has expired; pkg renews it when it is next active.
     case credentialExpired
-    /// The shared update credential was revoked, for example by signing out of pkg or switching stores.
+    /// The shared update credential was revoked, for example by signing out of pkg or switching servers.
     case credentialRevoked
 }
 
@@ -56,6 +56,6 @@ public enum UpdateUnavailableReason: Equatable, Sendable {
     case expired
     /// The release needs a newer iOS version than this device runs.
     case requiresNewerOperatingSystem
-    /// The store gave a reason this release of the SDK does not recognize.
+    /// The server gave a reason this release of the SDK does not recognize.
     case unrecognized(String)
 }

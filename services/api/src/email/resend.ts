@@ -1,10 +1,10 @@
-import type { EmailSender } from "@gotpkg/store-core";
+import type { EmailSender } from "@gotpkg/server-core";
 
 import { EmailDeliveryError } from "./delivery-error";
 
 export type ResendOptions = {
     apiKey: string;
-    /** The sender, such as `pkg store <store@example.com>`. */
+    /** The sender, such as `pkg <pkg@example.com>`. */
     from: string;
     /** Defaults to the global fetch; tests pass their own. */
     fetch?: typeof globalThis.fetch;

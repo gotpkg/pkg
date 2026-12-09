@@ -76,7 +76,7 @@ const done = doneMessage(Astro.url, {
                 <input name="intent" type="hidden" value="name" />
                 <Field
                     autocomplete="name"
-                    description="How other members of the store see you."
+                    description="How other members of the server see you."
                     label="Name"
                     name="name"
                     required
@@ -87,7 +87,7 @@ const done = doneMessage(Astro.url, {
             <section aria-labelledby="email" class="flex flex-col gap-1.5">
                 <h2 class="field-label" id="email">Email address</h2>
                 <p class="mono">{member.email}</p>
-                <p class="field-description">Sign-in links from this store go to this address.</p>
+                <p class="field-description">Sign-in links from this server go to this address.</p>
             </section>
         </div>
     </div>

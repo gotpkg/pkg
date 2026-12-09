@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { type PageHandler, startStoreServer } from "./server";
+import { type PageHandler, startPkgServer } from "./server";
 
 // The build lays out dist/ as main.js beside drizzle/ (the API's migrations) and web/ (the
 // website's Node build), as the image copies it.
@@ -10,12 +10,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 async function main(): Promise<void> {
     const pages = await loadPages(join(here, "web", "server", "entry.mjs"));
-    const server = await startStoreServer({
+    const server = await startPkgServer({
         env: process.env,
         migrations: join(here, "drizzle"),
         pages,
     });
-    console.log(`pkg store listening on port ${server.url.port}`);
+    console.log(`pkg server listening on port ${server.url.port}`);
 
     let stopping = false;
     const stop = () => {

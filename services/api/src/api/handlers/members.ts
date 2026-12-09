@@ -1,4 +1,4 @@
-import type { StoreContext } from "@gotpkg/store-core";
+import type { ServerContext } from "@gotpkg/server-core";
 
 import {
     changeMemberRole,
@@ -8,7 +8,7 @@ import {
     removeMember,
     removeProfileImage,
     renameMember,
-} from "@gotpkg/store-core";
+} from "@gotpkg/server-core";
 
 import type { ApiEnv } from "../env";
 import type { RouteHandlers } from "../generated/hono.gen";
@@ -28,7 +28,7 @@ type MemberOperations =
     | "removeMember";
 
 export function memberHandlers(
-    context: StoreContext,
+    context: ServerContext,
 ): Pick<RouteHandlers<ApiEnv>, MemberOperations> {
     const { origin } = context.config.public;
     return {

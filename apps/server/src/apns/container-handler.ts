@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
-import type { NotificationDelivery } from "@gotpkg/store-core";
+import type { NotificationDelivery } from "@gotpkg/server-core";
 
 import {
     DELIVERIES_PATH,
@@ -11,7 +11,7 @@ import {
 
 export interface ContainerHandlerOptions {
     sender: NotificationDelivery;
-    /** `STORE_APNS_SENDER_SECRET`, which the Worker presents as a bearer token. */
+    /** `PKG_SERVER_APNS_SENDER_SECRET`, which the Worker presents as a bearer token. */
     secret: string;
 }
 

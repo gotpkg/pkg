@@ -1,9 +1,9 @@
-// A store context for tools that build Better Auth without serving anyone: `store:auth:schema`
-// reads its plugins and `store:generate` its OpenAPI document. Neither queries anything, so every
+// A server context for tools that build Better Auth without serving anyone: `server:auth:schema`
+// reads its plugins and `server:generate` its OpenAPI document. Neither queries anything, so every
 // adapter that could reach a database, storage or a mailbox fails loudly instead.
-import type { StoreContext } from "@gotpkg/store-core";
+import type { ServerContext } from "@gotpkg/server-core";
 
-import { parseStoreConfig } from "@gotpkg/store-core";
+import { parseServerConfig } from "@gotpkg/server-core";
 import { drizzle } from "drizzle-orm/d1";
 
 import { authRevocation } from "../src/auth/revocation";
@@ -16,19 +16,19 @@ function refusing<T extends object>(name: string): T {
     return new Proxy({} as T, { get: (_, key) => unused(`${name}.${String(key)}`) });
 }
 
-export function offlineStoreContext(): StoreContext {
+export function offlineServerContext(): ServerContext {
     const persistence = {
         db: drizzle(refusing<D1Database>("database")),
         atomic: () => unused("persistence.atomic"),
     };
     return {
-        config: parseStoreConfig(
+        config: parseServerConfig(
             {
-                STORE_ORIGIN: "https://store.example",
-                STORE_PKG_TEAM_ID: "ABCDE12345",
-                STORE_AUTH_SECRET: "offline-tool-only-not-a-secret-0123456789",
-                STORE_ADMIN_EMAIL: "admin@store.example",
-                STORE_EMAIL_FROM: "store@store.example",
+                PKG_SERVER_ORIGIN: "https://server.example",
+                PKG_SERVER_PKG_TEAM_ID: "ABCDE12345",
+                PKG_SERVER_AUTH_SECRET: "offline-tool-only-not-a-secret-0123456789",
+                PKG_SERVER_ADMIN_EMAIL: "admin@server.example",
+                PKG_SERVER_EMAIL_FROM: "pkg@server.example",
             },
             "workers",
         ),

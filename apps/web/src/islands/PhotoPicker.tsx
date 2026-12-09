@@ -23,7 +23,7 @@ const CENTERED: CropChoice = { zoom: 1, x: 0.5, y: 0.5 };
 
 /**
  * Picks a photo file and crops it to a square, which it hands over as a JPEG of at most 1024 by
- * 1024 pixels and 2 MB: the store neither decodes nor resizes images. The crop dialog stays open
+ * 1024 pixels and 2 MB: the server neither decodes nor resizes images. The crop dialog stays open
  * until `onPick` settles, so saving the photo shows as part of choosing it.
  */
 export function PhotoPicker({

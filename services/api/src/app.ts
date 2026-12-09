@@ -1,4 +1,4 @@
-import type { StoreContext } from "@gotpkg/store-core";
+import type { ServerContext } from "@gotpkg/server-core";
 import type { MiddlewareHandler } from "hono";
 
 import { Hono } from "hono";
@@ -25,7 +25,7 @@ import { securityMiddleware } from "./api/security";
 import { createAuth } from "./auth/auth";
 import { createDownloads } from "./dl/routes";
 
-export type StoreAppOptions = {
+export type ServerAppOptions = {
     /**
      * The request header carrying the client's address, which the harness sets and the client
      * cannot: `cf-connecting-ip` on Workers.
@@ -36,17 +36,17 @@ export type StoreAppOptions = {
 };
 
 /**
- * The store's HTTP surface: the API under /api (Better Auth under /api/auth) and the download
+ * The server's HTTP surface: the API under /api (Better Auth under /api/auth) and the download
  * capabilities under /dl. Paths outside those two are left to whoever mounts it.
  */
-export function createStoreApp(context: StoreContext, options: StoreAppOptions): Hono {
+export function createServerApp(context: ServerContext, options: ServerAppOptions): Hono {
     const app = new Hono();
     app.route("/api", createApi(context, options));
     app.route("/dl", createDownloads(context));
     return app;
 }
 
-function createApi(context: StoreContext, options: StoreAppOptions): Hono<ApiEnv> {
+function createApi(context: ServerContext, options: ServerAppOptions): Hono<ApiEnv> {
     const auth = createAuth({ context, clientAddressHeader: options.clientAddressHeader });
     const { origin } = context.config.public;
     const rateRule = options.updateRateLimit ?? UPDATE_RATE_LIMIT;
@@ -98,9 +98,9 @@ const privateResponses = createMiddleware(async (c, next) => {
 });
 
 /**
- * Unsafe browser requests must come from the store's own origin. Hono's csrf() refuses a request
+ * Unsafe browser requests must come from the server's own origin. Hono's csrf() refuses a request
  * whose body a cross-site form could send unless `Sec-Fetch-Site` says same-origin or `Origin` is
- * the store's; a JSON or binary body would need a CORS preflight, which the API never grants.
+ * the server's; a JSON or binary body would need a CORS preflight, which the API never grants.
  * A request carrying neither header is not a browser's (the native app, the CLI, scripts), so it
  * skips the check.
  */
@@ -113,7 +113,7 @@ function sameOriginBrowsers(origin: string): MiddlewareHandler {
     );
 }
 
-function updateRateLimit(context: StoreContext, rule: RateLimitRule): MiddlewareHandler<ApiEnv> {
+function updateRateLimit(context: ServerContext, rule: RateLimitRule): MiddlewareHandler<ApiEnv> {
     return createMiddleware<ApiEnv>(async (c, next) => {
         const caller = c.var.caller;
         const key = `pkg-update:${caller.kind === "update" ? caller.update.credentialId : "unknown"}`;

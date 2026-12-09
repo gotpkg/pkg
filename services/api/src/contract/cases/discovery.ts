@@ -1,38 +1,38 @@
 import { expect, it } from "vitest";
 
-import type { OpenStore } from "../index";
+import type { OpenServer } from "../index";
 
-import { STORE_ORIGIN } from "../harness";
+import { PKG_SERVER_ORIGIN } from "../harness";
 
-export function discoveryCases(open: OpenStore): void {
+export function discoveryCases(open: OpenServer): void {
     it("answers health and discovery before sign-in, from configuration only", async () => {
-        const store = await open();
-        const client = store.anonymous();
+        const server = await open();
+        const client = server.anonymous();
         const health = await client.get("/api/health");
         expect(health.status).toBe(200);
         expect(await health.json()).toMatchObject({ status: "ok" });
 
-        const discovery = await client.request("GET", "/api/store", {
+        const discovery = await client.request("GET", "/api/server", {
             headers: { "X-Forwarded-Host": "evil.example", "X-Forwarded-Proto": "http" },
         });
         expect(discovery.status).toBe(200);
         const body = (await discovery.json()) as Record<string, unknown>;
         expect(body).toMatchObject({
-            origin: STORE_ORIGIN,
+            origin: PKG_SERVER_ORIGIN,
             protocolVersions: [1],
             updateProtocolVersions: [1],
             oauth: {
-                issuer: `${STORE_ORIGIN}/api/auth`,
-                audience: `${STORE_ORIGIN}/api`,
-                ios: { clientId: "pkg-ios", redirectUri: "pkg-store://oauth/callback" },
+                issuer: `${PKG_SERVER_ORIGIN}/api/auth`,
+                audience: `${PKG_SERVER_ORIGIN}/api`,
+                ios: { clientId: "pkg-ios", redirectUri: "pkg-server://oauth/callback" },
                 cli: { clientId: "pkg-cli" },
             },
         });
     });
 
-    it("serves the canonical document with the store's operations and Better Auth's", async () => {
-        const store = await open();
-        const response = await store.anonymous().get("/api/openapi.json");
+    it("serves the canonical document with the server's operations and Better Auth's", async () => {
+        const server = await open();
+        const response = await server.anonymous().get("/api/openapi.json");
         expect(response.status).toBe(200);
         const document = (await response.json()) as { paths: Record<string, unknown> };
         expect(Object.keys(document.paths)).toEqual(
@@ -47,8 +47,8 @@ export function discoveryCases(open: OpenStore): void {
     });
 
     it("keeps every private operation behind a credential", async () => {
-        const store = await open();
-        const client = store.anonymous();
+        const server = await open();
+        const client = server.anonymous();
         for (const path of [
             "/api/me",
             "/api/apps",

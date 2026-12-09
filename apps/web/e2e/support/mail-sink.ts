@@ -1,10 +1,10 @@
 import { createServer, type Server } from "node:http";
 
-import type { EmailMessage } from "@gotpkg/store-core";
+import type { EmailMessage } from "@gotpkg/server-core";
 
 /**
  * The suite's stand-in for an email provider: `POST /<mailbox>` stores a message, and
- * `GET /<mailbox>?to=<address>` lists that address's messages, oldest first. Each store under test
+ * `GET /<mailbox>?to=<address>` lists that address's messages, oldest first. Each server under test
  * has its own mailbox.
  */
 export async function startMailSink(port: number): Promise<{ close(): Promise<void> }> {

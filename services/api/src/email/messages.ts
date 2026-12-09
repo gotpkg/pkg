@@ -1,6 +1,6 @@
-import type { EmailMessage } from "@gotpkg/store-core";
+import type { EmailMessage } from "@gotpkg/server-core";
 
-/** The emails the API sends itself; store-core writes the invitation emails. */
+/** The emails the API sends itself; server-core writes the invitation emails. */
 export function signInLinkMessage(to: string, url: string, minutes: number): EmailMessage {
     return message(to, "Sign in to pkg", [
         `Use this link to sign in to pkg. It works once, for ${minutes} minutes.`,

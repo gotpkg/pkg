@@ -1,17 +1,17 @@
 // The contract suite's harness on Workers: D1 (one batch per atomic write) and R2. The test file's
-// D1 database and R2 bucket are wiped before each fresh store.
-import { parseStoreConfig } from "@gotpkg/store-core";
+// D1 database and R2 bucket are wiped before each fresh server.
+import { parseServerConfig } from "@gotpkg/server-core";
 import {
     ManualClock,
     RecordingEmailSender,
     ScriptedNotificationDelivery,
-} from "@gotpkg/store-core/testing";
+} from "@gotpkg/server-core/testing";
 import { env } from "cloudflare:workers";
 
 import type { HarnessFactory } from "./harness";
 
-import { createStoreApp } from "../app";
-import { workersStoreContext } from "../workers";
+import { createServerApp } from "../app";
+import { workersServerContext } from "../workers";
 
 /** A harness factory over the test file's D1 database and an R2 bucket (the binding by default). */
 export function workersFactory(r2: R2Bucket = env.R2): HarnessFactory {
@@ -21,8 +21,8 @@ export function workersFactory(r2: R2Bucket = env.R2): HarnessFactory {
         const email = new RecordingEmailSender();
         const notifications = new ScriptedNotificationDelivery();
         const context = {
-            ...workersStoreContext({
-                config: parseStoreConfig(setup.variables, "workers", setup.limits),
+            ...workersServerContext({
+                config: parseServerConfig(setup.variables, "workers", setup.limits),
                 d1: env.D1,
                 r2,
                 email,
@@ -30,7 +30,7 @@ export function workersFactory(r2: R2Bucket = env.R2): HarnessFactory {
             }),
             clock,
         };
-        const app = createStoreApp(context, {
+        const app = createServerApp(context, {
             clientAddressHeader: "cf-connecting-ip",
             updateRateLimit: setup.updateRateLimit,
         });
@@ -53,7 +53,7 @@ export function workersFactory(r2: R2Bucket = env.R2): HarnessFactory {
     };
 }
 
-/** An empty store: every table but the migration log emptied, every object deleted. */
+/** An empty server: every table but the migration log emptied, every object deleted. */
 async function wipe(d1: D1Database, r2: R2Bucket): Promise<void> {
     const tables = await d1
         .prepare(

@@ -6,7 +6,7 @@
 !pnpm-workspace.yaml
 !pnpm-lock.yaml
 !site/package.json
-!packages/store-core/
+!packages/server-core/
 !services/api/
 !apps/web/
 !apps/server/

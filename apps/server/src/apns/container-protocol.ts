@@ -4,14 +4,14 @@ import { z } from "zod";
  * The private wire contract between the Worker and the APNs Container, which runs this package's
  * sender on Workers deployments.
  *
- * `POST /v1/deliveries` with `Authorization: Bearer <STORE_APNS_SENDER_SECRET>` and a JSON body
- * `{ "deliveries": PushDelivery[] }` (1 to {@link MAX_DELIVERIES_PER_REQUEST}) answers 200
+ * `POST /v1/deliveries` with `Authorization: Bearer <PKG_SERVER_APNS_SENDER_SECRET>` and a JSON
+ * body `{ "deliveries": PushDelivery[] }` (1 to {@link MAX_DELIVERIES_PER_REQUEST}) answers 200
  * `{ "results": PushDeliveryResult[] }`, one result per delivery. Any other answer means no
  * delivery was attempted: 401 for a missing or wrong secret, 400 for a body that is not exactly
  * this shape, 413 for a body over {@link MAX_REQUEST_BYTES}, 415 for a non-JSON body. `GET
  * /health` answers 200 without credentials.
  *
- * The Container takes no upstream URL and builds no payload of its own: it sends store-core's
+ * The Container takes no upstream URL and builds no payload of its own: it sends server-core's
  * generic alert to Apple's endpoint for each delivery's environment, and only for the topic it
  * was configured with.
  */

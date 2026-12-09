@@ -1,4 +1,4 @@
-import type { StoreContext } from "@gotpkg/store-core";
+import type { ServerContext } from "@gotpkg/server-core";
 import type { Context, Hono, MiddlewareHandler } from "hono";
 
 import {
@@ -7,7 +7,7 @@ import {
     putUploadArtwork,
     putUploadPart,
     setProfileImage,
-} from "@gotpkg/store-core";
+} from "@gotpkg/server-core";
 import { every } from "hono/combine";
 
 import type { ApiEnv } from "./env";
@@ -26,12 +26,12 @@ export type MiddlewareFor = (operation: {
 
 /**
  * The operations whose request body is raw bytes, which the generated routes do not serve:
- * profile images, upload parts and upload artwork. Each streams its body to store-core without
+ * profile images, upload parts and upload artwork. Each streams its body to server-core without
  * buffering it, after the same security middleware the generated routes run.
  */
 export function registerBinaryRoutes(
     api: Hono<ApiEnv>,
-    context: StoreContext,
+    context: ServerContext,
     middlewareFor: MiddlewareFor,
 ) {
     const secured = (id: string) =>
@@ -128,7 +128,7 @@ function rawBody(
 }
 
 /**
- * Refuses an image whose declared length is over its limit before store-core reads it. A body up
+ * Refuses an image whose declared length is over its limit before server-core reads it. A body up
  * to a few times the limit is read and discarded first: answering an HTTP/1.1 request before its
  * body arrives makes many clients see a reset connection instead of the 413.
  */

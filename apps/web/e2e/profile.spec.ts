@@ -198,7 +198,7 @@ test("a member adds passkeys from two devices and removes them; sign-in links re
     await expect(passkeys.getByText("No passkeys yet.")).toBeVisible();
 });
 
-/** Tries the password on a fresh browser's sign-in page; true when the store asks for the code. */
+/** Tries the password on a fresh browser's sign-in page; true when the server asks for the code. */
 async function passwordAsksForCode(fresh: Page): Promise<boolean> {
     await fresh.goto("/sign-in");
     const form = fresh.getByRole("region", { name: "Sign in with a password" });

@@ -3,7 +3,7 @@ import Security
 
 /// Reads pkg's shared update item from the keychain.
 ///
-/// The item is a generic password with service `dev.gotpkg.store.updates` and account `update-credential`. The
+/// The item is a generic password with service `dev.gotpkg.pkg.updates` and account `update-credential`. The
 /// source only reads it; pkg alone writes and deletes it.
 public struct KeychainUpdateCredentialSource: UpdateCredentialSource {
     /// Creates a keychain source.
@@ -37,5 +37,5 @@ public struct KeychainUpdateCredentialSource: UpdateCredentialSource {
 
 extension KeychainUpdateCredentialSource {
     fileprivate static let account = "update-credential"
-    fileprivate static let service = "dev.gotpkg.store.updates"
+    fileprivate static let service = "dev.gotpkg.pkg.updates"
 }

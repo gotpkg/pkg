@@ -7,7 +7,7 @@ function field(value: unknown, name: string): unknown {
 }
 
 /**
- * A sentence for a failed request: an RFC 9457 problem's `detail` or `title` from the store API, or
+ * A sentence for a failed request: an RFC 9457 problem's `detail` or `title` from the API, or
  * Better Auth's `message`. A thrown error, such as a network failure, gets a generic sentence.
  */
 export function problemMessage(problem: unknown): string {

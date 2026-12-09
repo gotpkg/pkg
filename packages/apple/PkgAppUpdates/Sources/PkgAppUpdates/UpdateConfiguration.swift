@@ -21,7 +21,7 @@ public struct UpdateConfiguration: Sendable {
     /// The keychain access group in which pkg keeps the shared update credential, with the team prefix expanded.
     public let keychainAccessGroup: String
 
-    /// The only store origin whose credential the SDK uses, or `nil` to use whichever store pkg is signed in to.
+    /// The only server origin whose credential the SDK uses, or `nil` to use whichever server pkg is signed in to.
     public let pinnedOrigin: URL?
 
     /// Whether the SDK sends launch reports.
@@ -33,7 +33,7 @@ public struct UpdateConfiguration: Sendable {
     /// The development team the SDK names as the app's team: the access group's prefix.
     public let teamIdentifier: String
 
-    let pinnedStoreOrigin: StoreOrigin?
+    let pinnedServerOrigin: ServerOrigin?
 
     /// Creates a validated configuration.
     ///
@@ -43,9 +43,9 @@ public struct UpdateConfiguration: Sendable {
     ///
     /// - Parameters:
     ///   - keychainAccessGroup: Pkg's shared access group with `$(AppIdentifierPrefix)` expanded, such as
-    ///     `ABCDE12345.dev.gotpkg.store.updates`.
-    ///   - pinnedOrigin: An HTTPS store origin such as `https://apps.example.com`. When set, the SDK ignores a
-    ///     shared credential that belongs to any other store and reports ``UpdateStatus/originMismatch(expected:actual:)``.
+    ///     `ABCDE12345.dev.gotpkg.pkg.updates`.
+    ///   - pinnedOrigin: An HTTPS server origin such as `https://apps.example.com`. When set, the SDK ignores a
+    ///     shared credential that belongs to any other server and reports ``UpdateStatus/originMismatch(expected:actual:)``.
     ///   - checkInterval: How often to check while the app is active; at least ``minimumCheckInterval``.
     ///   - installationMode: ``InstallationMode/manual`` to install only on request, or
     ///     ``InstallationMode/automatic(preparation:)`` to also prompt once per release.
@@ -86,17 +86,17 @@ public struct UpdateConfiguration: Sendable {
             throw .checkIntervalTooShort(checkInterval)
         }
         if let pinnedOrigin {
-            guard let origin = StoreOrigin(pinnedOrigin) else {
+            guard let origin = ServerOrigin(pinnedOrigin) else {
                 throw .invalidPinnedOrigin(pinnedOrigin)
             }
-            pinnedStoreOrigin = origin
+            pinnedServerOrigin = origin
         } else {
-            pinnedStoreOrigin = nil
+            pinnedServerOrigin = nil
         }
         self.checkInterval = checkInterval
         self.installationMode = installationMode
         self.keychainAccessGroup = keychainAccessGroup
-        self.pinnedOrigin = pinnedStoreOrigin?.url
+        self.pinnedOrigin = pinnedServerOrigin?.url
         self.reportsLaunches = reportsLaunches
         self.runningBuild = runningBuild
         self.teamIdentifier = teamIdentifier

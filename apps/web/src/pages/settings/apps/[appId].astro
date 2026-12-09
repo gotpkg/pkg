@@ -57,7 +57,7 @@ if (app.data === undefined) {
     if (app.response?.status === 404) {
         return Astro.rewrite("/404");
     }
-    throw new Error(`The store API refused GET /api/apps/${appId}: ${problemMessage(app.error)}`);
+    throw new Error(`The API refused GET /api/apps/${appId}: ${problemMessage(app.error)}`);
 }
 const cursor = Astro.url.searchParams.get("cursor") ?? undefined;
 const [releases, installations] = await Promise.all([

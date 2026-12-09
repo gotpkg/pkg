@@ -14,7 +14,7 @@ let usage = """
           "iPhone 17". Fails when the build is not installed or the booted device runs another
           build of the same iOS version.
       openapi --input <document> --config <yaml> --output <directory>
-          Generate the Swift OpenAPI client from the store's document into <directory>,
+          Generate the Swift OpenAPI client from the pkg server's document into <directory>,
           replacing the Swift files there. Fails on any schema the generator would skip.
     """
 
@@ -103,7 +103,7 @@ func openapi(_ options: Options) throws {
     let output = URL(fileURLWithPath: try options.required("output"))
     let files = FileManager.default
     let scratch = files.temporaryDirectory
-        .appendingPathComponent("pkg-store-openapi-\(UUID().uuidString)")
+        .appendingPathComponent("pkg-server-openapi-\(UUID().uuidString)")
     try files.createDirectory(at: scratch, withIntermediateDirectories: true)
     defer { try? files.removeItem(at: scratch) }
     let prepared = scratch.appendingPathComponent("openapi.json")

@@ -24,13 +24,13 @@ Discover a command with `pkg cli search "<task>"`, inspect it with `pkg schema <
 | Code | Exit | Retryable | Meaning |
 | --- | --- | --- | --- |
 | `INVALID_ARGUMENT` | 2 | no | Input is missing or malformed; `details` names the argument and what it accepts. |
-| `NOT_FOUND` | 3 | no | A named package, tap, command, document, store app, or member does not exist, or is not declared. |
-| `PRECONDITION_FAILED` | 3 | no | The machine or the config is not ready: mise is missing, the package is declared in a config file pkg does not edit, or removing it would also uninstall packages no config declares. For store commands: no store is chosen, the credential store cannot be used, Xcode is missing, or the store would refuse the release. |
-| `UNAVAILABLE` | 5 | yes | The Homebrew or App Store catalog, or the store, could not be reached; retry the same command. |
+| `NOT_FOUND` | 3 | no | A named package, tap, command, document, or app or member on a pkg server does not exist, or is not declared. |
+| `PRECONDITION_FAILED` | 3 | no | The machine or the config is not ready: mise is missing, the package is declared in a config file pkg does not edit, or removing it would also uninstall packages no config declares. For `pkg server` commands: no server is chosen, the credential store cannot be used, Xcode is missing, or the server would refuse the release. |
+| `UNAVAILABLE` | 5 | yes | The Homebrew or App Store catalog, or the pkg server, could not be reached; retry the same command. |
 | `MISE_FAILED` | 6 | no | mise reported a failure; `details.output` holds the end of its output, and anything pkg declared for the failed install was taken back out of the config. |
-| `UNAUTHENTICATED` | 4 | no | The store needs a login: pkg has none for it, or the store no longer accepts it. Log in again, or set PKG_STORE_TOKEN. |
-| `PERMISSION_DENIED` | 4 | no | The store refused: the account or automation credential may not do this, such as a member managing the allow list. |
-| `CONFLICT` | 3 | no | The store's state contradicts the request: the app's current build changed, a version and build were published with other bytes, or the last administrator would be removed; `details.reason` says which. |
+| `UNAUTHENTICATED` | 4 | no | The pkg server needs a login: pkg has none for it, or the server no longer accepts it. Log in again, or set PKG_SERVER_TOKEN. |
+| `PERMISSION_DENIED` | 4 | no | The pkg server refused: the account or automation credential may not do this, such as a member managing the allow list. |
+| `CONFLICT` | 3 | no | The pkg server's state contradicts the request: the app's current build changed, a version and build were published with other bytes, or the last administrator would be removed; `details.reason` says which. |
 | `BUILD_FAILED` | 6 | no | A tool pkg ran to build or verify an app (the project's prepare command, xcodebuild, codesign, or security) failed; its output went to stderr and `details.output` holds the end of it. |
 | `INTERNAL` | 70 | no | A defect in pkg itself, or a stdout that cannot take the result; `message` says which. |
 
@@ -94,7 +94,7 @@ Every failure writes this document to stderr:
           "const": "INVALID_ARGUMENT"
         },
         {
-          "description": "A named package, tap, command, document, store app, or member does not exist.",
+          "description": "A named package, tap, command, document, or app or member on a pkg server does not exist.",
           "type": "string",
           "const": "NOT_FOUND"
         },
@@ -104,7 +104,7 @@ Every failure writes this document to stderr:
           "const": "PRECONDITION_FAILED"
         },
         {
-          "description": "A package catalog or a store could not be reached; retrying can succeed.",
+          "description": "A package catalog or a pkg server could not be reached; retrying can succeed.",
           "type": "string",
           "const": "UNAVAILABLE"
         },
@@ -114,17 +114,17 @@ Every failure writes this document to stderr:
           "const": "MISE_FAILED"
         },
         {
-          "description": "The store needs a login, or no longer accepts the saved one.",
+          "description": "The pkg server needs a login, or no longer accepts the saved one.",
           "type": "string",
           "const": "UNAUTHENTICATED"
         },
         {
-          "description": "The store's account or automation credential may not do this.",
+          "description": "The pkg server's account or automation credential may not do this.",
           "type": "string",
           "const": "PERMISSION_DENIED"
         },
         {
-          "description": "The store's state contradicts the request.",
+          "description": "The pkg server's state contradicts the request.",
           "type": "string",
           "const": "CONFLICT"
         },
@@ -2311,34 +2311,34 @@ Result schema:
 }
 ```
 
-### `store`
+### `server`
 
-Publish iOS apps to your private app store and manage who can install them.
+Publish iOS apps to your pkg server and manage who can install them.
 
-#### `pkg store login`
+#### `pkg server login`
 
-Log in to a store through your browser and make it the default.
+Log in to a server through your browser and make it the default.
 
-Reads the store's sign-in details (`GET /api/store`), checks that it speaks store protocol 1, and opens its sign-in page in your browser (`BROWSER`, else the system's opener; the address is also printed on stderr). After you sign in and allow access, pkg keeps the login in your system's credential store (the macOS Keychain, the Windows Credential Manager, or the Secret Service on Linux) and the store's address and your account in `store.json` in pkg's configuration directory, never a credential. The store becomes the default for store commands. Waits up to five minutes. Without a usable credential store it fails with PRECONDITION_FAILED: set PKG_STORE_TOKEN instead. Plain `http://` works only for this machine. --dry-run checks the address, the store, the credential store, and the browser, and opens and saves nothing.
+Reads the server's sign-in details (`GET /api/server`), checks that it speaks server protocol 1, and opens its sign-in page in your browser (`BROWSER`, else the system's opener; the address is also printed on stderr). After you sign in and allow access, pkg keeps the login in your system's credential store (the macOS Keychain, the Windows Credential Manager, or the Secret Service on Linux) and the server's address and your account in `servers.json` in pkg's configuration directory, never a credential. The server becomes the default for `pkg server` commands. Waits up to five minutes. Without a usable credential store it fails with PRECONDITION_FAILED: set PKG_SERVER_TOKEN instead. Plain `http://` works only for this machine. --dry-run checks the address, the server, the credential store, and the browser, and opens and saves nothing.
 
-- **Effect:** modifies your store login and pkg's store connections
-- **Requires:** `store`
+- **Effect:** modifies your server login and pkg's server connections
+- **Requires:** `server`
 - **Dry run:** yes
 - **Idempotent:** no
 - **Errors:** `INVALID_ARGUMENT`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `UNAVAILABLE`, `INTERNAL`
 
 | Argument | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `<url>` | string | yes | — | The store's address, such as `https://pkg.example.com` |
+| `<url>` | string | yes | — | The server's address, such as `https://pkg.example.com` |
 | `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
 
 Examples:
 
 ```sh
-# Check that pkg can log in to a store
-pkg store login https://store.example.com --dry-run
-# Log in to a store
-pkg store login https://store.example.com
+# Check that pkg can log in to a server
+pkg server login https://server.example.com --dry-run
+# Log in to a server
+pkg server login https://server.example.com
 ```
 
 Result schema:
@@ -2350,14 +2350,14 @@ Result schema:
     "status": {
       "$ref": "#/$defs/ReceiptStatus"
     },
-    "store": {
+    "server": {
       "type": "string",
-      "description": "The store's origin."
+      "description": "The server's origin."
     },
     "account": {
       "anyOf": [
         {
-          "$ref": "#/$defs/StoreAccount"
+          "$ref": "#/$defs/ServerAccount"
         },
         {
           "type": "null"
@@ -2367,7 +2367,7 @@ Result schema:
     },
     "default": {
       "type": "boolean",
-      "description": "Whether the store is (or would become) the default for commands that name none."
+      "description": "Whether the server is (or would become) the default for commands that name none."
     },
     "config": {
       "type": "string",
@@ -2387,7 +2387,7 @@ Result schema:
   },
   "required": [
     "status",
-    "store",
+    "server",
     "default",
     "config",
     "credentialStore"
@@ -2411,7 +2411,7 @@ Result schema:
       ],
       "description": "Whether a modifying command made its change."
     },
-    "StoreAccount": {
+    "ServerAccount": {
       "type": "object",
       "properties": {
         "email": {
@@ -2435,30 +2435,30 @@ Result schema:
 }
 ```
 
-#### `pkg store logout`
+#### `pkg server logout`
 
-Revoke pkg's login to a store and forget it.
+Revoke pkg's login to a server and forget it.
 
-Asks the store to revoke pkg's login, then deletes the login from your credential store and the connection from `store.json`, even when the store cannot be reached or refuses; the receipt then says the revocation is unconfirmed rather than claiming it. Logging out of the default store leaves no default. NOT_FOUND when pkg has no login for the store. --dry-run reports what it would delete and revokes nothing.
+Asks the server to revoke pkg's login, then deletes the login from your credential store and the connection from `servers.json`, even when the server cannot be reached or refuses; the receipt then says the revocation is unconfirmed rather than claiming it. Logging out of the default server leaves no default. NOT_FOUND when pkg has no login for the server. --dry-run reports what it would delete and revokes nothing.
 
-- **Effect:** modifies your store login and pkg's store connections
-- **Requires:** `store`
+- **Effect:** modifies your server login and pkg's server connections
+- **Requires:** `server`
 - **Dry run:** yes
 - **Idempotent:** no
 - **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `INTERNAL`
 
 | Argument | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--store <string>` | string | no | — | The store to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_STORE_URL`, then the store `pkg store login` saved |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
 | `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
 
 Examples:
 
 ```sh
 # Preview logging out
-pkg store logout --dry-run
-# Log out of the default store
-pkg store logout
+pkg server logout --dry-run
+# Log out of the default server
+pkg server logout
 ```
 
 Result schema:
@@ -2470,12 +2470,12 @@ Result schema:
     "status": {
       "$ref": "#/$defs/ReceiptStatus"
     },
-    "store": {
+    "server": {
       "type": "string"
     },
     "revocation": {
       "type": "string",
-      "description": "Whether the store confirmed it revoked the login: `revoked`, `unconfirmed` (it could not\nbe reached or refused; the local login is deleted anyway), `not-attempted` (a dry run, or\nno saved tokens)."
+      "description": "Whether the server confirmed it revoked the login: `revoked`, `unconfirmed` (it could not\nbe reached or refused; the local login is deleted anyway), `not-attempted` (a dry run, or\nno saved tokens)."
     },
     "revocationProblem": {
       "type": [
@@ -2490,7 +2490,7 @@ Result schema:
     },
     "connectionRemoved": {
       "type": "boolean",
-      "description": "Whether the connection was removed from `store.json`."
+      "description": "Whether the connection was removed from `servers.json`."
     },
     "config": {
       "type": "string"
@@ -2498,7 +2498,7 @@ Result schema:
   },
   "required": [
     "status",
-    "store",
+    "server",
     "revocation",
     "secretDeleted",
     "connectionRemoved",
@@ -2527,31 +2527,31 @@ Result schema:
 }
 ```
 
-#### `pkg store list`
+#### `pkg server list`
 
-List the store's apps.
+List the server's apps.
 
-Lists one page of the store's apps by name: each app's bundle identifier, signing team, and current build. Pass --limit and --cursor to page through the rest. Never changes anything.
+Lists one page of the server's apps by name: each app's bundle identifier, signing team, and current build. Pass --limit and --cursor to page through the rest. Never changes anything.
 
 - **Effect:** reads only
-- **Requires:** `store`
+- **Requires:** `server`
 - **Dry run:** no
 - **Idempotent:** yes
 - **Errors:** `INVALID_ARGUMENT`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `UNAVAILABLE`, `INTERNAL`
 
 | Argument | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--store <string>` | string | no | — | The store to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_STORE_URL`, then the store `pkg store login` saved |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
 | `--limit <integer>` | integer, 1–100 | no | `50` | The most entries on the page |
 | `--cursor <string>` | string | no | — | Resume after a previous page: the nextCursor it returned |
 
 Examples:
 
 ```sh
-# List the default store's apps
-pkg store list
-# List another store's apps
-pkg store list --store https://store.example.com
+# List the default server's apps
+pkg server list
+# List another server's apps
+pkg server list --server https://server.example.com
 ```
 
 Result schema:
@@ -2560,14 +2560,14 @@ Result schema:
 {
   "type": "object",
   "properties": {
-    "store": {
+    "server": {
       "type": "string",
-      "description": "The store's origin."
+      "description": "The server's origin."
     },
     "items": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/StoreApp"
+        "$ref": "#/$defs/ServerApp"
       }
     },
     "hasMore": {
@@ -2583,20 +2583,20 @@ Result schema:
     }
   },
   "required": [
-    "store",
+    "server",
     "items",
     "hasMore"
   ],
-  "description": "One page of the store's apps.",
-  "title": "StoreApps",
+  "description": "One page of the server's apps.",
+  "title": "ServerApps",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "StoreApp": {
+    "ServerApp": {
       "type": "object",
       "properties": {
         "id": {
           "type": "string",
-          "description": "The store's stable app ID."
+          "description": "The server's stable app ID."
         },
         "name": {
           "type": "string"
@@ -2617,7 +2617,7 @@ Result schema:
         "current": {
           "anyOf": [
             {
-              "$ref": "#/$defs/StoreRelease"
+              "$ref": "#/$defs/ServerRelease"
             },
             {
               "type": "null"
@@ -2644,7 +2644,7 @@ Result schema:
         "teamId"
       ]
     },
-    "StoreRelease": {
+    "ServerRelease": {
       "type": "object",
       "properties": {
         "artifactId": {
@@ -2839,22 +2839,22 @@ Result schema:
 }
 ```
 
-#### `pkg store info`
+#### `pkg server info`
 
 Describe one app and its releases.
 
-Describes an app, named by the store's app ID or its bundle identifier, and one page of its releases, newest first: version and build, whether each is current, available, withdrawn, or expired, signing mode, minimum iOS version, size, digest, provisioning-profile expiry, release notes, and the entitlements that matter for compatibility. Administrators also see the device identifiers each build's profile covers. A bundle identifier that apps of several teams use fails with INVALID_ARGUMENT and lists their IDs. Never changes anything.
+Describes an app, named by the server's app ID or its bundle identifier, and one page of its releases, newest first: version and build, whether each is current, available, withdrawn, or expired, signing mode, minimum iOS version, size, digest, provisioning-profile expiry, release notes, and the entitlements that matter for compatibility. Administrators also see the device identifiers each build's profile covers. A bundle identifier that apps of several teams use fails with INVALID_ARGUMENT and lists their IDs. Never changes anything.
 
 - **Effect:** reads only
-- **Requires:** `store`
+- **Requires:** `server`
 - **Dry run:** no
 - **Idempotent:** yes
 - **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `UNAVAILABLE`, `INTERNAL`
 
 | Argument | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `<app>` | string | yes | — | The app: the store's app ID, or its bundle identifier such as `com.example.boxie` |
-| `--store <string>` | string | no | — | The store to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_STORE_URL`, then the store `pkg store login` saved |
+| `<app>` | string | yes | — | The app: the server's app ID, or its bundle identifier such as `com.example.boxie` |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
 | `--limit <integer>` | integer, 1–100 | no | `50` | The most entries on the page |
 | `--cursor <string>` | string | no | — | Resume after a previous page: the nextCursor it returned |
 
@@ -2862,7 +2862,7 @@ Examples:
 
 ```sh
 # Describe an app by its bundle identifier
-pkg store info com.example.boxie
+pkg server info com.example.boxie
 ```
 
 Result schema:
@@ -2871,31 +2871,31 @@ Result schema:
 {
   "type": "object",
   "properties": {
-    "store": {
+    "server": {
       "type": "string"
     },
     "app": {
-      "$ref": "#/$defs/StoreApp"
+      "$ref": "#/$defs/ServerApp"
     },
     "releases": {
-      "$ref": "#/$defs/StoreReleases"
+      "$ref": "#/$defs/ServerReleases"
     }
   },
   "required": [
-    "store",
+    "server",
     "app",
     "releases"
   ],
   "description": "One app and a page of its releases, newest first.",
-  "title": "StoreAppDetails",
+  "title": "ServerAppDetails",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "StoreApp": {
+    "ServerApp": {
       "type": "object",
       "properties": {
         "id": {
           "type": "string",
-          "description": "The store's stable app ID."
+          "description": "The server's stable app ID."
         },
         "name": {
           "type": "string"
@@ -2916,7 +2916,7 @@ Result schema:
         "current": {
           "anyOf": [
             {
-              "$ref": "#/$defs/StoreRelease"
+              "$ref": "#/$defs/ServerRelease"
             },
             {
               "type": "null"
@@ -2943,7 +2943,7 @@ Result schema:
         "teamId"
       ]
     },
-    "StoreRelease": {
+    "ServerRelease": {
       "type": "object",
       "properties": {
         "artifactId": {
@@ -3134,13 +3134,13 @@ Result schema:
         "build"
       ]
     },
-    "StoreReleases": {
+    "ServerReleases": {
       "type": "object",
       "properties": {
         "items": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/StoreRelease"
+            "$ref": "#/$defs/ServerRelease"
           }
         },
         "hasMore": {
@@ -3163,21 +3163,21 @@ Result schema:
 }
 ```
 
-#### `pkg store members`
+#### `pkg server members`
 
-List who may join the store.
+List who may join the server.
 
-Lists one page of the store's allow list: each address with its state (`invited`, `active`, or `disabled`), its role (`member` or `administrator`), the account's name once it has joined, and when an outstanding invitation expires. Administrators only; others get PERMISSION_DENIED. Never changes anything.
+Lists one page of the server's allow list: each address with its state (`invited`, `active`, or `disabled`), its role (`member` or `administrator`), the account's name once it has joined, and when an outstanding invitation expires. Administrators only; others get PERMISSION_DENIED. Never changes anything.
 
 - **Effect:** reads only
-- **Requires:** `store`
+- **Requires:** `server`
 - **Dry run:** no
 - **Idempotent:** yes
 - **Errors:** `INVALID_ARGUMENT`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `UNAVAILABLE`, `INTERNAL`
 
 | Argument | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--store <string>` | string | no | — | The store to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_STORE_URL`, then the store `pkg store login` saved |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
 | `--limit <integer>` | integer, 1–100 | no | `50` | The most entries on the page |
 | `--cursor <string>` | string | no | — | Resume after a previous page: the nextCursor it returned |
 
@@ -3185,7 +3185,7 @@ Examples:
 
 ```sh
 # List the allow list
-pkg store members
+pkg server members
 ```
 
 Result schema:
@@ -3194,13 +3194,13 @@ Result schema:
 {
   "type": "object",
   "properties": {
-    "store": {
+    "server": {
       "type": "string"
     },
     "items": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/StoreMember"
+        "$ref": "#/$defs/ServerMember"
       }
     },
     "hasMore": {
@@ -3215,15 +3215,15 @@ Result schema:
     }
   },
   "required": [
-    "store",
+    "server",
     "items",
     "hasMore"
   ],
   "description": "One page of the allow list.",
-  "title": "StoreMembers",
+  "title": "ServerMembers",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "StoreMember": {
+    "ServerMember": {
       "type": "object",
       "properties": {
         "email": {
@@ -3273,14 +3273,14 @@ Result schema:
 }
 ```
 
-#### `pkg store members add`
+#### `pkg server members add`
 
-Allow an address to join the store and invite it.
+Allow an address to join the server and invite it.
 
 Adds the address to the allow list and emails it an invitation that works once, for 7 days, and only for that address; an address that is already listed gets a new invitation, which makes the earlier link stop working. --admin makes it an administrator. --print-link sends no email and prints the invitation link instead, to deliver another way: anyone holding it can join as that address, so pkg prints it only then. The receipt says whether the email was sent. Administrators only. --dry-run reads the allow list, reports what would happen, and sends nothing.
 
-- **Effect:** modifies the store's allow list, and sends an invitation
-- **Requires:** `store`
+- **Effect:** modifies the server's allow list, and sends an invitation
+- **Requires:** `server`
 - **Dry run:** yes
 - **Idempotent:** no
 - **Errors:** `INVALID_ARGUMENT`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `UNAVAILABLE`, `INTERNAL`
@@ -3290,18 +3290,18 @@ Adds the address to the allow list and emails it an invitation that works once, 
 | `<email>` | string | yes | — | The email address, matched without regard to case or surrounding spaces |
 | `--admin` | boolean | no | — | Make the address an administrator, who publishes and manages members |
 | `--print-link` | boolean | no | — | Send no email and print the invitation link, which lets whoever holds it join as this address |
-| `--store <string>` | string | no | — | The store to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_STORE_URL`, then the store `pkg store login` saved |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
 | `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
 
 Examples:
 
 ```sh
 # Preview inviting someone
-pkg store members add sam@example.com --dry-run
+pkg server members add sam@example.com --dry-run
 # Invite someone by email
-pkg store members add sam@example.com
+pkg server members add sam@example.com
 # Invite an administrator and print the link to send yourself
-pkg store members add alex@example.com --admin --print-link
+pkg server members add alex@example.com --admin --print-link
 ```
 
 Result schema:
@@ -3313,7 +3313,7 @@ Result schema:
     "status": {
       "$ref": "#/$defs/ReceiptStatus"
     },
-    "store": {
+    "server": {
       "type": "string"
     },
     "email": {
@@ -3352,7 +3352,7 @@ Result schema:
   },
   "required": [
     "status",
-    "store",
+    "server",
     "email",
     "role",
     "outcome",
@@ -3382,14 +3382,14 @@ Result schema:
 }
 ```
 
-#### `pkg store members remove`
+#### `pkg server members remove`
 
-Take an address off the store's allow list.
+Take an address off the server's allow list.
 
-Withdraws the address's pending invitation, or disables its account and revokes its sessions, sign-ins, update credentials, download links, and notification subscriptions; the receipt counts what was revoked. Apps already installed stay installed. The store's last administrator cannot be removed: CONFLICT. NOT_FOUND for an address that is not listed. Administrators only. --dry-run reads the allow list and reports what would happen.
+Withdraws the address's pending invitation, or disables its account and revokes its sessions, sign-ins, update credentials, download links, and notification subscriptions; the receipt counts what was revoked. Apps already installed stay installed. The server's last administrator cannot be removed: CONFLICT. NOT_FOUND for an address that is not listed. Administrators only. --dry-run reads the allow list and reports what would happen.
 
-- **Effect:** modifies the store's allow list and the account's access
-- **Requires:** `store`
+- **Effect:** modifies the server's allow list and the account's access
+- **Requires:** `server`
 - **Dry run:** yes
 - **Idempotent:** no
 - **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `CONFLICT`, `UNAVAILABLE`, `INTERNAL`
@@ -3397,16 +3397,16 @@ Withdraws the address's pending invitation, or disables its account and revokes 
 | Argument | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `<email>` | string | yes | — | The email address, matched without regard to case or surrounding spaces |
-| `--store <string>` | string | no | — | The store to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_STORE_URL`, then the store `pkg store login` saved |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
 | `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
 
 Examples:
 
 ```sh
 # Preview removing someone
-pkg store members remove sam@example.com --dry-run
+pkg server members remove sam@example.com --dry-run
 # Remove someone
-pkg store members remove sam@example.com
+pkg server members remove sam@example.com
 ```
 
 Result schema:
@@ -3418,7 +3418,7 @@ Result schema:
     "status": {
       "$ref": "#/$defs/ReceiptStatus"
     },
-    "store": {
+    "server": {
       "type": "string"
     },
     "email": {
@@ -3442,7 +3442,7 @@ Result schema:
   },
   "required": [
     "status",
-    "store",
+    "server",
     "email",
     "outcome"
   ],
@@ -3512,14 +3512,14 @@ Result schema:
 }
 ```
 
-#### `pkg store publish`
+#### `pkg server publish`
 
-Build an app with Xcode, or take an IPA, and publish it to the store.
+Build an app with Xcode, or take an IPA, and publish it to the server.
 
-Without --ipa, reads `pkg-store.toml` in the current directory (workspace or project, scheme, configuration, team, export method, iCloud environment, catalog description, preparation command), which the options override, runs the preparation command, archives the scheme with `xcodebuild` at an automatic build number (the current Unix time, or one more than the newest published build when that is larger) or --build-number, stops if the archived Info.plist did not take it, and exports a development or ad hoc IPA. With --ipa, publishes that IPA as it is, on any operating system. Either way pkg checks the IPA's structure, profile, and entitlements, runs `codesign` and `security` where they exist, and asks the store whether it would accept the release before uploading: a version and build already published with other bytes is CONFLICT; a release that is not newer, a change of iCloud, push, app group, keychain, or associated-domain entitlements without --allow-compatibility-changes, or an iCloud app without an iCloud environment is PRECONDITION_FAILED. It uploads in parts, resumes an interrupted upload of the same IPA, and publishes the build as current only if the current build is still the one it saw or --expect-current names; otherwise CONFLICT, and nothing is published. The receipt names the app, release, digest, outcome, current build, and notification state, never a download link. Only --allow-provisioning-updates lets Xcode change provisioning profiles; pkg never registers devices or edits project files. --dry-run reads the configuration, the build settings or the IPA, and the store's preflight, reports the build number it would use and what it cannot know before building, and builds, uploads, and publishes nothing.
+Without --ipa, reads `pkg-server.toml` in the current directory (workspace or project, scheme, configuration, team, export method, iCloud environment, catalog description, preparation command), which the options override, runs the preparation command, archives the scheme with `xcodebuild` at an automatic build number (the current Unix time, or one more than the newest published build when that is larger) or --build-number, stops if the archived Info.plist did not take it, and exports a development or ad hoc IPA. With --ipa, publishes that IPA as it is, on any operating system. Either way pkg checks the IPA's structure, profile, and entitlements, runs `codesign` and `security` where they exist, and asks the server whether it would accept the release before uploading: a version and build already published with other bytes is CONFLICT; a release that is not newer, a change of iCloud, push, app group, keychain, or associated-domain entitlements without --allow-compatibility-changes, or an iCloud app without an iCloud environment is PRECONDITION_FAILED. It uploads in parts, resumes an interrupted upload of the same IPA, and publishes the build as current only if the current build is still the one it saw or --expect-current names; otherwise CONFLICT, and nothing is published. The receipt names the app, release, digest, outcome, current build, and notification state, never a download link. Only --allow-provisioning-updates lets Xcode change provisioning profiles; pkg never registers devices or edits project files. --dry-run reads the configuration, the build settings or the IPA, and the server's preflight, reports the build number it would use and what it cannot know before building, and builds, uploads, and publishes nothing.
 
-- **Effect:** modifies the store's catalog: a new build, made current, and notifications
-- **Requires:** `store`, `xcode`
+- **Effect:** modifies the server's catalog: a new build, made current, and notifications
+- **Requires:** `server`, `xcode`
 - **Dry run:** yes
 - **Idempotent:** no
 - **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `CONFLICT`, `BUILD_FAILED`, `UNAVAILABLE`, `INTERNAL`
@@ -3527,30 +3527,30 @@ Without --ipa, reads `pkg-store.toml` in the current directory (workspace or pro
 | Argument | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `--ipa <string>` | string | no | — | Publish this built and signed IPA instead of building with Xcode |
-| `--workspace <string>` | string | no | — | The Xcode workspace to archive, instead of pkg-store.toml's |
-| `--project <string>` | string | no | — | The Xcode project to archive, instead of pkg-store.toml's |
+| `--workspace <string>` | string | no | — | The Xcode workspace to archive, instead of pkg-server.toml's |
+| `--project <string>` | string | no | — | The Xcode project to archive, instead of pkg-server.toml's |
 | `--scheme <string>` | string | no | — | The scheme to archive |
-| `--configuration <string>` | string | no | — | The build configuration; Release unless pkg-store.toml says |
+| `--configuration <string>` | string | no | — | The build configuration; Release unless pkg-server.toml says |
 | `--team <string>` | string | no | — | The Apple developer team ID that signs the app, such as ABCDE12345 |
-| `--export-method <choice>` | `development`, `ad-hoc` | no | — | Development or ad hoc signing; development unless pkg-store.toml says |
+| `--export-method <choice>` | `development`, `ad-hoc` | no | — | Development or ad hoc signing; development unless pkg-server.toml says |
 | `--icloud-environment <choice>` | `Development`, `Production` | no | — | The iCloud environment of an app that uses iCloud; pkg never picks one |
 | `--build-number <integer>` | integer, at least 1 | no | — | Build with this build number instead of an automatic one; refused unless the release is newer than the newest published |
 | `--notes <string>` | string | no | — | Release notes for members; they must explain a compatibility change |
-| `--expect-current <string>` | string | no | — | Publish only if this artifact ID, or `none`, is the app's current build; by default the one the store reported when publishing began |
+| `--expect-current <string>` | string | no | — | Publish only if this artifact ID, or `none`, is the app's current build; by default the one the server reported when publishing began |
 | `--allow-compatibility-changes` | boolean | no | — | Publish even though iCloud, push, app group, keychain, or associated-domain entitlements changed since the current build; --notes must explain it |
 | `--allow-provisioning-updates` | boolean | no | — | Let Xcode create or update provisioning profiles while it archives and exports |
-| `--store <string>` | string | no | — | The store to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_STORE_URL`, then the store `pkg store login` saved |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
 | `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
 
 Examples:
 
 ```sh
 # Preview publishing the project here
-pkg store publish --dry-run
+pkg server publish --dry-run
 # Build, sign, and publish the project here
-pkg store publish --notes 'Boxes can be shared from Photos.'
+pkg server publish --notes 'Boxes can be shared from Photos.'
 # Publish an IPA built elsewhere, such as in CI
-pkg store publish --ipa Boxie.ipa --notes 'Nightly build'
+pkg server publish --ipa Boxie.ipa --notes 'Nightly build'
 ```
 
 Result schema:
@@ -3562,9 +3562,9 @@ Result schema:
     "status": {
       "$ref": "#/$defs/ReceiptStatus"
     },
-    "store": {
+    "server": {
       "type": "string",
-      "description": "The store's origin."
+      "description": "The server's origin."
     },
     "source": {
       "$ref": "#/$defs/PublishSourceKind",
@@ -3596,7 +3596,7 @@ Result schema:
           "type": "null"
         }
       ],
-      "description": "The newest release the store had published for the app beforehand; null for a new app."
+      "description": "The newest release the server had published for the app beforehand; null for a new app."
     },
     "artifact": {
       "anyOf": [
@@ -3614,7 +3614,7 @@ Result schema:
         "string",
         "null"
       ],
-      "description": "`published` (a new artifact) or `existing` (the store already had these bytes); null in\na dry run."
+      "description": "`published` (a new artifact) or `existing` (the server already had these bytes); null in\na dry run."
     },
     "current": {
       "$ref": "#/$defs/CurrentBuild"
@@ -3655,7 +3655,7 @@ Result schema:
   },
   "required": [
     "status",
-    "store",
+    "server",
     "source",
     "app",
     "release",
@@ -3700,7 +3700,7 @@ Result schema:
             "string",
             "null"
           ],
-          "description": "The store's app ID; null for an app the store does not have yet in a dry run."
+          "description": "The server's app ID; null for an app the server does not have yet in a dry run."
         },
         "name": {
           "type": [
@@ -3790,7 +3790,7 @@ Result schema:
             "string",
             "null"
           ],
-          "description": "The store's artifact ID; null in a dry run of a new release."
+          "description": "The server's artifact ID; null in a dry run of a new release."
         },
         "sha256": {
           "type": "string",
@@ -4124,7 +4124,7 @@ Result schema:
           "items": {
             "type": "string"
           },
-          "description": "What the command needs besides pkg: `mise` (the executable, run in your home directory),\n`network` (the Homebrew or App Store catalog), `store` (a pkg store with a login or an\nautomation credential), or `xcode` (Xcode on a Mac)."
+          "description": "What the command needs besides pkg: `mise` (the executable, run in your home directory),\n`network` (the Homebrew or App Store catalog), `server` (a pkg server with a login or an\nautomation credential), or `xcode` (Xcode on a Mac)."
         },
         "dryRun": {
           "type": "boolean",
@@ -4525,9 +4525,9 @@ Result schema:
     "catalogs": {
       "$ref": "#/$defs/Catalogs"
     },
-    "store": {
-      "$ref": "#/$defs/StoreContext",
-      "description": "The store connection, read from `store.json` and the environment; never a credential."
+    "server": {
+      "$ref": "#/$defs/ServerContext",
+      "description": "The server connection, read from `servers.json` and the environment; never a credential."
     }
   },
   "required": [
@@ -4539,7 +4539,7 @@ Result schema:
     "toolsConfig",
     "configFiles",
     "catalogs",
-    "store"
+    "server"
   ],
   "description": "Where pkg takes effect.",
   "title": "Context",
@@ -4714,7 +4714,7 @@ Result schema:
         "homebrewIndex"
       ]
     },
-    "StoreContext": {
+    "ServerContext": {
       "type": "object",
       "properties": {
         "selected": {
@@ -4722,21 +4722,21 @@ Result schema:
             "string",
             "null"
           ],
-          "description": "The store commands use when none is named; null when none is chosen."
+          "description": "The server commands use when none is named; null when none is chosen."
         },
         "selectedBy": {
           "type": [
             "string",
             "null"
           ],
-          "description": "Where that choice comes from: `environment` (the store URL setting) or `login` (the default\n`store login` saved); null when none is chosen."
+          "description": "Where that choice comes from: `environment` (the server URL setting) or `login` (the default\n`server login` saved); null when none is chosen."
         },
         "connections": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/StoreConnection"
+            "$ref": "#/$defs/ServerConnection"
           },
-          "description": "The stores this machine has logged in to."
+          "description": "The servers this machine has logged in to."
         },
         "config": {
           "type": "string",
@@ -4757,14 +4757,14 @@ Result schema:
         "tokenSet",
         "credentialStore"
       ],
-      "description": "Which store commands use and how pkg would authenticate to it, read from local state only."
+      "description": "Which server commands use and how pkg would authenticate to it, read from local state only."
     },
-    "StoreConnection": {
+    "ServerConnection": {
       "type": "object",
       "properties": {
         "origin": {
           "type": "string",
-          "description": "The store's origin, such as `https://pkg.example.com`."
+          "description": "The server's origin, such as `https://pkg.example.com`."
         },
         "email": {
           "type": "string",
@@ -4780,7 +4780,7 @@ Result schema:
         "email",
         "role"
       ],
-      "description": "One store this machine has logged in to."
+      "description": "One server this machine has logged in to."
     }
   }
 }

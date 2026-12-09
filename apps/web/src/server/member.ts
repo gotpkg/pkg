@@ -11,7 +11,7 @@ export function signedInMember(locals: App.Locals): Me {
     return locals.member;
 }
 
-/** Whether the member administers the store; other members get the not-found page. */
+/** Whether the member administers the server; other members get the not-found page. */
 export function isAdministrator(member: Me): boolean {
     return member.role === "administrator";
 }

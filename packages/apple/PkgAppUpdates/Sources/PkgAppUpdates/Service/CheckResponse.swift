@@ -24,7 +24,7 @@ struct CheckResponse: Equatable, Sendable {
     }
 
     /// Decodes a check response, requiring every documented member and a release newer than the running build.
-    init(decoding body: Data, origin: StoreOrigin, runningBuild: RunningBuild) throws(JSONFields
+    init(decoding body: Data, origin: ServerOrigin, runningBuild: RunningBuild) throws(JSONFields
         .Mismatch)
     {
         let fields = try JSONFields(parsing: body)
@@ -56,7 +56,7 @@ struct CheckResponse: Equatable, Sendable {
 
     private static func newerRelease(
         _ fields: JSONFields,
-        origin: StoreOrigin,
+        origin: ServerOrigin,
         runningBuild: RunningBuild
     ) throws(JSONFields.Mismatch) -> UpdateRelease {
         let release = UpdateRelease(
@@ -66,7 +66,7 @@ struct CheckResponse: Equatable, Sendable {
             notes: try fields.string("notes"),
             profileExpiresAt: try fields.date("profileExpiresAt"),
             publishedAt: try fields.date("publishedAt"),
-            storeOrigin: origin.url,
+            serverOrigin: origin.url,
             version: try fields.string("version")
         )
         guard !release.artifactID.isEmpty,

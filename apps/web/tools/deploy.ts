@@ -1,8 +1,8 @@
 // Deploy the built Worker (dist/server/) to production or to the preview, as one product: its own
 // D1 database (created when missing) migrated first, its own private R2 bucket, the Worker with
 // its secrets and APNs Container, then a check of the canonical origin. Run from apps/web/ after
-// `mise run store:build:workers`, with CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, the public STORE_* variables and
-// the secrets in the environment (Varlock supplies them).
+// `mise run server:build:workers`, with CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, the public
+// PKG_SERVER_* variables and the secrets in the environment (Varlock supplies them).
 //
 //   node tools/deploy.ts --environment production|preview [--dry-run]
 //
@@ -83,7 +83,7 @@ function ensureBucket(wrangler: Wrangler, name: string): void {
 
 export async function deploy(options: DeployOptions): Promise<void> {
     const { environment, dryRun, env, wrangler } = options;
-    const names = resourceNames(environment, env.STORE_WORKER_NAME || "pkg-store");
+    const names = resourceNames(environment, env.PKG_SERVER_WORKER_NAME || "pkg-server");
     const id = dryRun ? PLACEHOLDER_DATABASE_ID : databaseId(wrangler, names.database);
     const config = deployConfig(options.generated, targetFromEnvironment(environment, id, env));
     writeFileSync(options.configPath, `${JSON.stringify(config, null, 4)}\n`);
@@ -116,14 +116,14 @@ export async function deploy(options: DeployOptions): Promise<void> {
     } finally {
         file.remove();
     }
-    const health = await options.fetch(new URL("/api/health", config.vars.STORE_ORIGIN));
+    const health = await options.fetch(new URL("/api/health", config.vars.PKG_SERVER_ORIGIN));
     if (!health.ok) {
         throw new Error(
-            `${config.vars.STORE_ORIGIN}/api/health answered ${health.status} after the deploy`,
+            `${config.vars.PKG_SERVER_ORIGIN}/api/health answered ${health.status} after the deploy`,
         );
     }
     const { version } = (await health.json()) as { version: string };
-    console.log(`Deployed ${names.worker} ${version} at ${config.vars.STORE_ORIGIN}`);
+    console.log(`Deployed ${names.worker} ${version} at ${config.vars.PKG_SERVER_ORIGIN}`);
 }
 
 if (import.meta.main) {
@@ -153,7 +153,7 @@ if (import.meta.main) {
         generated: JSON.parse(readFileSync("dist/server/wrangler.json", "utf8")),
         configPath: "dist/server/wrangler.deploy.json",
         writeSecrets: secrets => {
-            const directory = mkdtempSync(join(tmpdir(), "pkg-store-secrets-"));
+            const directory = mkdtempSync(join(tmpdir(), "pkg-server-secrets-"));
             const path = join(directory, "secrets.json");
             writeFileSync(path, JSON.stringify(secrets), { mode: 0o600 });
             return { path, remove: () => rmSync(directory, { recursive: true, force: true }) };

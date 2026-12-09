@@ -1,9 +1,9 @@
-import type { ArtifactStorage, ByteRange, CompletedPart } from "@gotpkg/store-core";
+import type { ArtifactStorage, ByteRange, CompletedPart } from "@gotpkg/server-core";
 
 /**
  * Artifact storage in a private R2 bucket. Bodies stream through the binding in both
  * directions; nothing holds a whole object. R2 requires every multipart part but the last to be
- * at least 5 MiB and of equal size, which the store's part size (64 MiB) satisfies.
+ * at least 5 MiB and of equal size, which the server's part size (64 MiB) satisfies.
  */
 export function r2Storage(bucket: R2Bucket): ArtifactStorage {
     return {

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Sends requests to the store's update protocol.
+/// Sends requests to the server's update protocol.
 ///
 /// The SDK builds each request, including its bearer credential, and validates each response. A loader only moves
 /// bytes; it must not follow redirects to another origin or keep cookies.
@@ -12,7 +12,7 @@ public protocol UpdateServiceLoading: Sendable {
     ///   - maximumBodySize: The largest response body the SDK accepts, in bytes.
     /// - Returns: The response body and the HTTP response.
     /// - Throws: ``UpdateServiceLoadingError/responseTooLarge`` when the body exceeds `maximumBodySize`,
-    ///   `CancellationError` when cancelled, or any other error when the store cannot be reached.
+    ///   `CancellationError` when cancelled, or any other error when the server cannot be reached.
     func response(for request: URLRequest, maximumBodySize: Int) async throws -> (
         Data, HTTPURLResponse
     )

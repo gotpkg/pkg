@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { type APIRequestContext, expect, request, type TestInfo } from "@playwright/test";
 
-import type { Harness } from "./stores";
+import type { Harness } from "./servers";
 
 /** API calls as the administrator the bootstrap step signed in. */
 export function adminApi(baseURL: string, testInfo: TestInfo): Promise<APIRequestContext> {
@@ -43,20 +43,20 @@ export async function pkgIosAccessToken(
     member: APIRequestContext,
     baseURL: string,
 ): Promise<string> {
-    const store = await (await member.get("/api/store")).json();
+    const discovery = await (await member.get("/api/server")).json();
     const verifier = randomBytes(32).toString("base64url");
-    const authorize = new URL(store.oauth.authorizationEndpoint);
+    const authorize = new URL(discovery.oauth.authorizationEndpoint);
     authorize.search = new URLSearchParams({
         response_type: "code",
-        client_id: store.oauth.ios.clientId,
-        redirect_uri: store.oauth.ios.redirectUri,
+        client_id: discovery.oauth.ios.clientId,
+        redirect_uri: discovery.oauth.ios.redirectUri,
         state: randomBytes(8).toString("hex"),
         code_challenge: createHash("sha256").update(verifier).digest("base64url"),
         code_challenge_method: "S256",
-        scope: store.oauth.scopes.join(" "),
-        resource: store.oauth.audience,
+        scope: discovery.oauth.scopes.join(" "),
+        resource: discovery.oauth.audience,
     }).toString();
-    // As the app's browser sheet navigates: the store answers with a redirect to its consent page.
+    // As the app's browser sheet navigates: the server answers with a redirect to its consent page.
     const toConsent = await member.get(authorize.href, {
         maxRedirects: 0,
         headers: { accept: "text/html", "sec-fetch-mode": "navigate" },
@@ -73,14 +73,14 @@ export async function pkgIosAccessToken(
     const code = new URL((await consent.json()).url).searchParams.get("code")!;
 
     const app = await request.newContext({ storageState: { cookies: [], origins: [] } });
-    const token = await app.post(store.oauth.tokenEndpoint, {
+    const token = await app.post(discovery.oauth.tokenEndpoint, {
         form: {
             grant_type: "authorization_code",
             code,
-            redirect_uri: store.oauth.ios.redirectUri,
-            client_id: store.oauth.ios.clientId,
+            redirect_uri: discovery.oauth.ios.redirectUri,
+            client_id: discovery.oauth.ios.clientId,
             code_verifier: verifier,
-            resource: store.oauth.audience,
+            resource: discovery.oauth.audience,
         },
     });
     expect(token.status(), await token.text()).toBe(200);
@@ -90,7 +90,7 @@ export async function pkgIosAccessToken(
 }
 
 /**
- * Runs the store's scheduled jobs now on workerd, as its cron trigger would. The Node store's
+ * Runs the server's scheduled jobs now on workerd, as its cron trigger would. The Node server's
  * scheduler drains the outbox every 15 seconds by itself.
  */
 export async function runScheduledJobs(harness: Harness, api: APIRequestContext): Promise<void> {

@@ -1,26 +1,26 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { recoveryCommand } from "@gotpkg/store-api";
-import { parseStoreConfig } from "@gotpkg/store-core";
+import { recoveryCommand } from "@gotpkg/server-api";
+import { parseServerConfig } from "@gotpkg/server-core";
 
-import { openStoreContext } from "./runtime/store-runtime";
+import { openServerContext } from "./runtime/server-runtime";
 
-// `pkg-store-recover [--email <address>] [--dry-run]`: the operator's account recovery, run with
+// `pkg-server-recover [--email <address>] [--dry-run]`: the operator's account recovery, run with
 // the container's own configuration and data volume. It shares the database with a running server
 // through SQLite's locking.
 const here = dirname(fileURLToPath(import.meta.url));
 
 async function main(): Promise<number> {
-    const config = parseStoreConfig(process.env, "node");
-    const store = openStoreContext(config, { migrations: join(here, "drizzle") });
+    const config = parseServerConfig(process.env, "node");
+    const server = openServerContext(config, { migrations: join(here, "drizzle") });
     try {
-        const outcome = await recoveryCommand(store.context, process.argv.slice(2));
+        const outcome = await recoveryCommand(server.context, process.argv.slice(2));
         process.stdout.write(outcome.stdout);
         process.stderr.write(outcome.stderr);
         return outcome.exitCode;
     } finally {
-        await store.close();
+        await server.close();
     }
 }
 

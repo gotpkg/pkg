@@ -11,7 +11,7 @@ public enum InstallationMode: Sendable {
 
     /// Also asks iOS to prompt once for each new eligible release while the app is active.
     ///
-    /// The SDK records each prompted release, keyed by store origin, bundle identifier, and artifact ID, before
+    /// The SDK records each prompted release, keyed by server origin, bundle identifier, and artifact ID, before
     /// calling `preparation`. A release is never prompted automatically twice, even if the person dismisses the iOS
     /// prompt or the preparation fails; ``UpdateController/requestInstallation()`` remains available.
     case automatic(preparation: InstallationPreparation? = nil)

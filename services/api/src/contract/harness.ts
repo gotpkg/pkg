@@ -1,30 +1,30 @@
-import type { StoreContext, StoreLimits } from "@gotpkg/store-core";
+import type { ServerContext, ServerLimits } from "@gotpkg/server-core";
 import type {
     ManualClock,
     RecordingEmailSender,
     ScriptedNotificationDelivery,
-} from "@gotpkg/store-core/testing";
+} from "@gotpkg/server-core/testing";
 
-/** What the suite hands a harness factory for each fresh store. */
+/** What the suite hands a harness factory for each fresh server. */
 export interface ContractSetup {
-    /** The store's environment variables, the same names on every runtime. */
+    /** The server's environment variables, the same names on every runtime. */
     readonly variables: Readonly<Record<string, string>>;
     /** Lowered limits for the cases that need them. */
-    readonly limits: Partial<StoreLimits>;
-    /** Where the store's clock starts. */
+    readonly limits: Partial<ServerLimits>;
+    /** Where the server's clock starts. */
     readonly now: Date;
-    /** Pass to `createStoreApp`'s `updateRateLimit`. */
+    /** Pass to `createServerApp`'s `updateRateLimit`. */
     readonly updateRateLimit: { readonly windowMs: number; readonly max: number };
 }
 
 /**
- * One empty store on a runtime's own adapters: D1 and R2 in workerd, SQLite and a directory or an
+ * One empty server on a runtime's own adapters: D1 and R2 in workerd, SQLite and a directory or an
  * S3 bucket on Node. `clock`, `email` and `notifications` are the instances inside `context`.
  */
 export interface ContractHarness {
-    readonly context: StoreContext;
+    readonly context: ServerContext;
     /**
-     * The store as clients reach it. The harness sets its client-address header from the
+     * The server as clients reach it. The harness sets its client-address header from the
      * suite's `x-test-client-address` header (removing it), or a fixed address without one.
      */
     fetch(request: Request): Promise<Response>;
@@ -36,23 +36,23 @@ export interface ContractHarness {
 
 export type HarnessFactory = (setup: ContractSetup) => Promise<ContractHarness>;
 
-/** The store every case starts from. Origins and addresses are made up. */
-export const STORE_ORIGIN = "https://store.test";
-export const ADMIN_EMAIL = "admin@store.test";
+/** The server every case starts from. Origins and addresses are made up. */
+export const PKG_SERVER_ORIGIN = "https://server.test";
+export const ADMIN_EMAIL = "admin@server.test";
 export const PKG_TEAM_ID = "PKGTEAM123";
-export const PKG_BUNDLE_ID = "dev.gotpkg.store";
+export const PKG_BUNDLE_ID = "dev.gotpkg.pkg";
 
-export const STORE_VARIABLES: Readonly<Record<string, string>> = {
-    STORE_ORIGIN,
-    STORE_PKG_TEAM_ID: PKG_TEAM_ID,
-    STORE_PKG_BUNDLE_ID: PKG_BUNDLE_ID,
-    STORE_AUTH_SECRET: "contract-suite-secret-0123456789abcdefghij",
-    STORE_ADMIN_EMAIL: ADMIN_EMAIL,
-    STORE_RESEND_API_KEY: "re_contract_suite",
-    STORE_EMAIL_FROM: "Test Store <store@store.test>",
-    STORE_APNS_KEY_ID: "KEY1234567",
-    STORE_APNS_TEAM_ID: PKG_TEAM_ID,
-    STORE_APNS_PRIVATE_KEY:
+export const PKG_SERVER_VARIABLES: Readonly<Record<string, string>> = {
+    PKG_SERVER_ORIGIN,
+    PKG_SERVER_PKG_TEAM_ID: PKG_TEAM_ID,
+    PKG_SERVER_PKG_BUNDLE_ID: PKG_BUNDLE_ID,
+    PKG_SERVER_AUTH_SECRET: "contract-suite-secret-0123456789abcdefghij",
+    PKG_SERVER_ADMIN_EMAIL: ADMIN_EMAIL,
+    PKG_SERVER_RESEND_API_KEY: "re_contract_suite",
+    PKG_SERVER_EMAIL_FROM: "Test Server <pkg@server.test>",
+    PKG_SERVER_APNS_KEY_ID: "KEY1234567",
+    PKG_SERVER_APNS_TEAM_ID: PKG_TEAM_ID,
+    PKG_SERVER_APNS_PRIVATE_KEY:
         "-----BEGIN PRIVATE KEY-----\\nMIGTAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBHkwdwIBAQQg\\n-----END PRIVATE KEY-----",
 };
 
@@ -62,7 +62,7 @@ const MiB = 1024 * 1024;
  * Limits low enough to reach every boundary with small fixtures. R2 and S3 refuse multipart
  * parts under 5 MiB but the last, so multi-part cases size their files from `uploadPartBytes`.
  */
-export const CONTRACT_LIMITS: Partial<StoreLimits> = {
+export const CONTRACT_LIMITS: Partial<ServerLimits> = {
     uploadPartBytes: 5 * MiB,
     ipaMaxBytes: 12 * MiB,
 };

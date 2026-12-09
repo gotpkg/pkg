@@ -3,9 +3,9 @@ import { expect, test } from "./support/fixtures";
 import { invitationLink, join } from "./support/members";
 import { publishFixture } from "./support/publish";
 import { SCRIPTED_FAILURE } from "./support/scripted-notification-delivery";
-import { STORE_SETTINGS } from "./support/stores";
+import { SERVER_SETTINGS } from "./support/servers";
 
-// Failed notification deliveries (README "Administration"). Both stores under test send
+// Failed notification deliveries (README "Administration"). Both servers under test send
 // notifications through the suite's scripted APNs, which refuses every delivery for good.
 
 test.use({
@@ -23,11 +23,11 @@ test("a delivery APNs refused for good is listed for administrators", async ({
         data: {
             token: "ab".repeat(32),
             environment: "development",
-            topic: STORE_SETTINGS.STORE_PKG_BUNDLE_ID,
+            topic: SERVER_SETTINGS.PKG_SERVER_PKG_BUNDLE_ID,
         },
     });
     expect(subscribed.status(), await subscribed.text()).toBe(200);
-    await publishFixture(admin, STORE_SETTINGS.STORE_PKG_TEAM_ID, {
+    await publishFixture(admin, SERVER_SETTINGS.PKG_SERVER_PKG_TEAM_ID, {
         name: "Notified App",
         bundleId: "com.example.notified",
         version: "1.0",

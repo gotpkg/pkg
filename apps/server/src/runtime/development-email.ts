@@ -1,7 +1,7 @@
-import type { EmailSender } from "@gotpkg/store-core";
+import type { EmailSender } from "@gotpkg/server-core";
 
 /**
- * Email for a store at a localhost origin, the only configuration that may omit Resend: messages,
+ * Email for a server at a localhost origin, the only configuration that may omit Resend: messages,
  * including their sign-in links, go to the developer's terminal.
  */
 export const developmentEmailSender: EmailSender = {

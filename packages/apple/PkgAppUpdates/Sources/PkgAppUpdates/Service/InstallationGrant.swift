@@ -4,8 +4,8 @@ import Foundation
 struct InstallationGrant: Equatable, Sendable {
     let installationURL: URL
 
-    /// Decodes a grant, requiring an `itms-services` download-manifest URL whose manifest is on the store's origin.
-    init(decoding body: Data, origin: StoreOrigin) throws(JSONFields.Mismatch) {
+    /// Decodes a grant, requiring an `itms-services` download-manifest URL whose manifest is on the server's origin.
+    init(decoding body: Data, origin: ServerOrigin) throws(JSONFields.Mismatch) {
         let fields = try JSONFields(parsing: body)
         _ = try fields.date("expiresAt")
         let text = try fields.string("itmsServicesUrl")
@@ -23,13 +23,13 @@ struct InstallationGrant: Equatable, Sendable {
         installationURL = url
     }
 
-    private static func isOnOrigin(_ url: URL, _ origin: StoreOrigin) -> Bool {
+    private static func isOnOrigin(_ url: URL, _ origin: ServerOrigin) -> Bool {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             return false
         }
         components.path = ""
         components.query = nil
         components.fragment = nil
-        return components.url.flatMap(StoreOrigin.init) == origin
+        return components.url.flatMap(ServerOrigin.init) == origin
     }
 }

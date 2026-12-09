@@ -261,12 +261,12 @@ importers:
 
   apps/server:
     dependencies:
-      '@gotpkg/store-api':
+      '@gotpkg/server-api':
         specifier: workspace:*
         version: link:../../services/api
-      '@gotpkg/store-core':
+      '@gotpkg/server-core':
         specifier: workspace:*
-        version: link:../../packages/store-core
+        version: link:../../packages/server-core
       '@remix-run/file-storage-s3':
         specifier: ^1.1.2
         version: 1.1.2
@@ -328,13 +328,13 @@ importers:
       '@fontsource/barlow':
         specifier: ^5.3.0
         version: 5.3.0
-      '@gotpkg/store-api':
+      '@gotpkg/server-api':
         specifier: workspace:*
         version: link:../../services/api
-      '@gotpkg/store-core':
+      '@gotpkg/server-core':
         specifier: workspace:*
-        version: link:../../packages/store-core
-      '@gotpkg/store-server':
+        version: link:../../packages/server-core
+      '@gotpkg/server-node':
         specifier: workspace:*
         version: link:../server
       '@tanstack/redact':
@@ -432,7 +432,7 @@ importers:
         specifier: 'catalog:'
         version: 4.171.0(@types/node@26.6.11)(vitest@5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
 
-  packages/store-core:
+  packages/server-core:
     dependencies:
       drizzle-orm:
         specifier: 'catalog:'
@@ -477,9 +477,9 @@ importers:
       '@better-auth/passkey':
         specifier: 'catalog:'
         version: 1.7.28(@better-auth/core@1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.28(@tanstack/react-start@1.170.1(@types/react@19.3.0)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.19)(supports-color@10.2.2)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(zod@4.6.7)))(drizzle-orm@1.0.0-rc.6(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)
-      '@gotpkg/store-core':
+      '@gotpkg/server-core':
         specifier: workspace:*
-        version: link:../../packages/store-core
+        version: link:../../packages/server-core
       '@hono/standard-validator':
         specifier: ^0.4.1
         version: 0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.23)

@@ -30,7 +30,7 @@ struct UpdateService: Sendable {
         }
     }
 
-    /// Requests a grant for exactly the release's artifact from the store that offered it.
+    /// Requests a grant for exactly the release's artifact from the server that offered it.
     func requestGrant(for release: UpdateRelease) async -> GrantResult {
         let credential: UpdateCredential
         switch await resolveCredential() {
@@ -39,7 +39,7 @@ struct UpdateService: Sendable {
         case .usable(let usable):
             credential = usable
         }
-        guard credential.origin.url == release.storeOrigin else {
+        guard credential.origin.url == release.serverOrigin else {
             return .offerStale
         }
         let request = GrantRequest(
@@ -86,7 +86,7 @@ struct UpdateService: Sendable {
         )
         return SharedUpdateItem.resolve(
             lookup,
-            pinnedOrigin: configuration.pinnedStoreOrigin,
+            pinnedOrigin: configuration.pinnedServerOrigin,
             now: clock.now
         )
     }
@@ -95,7 +95,7 @@ struct UpdateService: Sendable {
         UpdateServiceClient(credential: credential, loader: loader, now: { [clock] in clock.now })
     }
 
-    private func checkResult(_ reply: ServiceReply, origin: StoreOrigin) -> CheckResult {
+    private func checkResult(_ reply: ServiceReply, origin: ServerOrigin) -> CheckResult {
         switch reply {
         case .success(let body):
             guard
@@ -125,7 +125,7 @@ struct UpdateService: Sendable {
         }
     }
 
-    private func grantResult(_ reply: ServiceReply, origin: StoreOrigin) -> GrantResult {
+    private func grantResult(_ reply: ServiceReply, origin: ServerOrigin) -> GrantResult {
         switch reply {
         case .success(let body):
             guard let grant = try? InstallationGrant(decoding: body, origin: origin) else {
@@ -163,7 +163,7 @@ struct UpdateService: Sendable {
 struct CheckResult: Equatable, Sendable {
     var status: UpdateStatus
     var runningBuildWithdrawn: Bool?
-    var knownOrigin: StoreOrigin?
+    var knownOrigin: ServerOrigin?
 }
 
 enum GrantResult: Equatable, Sendable {

@@ -1,4 +1,4 @@
-import type { AppInstallation, Installation } from "@gotpkg/store-core";
+import type { AppInstallation, Installation } from "@gotpkg/server-core";
 
 import type {
     AppInstallation as WireAppInstallation,

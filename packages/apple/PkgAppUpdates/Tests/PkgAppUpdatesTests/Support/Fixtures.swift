@@ -5,7 +5,7 @@ import Foundation
 enum Fixtures {
     static let origin = URL(string: "https://apps.example.com")!
     static let otherOrigin = URL(string: "https://other.example.com")!
-    static let accessGroup = "ABCDE12345.dev.gotpkg.store.updates"
+    static let accessGroup = "ABCDE12345.dev.gotpkg.pkg.updates"
     static let bundleIdentifier = "com.example.boxie"
     static let secret = "pkgu_c2VjcmV0LXZhbHVlLWZvci10ZXN0cw"
 

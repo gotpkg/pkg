@@ -44,7 +44,7 @@ struct ConfigurationTests {
     @Test(
         "Refuses an access group without a team prefix",
         arguments: [
-            "dev.gotpkg.store.updates", "ABCDE1234.dev.gotpkg.store.updates",
+            "dev.gotpkg.pkg.updates", "ABCDE1234.dev.gotpkg.pkg.updates",
             "abcde12345.dev.gotpkg", "ABCDE12345.", "",
         ]
     )
@@ -69,7 +69,7 @@ struct ConfigurationTests {
                 .pinnedOrigin == Fixtures.origin
         )
         for invalid in [
-            "http://apps.example.com", "https://apps.example.com/store",
+            "http://apps.example.com", "https://apps.example.com/server",
             "https://u@apps.example.com", "ftp://x",
         ] {
             let url = URL(string: invalid)!

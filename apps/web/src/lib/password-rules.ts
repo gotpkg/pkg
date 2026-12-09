@@ -1,4 +1,4 @@
-/** The store's password length rule (services/api: 12 to 256 characters). */
+/** The server's password length rule (services/api: 12 to 256 characters). */
 export const PASSWORD_MIN = 12;
 export const PASSWORD_MAX = 256;
 

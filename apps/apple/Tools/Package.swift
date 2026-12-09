@@ -3,7 +3,7 @@
 import PackageDescription
 
 // Host-side tooling for the iOS app: choosing a simulator by its runtime build, and generating
-// the store's OpenAPI client. Mise runs it with
+// the pkg server's OpenAPI client. Mise runs it with
 // `xcrun swift run --package-path apps/apple/Tools apple-tools <command>`. Nothing here ships in
 // an app.
 let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]

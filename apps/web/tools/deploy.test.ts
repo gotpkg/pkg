@@ -16,13 +16,13 @@ const generated = {
 
 const env = {
     CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
-    STORE_ORIGIN: "https://store.example.com",
-    STORE_PKG_TEAM_ID: "ABCDE12345",
-    STORE_PKG_BUNDLE_ID: "com.example.pkg",
-    STORE_AUTH_SECRET: "x".repeat(40),
-    STORE_ADMIN_EMAIL: "owner@example.com",
-    STORE_RESEND_API_KEY: "re_test",
-    STORE_EMAIL_FROM: "Store <store@example.com>",
+    PKG_SERVER_ORIGIN: "https://pkg.example.com",
+    PKG_SERVER_PKG_TEAM_ID: "ABCDE12345",
+    PKG_SERVER_PKG_BUNDLE_ID: "com.example.pkg",
+    PKG_SERVER_AUTH_SECRET: "x".repeat(40),
+    PKG_SERVER_ADMIN_EMAIL: "owner@example.com",
+    PKG_SERVER_RESEND_API_KEY: "re_test",
+    PKG_SERVER_EMAIL_FROM: "pkg <pkg@example.com>",
     UNRELATED_SECRET: "never uploaded",
 };
 
@@ -75,8 +75,8 @@ function options(wrangler: Wrangler, overrides: Partial<DeployOptions> = {}) {
 describe("deploy", () => {
     test("migrates the target's database before deploying the Worker with its secrets", async () => {
         const { calls, wrangler } = fakeWrangler(
-            [{ name: "pkg-store", uuid: "prod-id" }],
-            ["pkg-store"],
+            [{ name: "pkg-server", uuid: "prod-id" }],
+            ["pkg-server"],
         );
         const run = options(wrangler);
 
@@ -91,34 +91,34 @@ describe("deploy", () => {
         expect(calls[2]).toContain("--remote");
         const config = JSON.parse(readFileSync(run.deployOptions.configPath, "utf8"));
         expect(config.d1_databases[0].database_id).toBe("prod-id");
-        expect(config.vars.STORE_EMAIL_FROM).toBe("Store <store@example.com>");
+        expect(config.vars.PKG_SERVER_EMAIL_FROM).toBe("pkg <pkg@example.com>");
         expect(config.send_email).toEqual([
-            { name: "EMAIL", allowed_sender_addresses: ["store@example.com"] },
+            { name: "EMAIL", allowed_sender_addresses: ["pkg@example.com"] },
         ]);
         // The Worker sends through Email Service: a Resend key in the environment stays there.
         expect(Object.keys(run.uploaded[0]!).sort()).toEqual([
-            "STORE_ADMIN_EMAIL",
-            "STORE_AUTH_SECRET",
+            "PKG_SERVER_ADMIN_EMAIL",
+            "PKG_SERVER_AUTH_SECRET",
         ]);
         expect(run.wasRemoved()).toBe(true);
     });
 
     test("creates a preview's own database and bucket, never production's", async () => {
         const { calls, wrangler } = fakeWrangler(
-            [{ name: "pkg-store", uuid: "prod-id" }],
-            ["pkg-store"],
+            [{ name: "pkg-server", uuid: "prod-id" }],
+            ["pkg-server"],
         );
         const run = options(wrangler, {
             environment: "preview",
-            env: { ...env, STORE_ORIGIN: "https://pkg-store-preview.example.workers.dev" },
+            env: { ...env, PKG_SERVER_ORIGIN: "https://pkg-server-preview.example.workers.dev" },
         });
 
         await deploy(run.deployOptions);
 
-        expect(calls).toContainEqual(["d1", "create", "pkg-store-preview"]);
-        expect(calls).toContainEqual(["r2", "bucket", "create", "pkg-store-preview"]);
+        expect(calls).toContainEqual(["d1", "create", "pkg-server-preview"]);
+        expect(calls).toContainEqual(["r2", "bucket", "create", "pkg-server-preview"]);
         const config = JSON.parse(readFileSync(run.deployOptions.configPath, "utf8"));
-        expect(config.name).toBe("pkg-store-preview");
+        expect(config.name).toBe("pkg-server-preview");
         expect(config.d1_databases[0].database_id).toBe("new-database-id");
         expect(JSON.stringify(calls)).not.toContain("prod-id");
     });
@@ -134,7 +134,10 @@ describe("deploy", () => {
     });
 
     test("fails when the canonical origin does not answer after the deploy", async () => {
-        const { wrangler } = fakeWrangler([{ name: "pkg-store", uuid: "prod-id" }], ["pkg-store"]);
+        const { wrangler } = fakeWrangler(
+            [{ name: "pkg-server", uuid: "prod-id" }],
+            ["pkg-server"],
+        );
         const run = options(wrangler, { fetch: async () => new Response("", { status: 503 }) });
 
         await expect(deploy(run.deployOptions)).rejects.toThrow(/api\/health answered 503/);
@@ -144,7 +147,7 @@ describe("deploy", () => {
         const failing: Wrangler = args =>
             args[0] === "deploy"
                 ? { status: 1, stdout: "" }
-                : fakeWrangler([{ name: "pkg-store", uuid: "prod-id" }], ["pkg-store"]).wrangler(
+                : fakeWrangler([{ name: "pkg-server", uuid: "prod-id" }], ["pkg-server"]).wrangler(
                       args,
                   );
         const run = options(failing);

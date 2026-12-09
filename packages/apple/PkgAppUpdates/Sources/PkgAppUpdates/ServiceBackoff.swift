@@ -1,6 +1,6 @@
 import Foundation
 
-/// The time before which the store asked, with `Retry-After`, not to be contacted.
+/// The time before which the server asked, with `Retry-After`, not to be contacted.
 @MainActor
 final class ServiceBackoff {
     private let clock: any UpdateClock

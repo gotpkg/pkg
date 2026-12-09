@@ -3,7 +3,7 @@ import type { Browser, Page } from "@playwright/test";
 import { expect, test } from "./support/fixtures";
 import { linkIn, mailCount, waitForMail } from "./support/mail";
 import { accountLink } from "./support/members";
-import { ADMIN_EMAIL } from "./support/stores";
+import { ADMIN_EMAIL } from "./support/servers";
 import { totpCode } from "./support/totp";
 
 // The allow list from the administrator's side, and a new member joining from an invitation link,
@@ -185,7 +185,7 @@ test("roles change, the last administrator stays, and removal ends the member's 
     await self.getByRole("button", { name: "Remove" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
     await expect(self.getByRole("alert")).toHaveText(
-        "This is the store’s last administrator. Make someone else an administrator first.",
+        "This is the server’s last administrator. Make someone else an administrator first.",
     );
 
     const row = page.getByRole("listitem").filter({ hasText: MEMBER });

@@ -1,7 +1,7 @@
-import type { EmailMessage } from "@gotpkg/store-core";
+import type { EmailMessage } from "@gotpkg/server-core";
 import { expect } from "@playwright/test";
 
-import { type Harness, mailboxUrl } from "./stores";
+import { type Harness, mailboxUrl } from "./servers";
 
 async function messagesTo(harness: Harness, to: string): Promise<EmailMessage[]> {
     const response = await fetch(`${mailboxUrl(harness)}?${new URLSearchParams({ to })}`);
@@ -32,7 +32,7 @@ export async function waitForMail(
     return message!;
 }
 
-/** The first link to a page of `origin` in a message's text (the store's bare origin is not one). */
+/** The first link to a page of `origin` in a message's text (the bare origin is not one). */
 export function linkIn(message: EmailMessage, origin: string): string {
     const link = message.text
         .match(/https?:\/\/\S+/g)

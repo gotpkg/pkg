@@ -84,7 +84,7 @@ struct InstallationTests {
         #expect(harness.loader.calls(to: "grants").isEmpty)
     }
 
-    @Test("Refreshes the offer when the store refuses the grant as stale")
+    @Test("Refreshes the offer when the server refuses the grant as stale")
     func refreshesStaleOffer() async throws {
         let harness = Harness()
         let loader = harness.loader
@@ -105,8 +105,8 @@ struct InstallationTests {
         #expect(harness.handler.openedURLs.isEmpty)
     }
 
-    @Test("Hands nothing to iOS when the credential changed to another store since the offer")
-    func credentialMovedStores() async throws {
+    @Test("Hands nothing to iOS when the credential changed to another server since the offer")
+    func credentialMovedServers() async throws {
         let harness = try await harnessWithOffer()
         harness.credentials.lookup = Fixtures.sharedItem(origin: "https://other.example.com")
         #expect(await harness.controller.requestInstallation() == .offerChanged)
@@ -114,7 +114,7 @@ struct InstallationTests {
         #expect(harness.handler.openedURLs.isEmpty)
     }
 
-    @Test("Settles the credential status when the store refuses the credential")
+    @Test("Settles the credential status when the server refuses the credential")
     func credentialRefusedOnGrant() async throws {
         let harness = Harness()
         harness.loader.script { request in
@@ -127,7 +127,7 @@ struct InstallationTests {
         #expect(harness.controller.status == .pkgMustConnect(.credentialRevoked))
     }
 
-    @Test("Refuses a grant URL that is not an itms-services manifest on the store's origin")
+    @Test("Refuses a grant URL that is not an itms-services manifest on the server's origin")
     func rejectsForeignGrant() async throws {
         let harness = Harness()
         harness.loader.script { request in

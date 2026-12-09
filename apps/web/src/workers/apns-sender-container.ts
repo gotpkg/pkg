@@ -5,7 +5,7 @@
 
 /**
  * The one instance every delivery goes to. `durable_object` scheduling has no `max_instances`;
- * addressing a single name is what keeps the store at one sender Container.
+ * addressing a single name is what keeps the server at one sender Container.
  */
 export const APNS_SENDER_INSTANCE = "apns-sender";
 

@@ -1,17 +1,17 @@
-import { isStoreError } from "@gotpkg/store-core";
+import { isServerError } from "@gotpkg/server-core";
 import { HTTPException } from "hono/http-exception";
 
 import { RequestValidationError, ResponseValidationError } from "./generated/hono.gen";
 import { problem, problemBody } from "./problem";
 
 /**
- * Turns anything a route throws into a problem response: store-core refusals keep their code,
+ * Turns anything a route throws into a problem response: server-core refusals keep their code,
  * status and headers (such as Content-Range on 416); requests the document rejects become
  * `request.malformed` (or `request.unsupported-media-type`) without echoing what was sent; Hono's
  * own refusals keep their status; anything else is a 500 that names no internals.
  */
 export function problemForError(error: unknown): Response {
-    if (isStoreError(error)) {
+    if (isServerError(error)) {
         return problem(error.status, error.code, error.title, error.message, error.headers);
     }
     if (error instanceof RequestValidationError) {
@@ -53,6 +53,6 @@ export function problemForError(error: unknown): Response {
         500,
         "server.error",
         "Internal Server Error",
-        "The store could not complete the request.",
+        "The server could not complete the request.",
     );
 }

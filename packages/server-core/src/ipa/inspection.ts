@@ -1,0 +1,19 @@
+import type { Compatibility } from "./compatibility";
+
+export type SigningMode = "development" | "ad-hoc";
+export type DeviceFamily = "iphone" | "ipad";
+
+/** What the server learned from an IPA's own Info.plist, profile and code signature. */
+export interface InspectedIpa {
+    readonly teamId: string;
+    readonly bundleId: string;
+    readonly name: string;
+    readonly version: string;
+    readonly build: string;
+    readonly minimumOS: string;
+    readonly supportedDevices: DeviceFamily[];
+    readonly signingMode: SigningMode;
+    readonly profileExpiresAt: Date;
+    readonly provisionedDevices: string[];
+    readonly compatibility: Compatibility;
+}

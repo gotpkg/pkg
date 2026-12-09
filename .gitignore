@@ -48,12 +48,12 @@ node_modules
 /site/test-results/
 /site/playwright-report/
 
-# The personal app store: SwiftPM and Xcode build output, the server bundle, the API's Wrangler
-# state, and the data `mise run store:dev:node` keeps. apps/web and apps/apple list their own.
+# The pkg server: SwiftPM and Xcode build output, the server bundle, the API's Wrangler
+# state, and the data `mise run server:dev:node` keeps. apps/web and apps/apple list their own.
 .build/
 .swiftpm/
 /.derived-data/
-/.store-dev/
+/.server-dev/
 /apps/server/dist/
 /services/api/.wrangler/
 

@@ -1,7 +1,7 @@
-import type { StoreContext } from "@gotpkg/store-core";
+import type { ServerContext } from "@gotpkg/server-core";
 
-import { getActiveMember } from "@gotpkg/store-core";
-import { account } from "@gotpkg/store-core/db";
+import { getActiveMember } from "@gotpkg/server-core";
+import { account } from "@gotpkg/server-core/db";
 import { and, eq } from "drizzle-orm";
 
 import { passwordResetMessage } from "../email/messages";
@@ -12,7 +12,7 @@ import { passwordResetMessage } from "../email/messages";
  * verified TOTP authenticator first. Either way the caller sees the same answer.
  */
 export async function sendPasswordReset(
-    context: StoreContext,
+    context: ServerContext,
     reset: { userId: string; email: string; url: string },
 ): Promise<void> {
     if ((await getActiveMember(context, reset.userId)) === null) {

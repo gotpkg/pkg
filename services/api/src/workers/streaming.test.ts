@@ -1,14 +1,14 @@
 // Downloads stream from R2 on Workers: the IPA reaches the installer in several chunks, and nothing
 // on the way reads a stored object whole. The bucket is wrapped so any buffering read throws.
-import { buildZip, fixtureIpaEntries } from "@gotpkg/store-core/testing";
+import { buildZip, fixtureIpaEntries } from "@gotpkg/server-core/testing";
 import { env } from "cloudflare:workers";
 import { afterEach, expect, it } from "vitest";
 
 import type { ContractHarness } from "../contract/harness";
 
-import { CONTRACT_LIMITS, STORE_VARIABLES } from "../contract/harness";
+import { CONTRACT_LIMITS, PKG_SERVER_VARIABLES } from "../contract/harness";
 import { APP_TEAM, publication, uploadAll } from "../contract/publishing";
-import { json, TestStore } from "../contract/store";
+import { json, TestServer } from "../contract/server";
 import { workersFactory } from "../contract/workers-harness";
 
 const BUFFERING = new Set(["arrayBuffer", "text", "json", "blob", "bytes"]);
@@ -51,13 +51,13 @@ afterEach(async () => {
 it("streams a multi-part IPA to the installer without buffering it", async () => {
     const streamed: ReadableStream[] = [];
     harness = await workersFactory(nonBufferingBucket(env.R2, streamed))({
-        variables: STORE_VARIABLES,
+        variables: PKG_SERVER_VARIABLES,
         limits: CONTRACT_LIMITS,
         now: new Date(),
         updateRateLimit: { windowMs: 60_000, max: 1000 },
     });
-    const store = new TestStore(harness);
-    const admin = await store.bootstrapAdministrator();
+    const server = new TestServer(harness);
+    const admin = await server.bootstrapAdministrator();
     const size = 2 * harness.context.config.limits.uploadPartBytes + 1024;
     const options = {
         teamId: APP_TEAM,
@@ -84,7 +84,7 @@ it("streams a multi-part IPA to the installer without buffering it", async () =>
     );
     const ipaPath = new URL(grant.manifestUrl).pathname.replace(/manifest\.plist$/, "app.ipa");
     const before = streamed.length;
-    const response = await store.anonymous().get(ipaPath);
+    const response = await server.anonymous().get(ipaPath);
     expect(response.status).toBe(200);
     expect(streamed.length).toBeGreaterThan(before);
 
@@ -106,7 +106,7 @@ it("streams a multi-part IPA to the installer without buffering it", async () =>
     expect(chunks).toBeGreaterThan(1);
     expect(largest).toBeLessThan(bytes.length);
 
-    const range = await store.anonymous().get(ipaPath, { Range: `bytes=${size}-${size + 99}` });
+    const range = await server.anonymous().get(ipaPath, { Range: `bytes=${size}-${size + 99}` });
     expect(range.status).toBe(206);
     expect(new Uint8Array(await range.arrayBuffer())).toEqual(bytes.subarray(size, size + 100));
 });

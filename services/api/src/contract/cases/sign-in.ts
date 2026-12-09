@@ -1,87 +1,87 @@
-import { session } from "@gotpkg/store-core/db";
+import { session } from "@gotpkg/server-core/db";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
-import type { OpenStore } from "../index";
+import type { OpenServer } from "../index";
 
 import { SoftwareAuthenticator } from "../authenticator";
-import { STORE_ORIGIN } from "../harness";
-import { signInLink } from "../store";
+import { PKG_SERVER_ORIGIN } from "../harness";
+import { signInLink } from "../server";
 
-export function signInCases(open: OpenStore): void {
+export function signInCases(open: OpenServer): void {
     describe("sign-in links and passkeys", () => {
         it("signs an active member in with a sign-in link that works once", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            await store.member(admin, "link@example.test");
-            await store.browser().post("/api/auth/sign-in/magic-link", {
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            await server.member(admin, "link@example.test");
+            await server.browser().post("/api/auth/sign-in/magic-link", {
                 email: "link@example.test",
                 callbackURL: "/apps",
             });
-            const link = signInLink(store.lastEmailTo("link@example.test"));
-            const browser = store.browser();
+            const link = signInLink(server.lastEmailTo("link@example.test"));
+            const browser = server.browser();
             const opened = await browser.get(link.pathname + link.search);
             expect(opened.status).toBe(302);
-            expect(opened.headers.get("Location")).toBe(`${STORE_ORIGIN}/apps`);
+            expect(opened.headers.get("Location")).toBe(`${PKG_SERVER_ORIGIN}/apps`);
             expect((await browser.get("/api/me")).status).toBe(200);
 
-            const replay = store.browser();
+            const replay = server.browser();
             await replay.get(link.pathname + link.search);
             expect(replay.hasSession()).toBe(false);
         });
 
         it("makes an older sign-in link unusable once a newer one is sent", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            await store.member(admin, "newer@example.test");
-            await store
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            await server.member(admin, "newer@example.test");
+            await server
                 .browser()
                 .post("/api/auth/sign-in/magic-link", { email: "newer@example.test" });
-            const older = signInLink(store.lastEmailTo("newer@example.test"));
-            await store
+            const older = signInLink(server.lastEmailTo("newer@example.test"));
+            await server
                 .browser()
                 .post("/api/auth/sign-in/magic-link", { email: "newer@example.test" });
-            const newer = signInLink(store.lastEmailTo("newer@example.test"));
-            const stale = store.browser();
+            const newer = signInLink(server.lastEmailTo("newer@example.test"));
+            const stale = server.browser();
             await stale.get(older.pathname + older.search);
             expect(stale.hasSession()).toBe(false);
-            const fresh = store.browser();
+            const fresh = server.browser();
             await fresh.get(newer.pathname + newer.search);
             expect(fresh.hasSession()).toBe(true);
         });
 
         it("lets an expired sign-in link create no session", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            await store.member(admin, "slow@example.test");
-            await store
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            await server.member(admin, "slow@example.test");
+            await server
                 .browser()
                 .post("/api/auth/sign-in/magic-link", { email: "slow@example.test" });
-            const link = signInLink(store.lastEmailTo("slow@example.test"));
+            const link = signInLink(server.lastEmailTo("slow@example.test"));
             // Better Auth stamps and checks sign-in links with the system clock.
             vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 10 * 60 * 1000 + 1000 });
             try {
-                const late = store.browser();
+                const late = server.browser();
                 await late.get(link.pathname + link.search);
                 expect(late.hasSession()).toBe(false);
             } finally {
                 vi.useRealTimers();
             }
-            const after = store.browser();
+            const after = server.browser();
             await after.get(link.pathname + link.search);
             expect(after.hasSession()).toBe(false);
         });
 
         it("refuses sign-in link redirects to other origins", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            await store.member(admin, "redirect@example.test");
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            await server.member(admin, "redirect@example.test");
             for (const callbackURL of [
                 "https://evil.example/steal",
                 "//evil.example",
                 "/\\evil.example",
             ]) {
-                const response = await store.browser().post("/api/auth/sign-in/magic-link", {
+                const response = await server.browser().post("/api/auth/sign-in/magic-link", {
                     email: "redirect@example.test",
                     callbackURL,
                 });
@@ -90,22 +90,22 @@ export function signInCases(open: OpenStore): void {
         });
 
         it("sends a disabled member no sign-in link", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            await store.member(admin, "off@example.test");
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            await server.member(admin, "off@example.test");
             await admin.browser.delete("/api/members/off%40example.test");
-            const before = store.emailsTo("off@example.test").length;
-            const response = await store
+            const before = server.emailsTo("off@example.test").length;
+            const response = await server
                 .browser()
                 .post("/api/auth/sign-in/magic-link", { email: "off@example.test" });
             expect(response.status).toBe(200);
-            expect(store.emailsTo("off@example.test")).toHaveLength(before);
+            expect(server.emailsTo("off@example.test")).toHaveLength(before);
         });
 
         it("registers a passkey only from a recent sign-in, then signs in with it", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const authenticator = new SoftwareAuthenticator(STORE_ORIGIN);
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const authenticator = new SoftwareAuthenticator(PKG_SERVER_ORIGIN);
             const options = await admin.browser.get("/api/auth/passkey/generate-register-options");
             expect(options.status).toBe(200);
             const verified = await admin.browser.post("/api/auth/passkey/verify-registration", {
@@ -113,7 +113,7 @@ export function signInCases(open: OpenStore): void {
             });
             expect(verified.status).toBe(200);
 
-            const browser = store.browser();
+            const browser = server.browser();
             const challenge = await browser.get("/api/auth/passkey/generate-authenticate-options");
             const signedIn = await browser.post("/api/auth/passkey/verify-authentication", {
                 response: await authenticator.authenticate(await challenge.json()),
@@ -121,7 +121,7 @@ export function signInCases(open: OpenStore): void {
             expect(signedIn.status).toBe(200);
             expect((await browser.get("/api/me")).status).toBe(200);
 
-            await store.harness.context.persistence.db
+            await server.harness.context.persistence.db
                 .update(session)
                 .set({ createdAt: new Date(Date.now() - 60 * 60 * 1000) })
                 .where(eq(session.userId, admin.memberId));
@@ -130,9 +130,9 @@ export function signInCases(open: OpenStore): void {
             expect(await stale.json()).toMatchObject({ code: "SESSION_NOT_FRESH" });
         });
 
-        it("offers no Better Auth endpoint the store does not use", async () => {
-            const store = await open();
-            const client = store.browser();
+        it("offers no Better Auth endpoint the server does not use", async () => {
+            const server = await open();
+            const client = server.browser();
             for (const [method, path] of [
                 ["POST", "/api/auth/sign-up/email"],
                 ["POST", "/api/auth/update-user"],

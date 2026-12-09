@@ -1,6 +1,6 @@
 # Third-party notices
 
-pkg is released under the MIT License in [LICENSE](LICENSE). This file reproduces the notices of the third-party software that is distributed with pkg (in the executable, the store's Docker images and website, and the pkg iOS app) or built into the gotpkg.dev website, and names that website's files that the MIT License does not cover.
+pkg is released under the MIT License in [LICENSE](LICENSE). This file reproduces the notices of the third-party software that is distributed with pkg (in the executable, the pkg server's Docker images and website, and the pkg iOS app) or built into the gotpkg.dev website, and names that website's files that the MIT License does not cover.
 
 ## Rust crates in the pkg executable
 
@@ -2737,9 +2737,9 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-## npm packages in the store's images and website
+## npm packages in the server's images and website
 
-The store's two Docker images run self-contained JavaScript bundles: `store`, published as `ghcr.io/gotpkg/pkg-store`, and `apns-sender`, the APNs Container of a Cloudflare Workers deployment. The list is every third-party npm package with code in those bundles or in the browser bundles a store's website serves, as resolved by `pnpm-lock.yaml`. The `store` image carries all of them, in its server, the web app's page handler, and the browser assets that handler serves. The `apns-sender` image carries only `@remix-run/node-fetch-server` and `zod`. The browser bundles, which a Workers deployment serves too, carry the packages the store's pages run in the browser, Tailwind CSS among them in the style sheet. Packages that only build, test or type-check the store are not in any bundle and are not listed; the `@gotpkg/*` workspace packages are pkg's own code under the MIT License. Both images carry this file and pkg's license in `/app`. They are built on the official Node.js image, whose software keeps its own notices inside the image: Node.js's in `/usr/local/LICENSE` and the Debian packages' under `/usr/share/doc`.
+The pkg server's two Docker images run self-contained JavaScript bundles: `server`, published as `ghcr.io/gotpkg/pkg-server`, and `apns-sender`, the APNs Container of a Cloudflare Workers deployment. The list is every third-party npm package with code in those bundles or in the browser bundles a server's website serves, as resolved by `pnpm-lock.yaml`. The `server` image carries all of them, in its Node server, the web app's page handler, and the browser assets that handler serves. The `apns-sender` image carries only `@remix-run/node-fetch-server` and `zod`. The browser bundles, which a Workers deployment serves too, carry the packages the website's pages run in the browser, Tailwind CSS among them in the style sheet. Packages that only build, test or type-check the server are not in any bundle and are not listed; the `@gotpkg/*` workspace packages are pkg's own code under the MIT License. Both images carry this file and pkg's license in `/app`. They are built on the official Node.js image, whose software keeps its own notices inside the image: Node.js's in `/usr/local/LICENSE` and the Debian packages' under `/usr/share/doc`.
 
 ### MIT
 
@@ -4283,7 +4283,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ## Swift packages in the pkg iOS app
 
-The pkg iOS app links the Swift packages below, as resolved by `packages/apple/Store/Package.resolved`, and the app bundle carries this file. The app also links four libraries of Cider 0.1.0 (Configurable, LatestTask, Layout and UIObservationBinding), which is by pkg's author and is not third-party software. Tools that only build the app, such as Swift OpenAPI Generator, are not linked and are not listed.
+The pkg iOS app links the Swift packages below, as resolved by `packages/apple/PkgApp/Package.resolved`, and the app bundle carries this file. The app also links four libraries of Cider 0.1.0 (Configurable, LatestTask, Layout and UIObservationBinding), which is by pkg's author and is not third-party software. Tools that only build the app, such as Swift OpenAPI Generator, are not linked and are not listed.
 
 ### Apache-2.0
 
@@ -4863,7 +4863,7 @@ Used by: swift-collections 1.7.7.
 
 ## Fonts on the websites
 
-The website at gotpkg.dev and every store's website serve the Barlow and JetBrains Mono typefaces from the Fontsource packages `@fontsource/barlow` 5.3.0 and `@fontsource-variable/jetbrains-mono` 5.3.0, both under the SIL Open Font License, Version 1.1. The `store` image carries the font files with the website's other browser assets.
+The website at gotpkg.dev and every pkg server's website serve the Barlow and JetBrains Mono typefaces from the Fontsource packages `@fontsource/barlow` 5.3.0 and `@fontsource-variable/jetbrains-mono` 5.3.0, both under the SIL Open Font License, Version 1.1. The `server` image carries the font files with the website's other browser assets.
 
 ### Barlow
 
@@ -5063,6 +5063,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## Website icons
 
-The interface icons in `site/app/assets/icons/Primaries-*.svg`, and the copies of some of them in `apps/web/src/assets/icons/` that every store's website serves, are from the Primaries set by [Parakeet, Inc.](https://parakeet.co/stock-icons/), which owns them. They are used under the [Parakeet Primaries License Agreement](https://parakeet.co/stock-icons/license/), not under the MIT License. That agreement is non-transferable and does not let anyone else copy, redistribute, or reuse the icons from this repository; obtain a license from Parakeet to use them in your own work.
+The interface icons in `site/app/assets/icons/Primaries-*.svg`, and the copies of some of them in `apps/web/src/assets/icons/` that every pkg server's website serves, are from the Primaries set by [Parakeet, Inc.](https://parakeet.co/stock-icons/), which owns them. They are used under the [Parakeet Primaries License Agreement](https://parakeet.co/stock-icons/license/), not under the MIT License. That agreement is non-transferable and does not let anyone else copy, redistribute, or reuse the icons from this repository; obtain a license from Parakeet to use them in your own work.
 
 `site/app/assets/icons/google-chrome.svg` shows the Google Chrome logo to identify that application in the package demonstration. Chrome and its logo are trademarks of Google LLC, and the MIT License grants no rights in them.

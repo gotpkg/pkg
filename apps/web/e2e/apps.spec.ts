@@ -2,7 +2,7 @@ import { request as playwrightRequest } from "@playwright/test";
 
 import { expect, test } from "./support/fixtures";
 import { publishFixture } from "./support/publish";
-import { STORE_SETTINGS } from "./support/stores";
+import { SERVER_SETTINGS } from "./support/servers";
 
 // An administrator's view of an app's builds (README "Administration"): the administrator
 // publishes a fixture app twice through the API, then manages its builds in the browser.
@@ -22,7 +22,7 @@ test.beforeAll(async ({ baseURL }, testInfo) => {
         baseURL,
         storageState: testInfo.project.metadata.adminState as string,
     });
-    const team = STORE_SETTINGS.STORE_PKG_TEAM_ID;
+    const team = SERVER_SETTINGS.PKG_SERVER_PKG_TEAM_ID;
     ({ artifactId: firstBuild } = await publishFixture(admin, team, {
         ...APP,
         version: "1.0",

@@ -36,7 +36,7 @@ jobs:
             - uses: Swatinem/rust-cache@v2
               with:
                   cache-on-failure: true
-            # Browsers are keyed by the exact Playwright versions the website and the store's web
+            # Browsers are keyed by the exact Playwright versions the website and the server's web
             # app pin.
             - id: playwright
               run: echo "version=$(jq -rs 'map(.devDependencies["@playwright/test"]) | unique | join("+")' site/package.json apps/web/package.json)" >> "$GITHUB_OUTPUT"

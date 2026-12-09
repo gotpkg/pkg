@@ -1,10 +1,10 @@
-import StoreUIKit
+import PkgUIKit
 import UIKit
 
-/// pkg's one window. URLs opened with the `pkg-store` scheme reach the session from here.
+/// pkg's one window. URLs opened with the `pkg-server` scheme reach the session from here.
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
-    private(set) var root: StoreRootViewController?
+    private(set) var root: RootViewController?
 
     private var composition: Composition? {
         (UIApplication.shared.delegate as? AppDelegate)?.composition

@@ -1,8 +1,8 @@
 # One pnpm workspace and lockfile for every TypeScript member: the public website (site/), and the
-# personal app store's portable core, API, web app and Node server.
+# pkg server's portable core, API, web app and Node server.
 packages:
     - site
-    - packages/store-core
+    - packages/server-core
     - services/api
     - apps/web
     - apps/server
@@ -11,7 +11,7 @@ packages:
 allowBuilds:
     esbuild: false
     workerd: false
-# One version of each package several store members install. The website keeps its own
+# One version of each package several of the server's members install. The website keeps its own
 # specifiers, so its resolved dependencies stay what they were before it joined the workspace.
 catalog:
     "@better-auth/oauth-provider": 1.7.28

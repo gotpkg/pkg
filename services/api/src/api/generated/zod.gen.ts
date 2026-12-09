@@ -18,12 +18,12 @@ export const zCursor = z.string().min(1).max(1024);
 export const zTimestamp = z.iso.datetime();
 
 /**
- * An email address. The store matches addresses case-insensitively after trimming surrounding whitespace, and answers with the trimmed, lowercased form.
+ * An email address. The server matches addresses case-insensitively after trimming surrounding whitespace, and answers with the trimmed, lowercased form.
  */
 export const zEmail = z.string().min(3).max(320).regex(/^\s*[^@\s]+@[^@\s]+\s*$/);
 
 /**
- * An app version or build number: one to three dot-separated non-negative integers. The store compares versions numerically component by component, missing components counting as zero, and never lexically: 1.10 is newer than 1.9, and 2 equals 2.0.0.
+ * An app version or build number: one to three dot-separated non-negative integers. The server compares versions numerically component by component, missing components counting as zero, and never lexically: 1.10 is newer than 1.9, and 2 equals 2.0.0.
  */
 export const zVersion = z.string().min(1).max(64).regex(/^[0-9]{1,15}(\.[0-9]{1,15}){0,2}$/);
 
@@ -127,7 +127,7 @@ export const zMePatch = z.object({
 export const zMemberState = z.string();
 
 /**
- * An entry of the store's allow list.
+ * An entry of the server's allow list.
  */
 export const zMember = z.object({
     email: z.string(),
@@ -239,7 +239,7 @@ export const zArtifactPage = z.object({
 });
 
 /**
- * What the store knows about the calling member and this app.
+ * What the server knows about the calling member and this app.
  */
 export const zCallerAppState = z.object({
     lastRequest: z.object({
@@ -255,7 +255,7 @@ export const zCallerAppState = z.object({
 });
 
 /**
- * An app, identified within the store by its signing team and bundle identifier.
+ * An app, identified within the server by its signing team and bundle identifier.
  */
 export const zApp = z.object({
     id: zId,
@@ -602,7 +602,7 @@ export const zOAuthDiscovery = z.object({
 /**
  * What a client needs before signing in. Contains nothing private.
  */
-export const zStoreDiscovery = z.object({
+export const zServerDiscovery = z.object({
     origin: z.string(),
     protocolVersions: z.array(z.int()),
     updateProtocolVersions: z.array(z.int()),
@@ -648,9 +648,9 @@ export const zClientInstallationId = z.string().min(1).max(128).regex(/^[A-Za-z0
 export const zGetHealthResponse = zHealth;
 
 /**
- * The store's public description.
+ * The server's public description.
  */
-export const zGetStoreResponse = zStoreDiscovery;
+export const zGetServerResponse = zServerDiscovery;
 
 /**
  * The member.

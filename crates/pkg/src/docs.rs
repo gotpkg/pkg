@@ -13,7 +13,7 @@ pub const DOCUMENTS: &[Document] = &[
     Document { path: "docs/packages.md", source: include_str!("../docs/packages.md") },
     Document { path: "docs/setup.md", source: include_str!("../docs/setup.md") },
     Document { path: "docs/catalogs.md", source: include_str!("../docs/catalogs.md") },
-    Document { path: "docs/store.md", source: include_str!("../docs/store.md") },
+    Document { path: "docs/server.md", source: include_str!("../docs/server.md") },
     Document { path: "docs/cli.md", source: include_str!("../docs/cli.md") },
 ];
 

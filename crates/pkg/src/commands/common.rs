@@ -90,12 +90,12 @@ pub fn execute_change<T: Serialize + RenderOutput>(
     respond(invocation, outcome, forwarded_output)
 }
 
-/// [`execute`] for a store command: its steps go to stderr as lines as they begin, its tools'
+/// [`execute`] for a server command: its steps go to stderr as lines as they begin, its tools'
 /// output as it arrives, and its warnings when they happen rather than only at the end.
 ///
 /// # Errors
 /// Reports context construction or operation failures using the CLI error contract.
-pub fn execute_store<T: Serialize + RenderOutput>(
+pub fn execute_server<T: Serialize + RenderOutput>(
     invocation: &Invocation,
     run: impl FnOnce(&mut Client, &mut dyn FnMut(Progress<'_>)) -> Result<Outcome<T>, pkg_core::Error>,
 ) -> Result<Response, Failure> {
@@ -110,7 +110,7 @@ pub fn execute_store<T: Serialize + RenderOutput>(
                 forwarded_output = true;
                 stderr.write_all(text.as_bytes())
             }
-            Progress::Store(step) => writeln!(stderr, "{}", super::store::step_line(step)),
+            Progress::Server(step) => writeln!(stderr, "{}", super::server::step_line(step)),
             Progress::Warning(warning) => {
                 shown_warnings.push(warning.to_string());
                 writeln!(stderr, "warning: {warning}")

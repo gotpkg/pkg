@@ -1,4 +1,4 @@
-import type { ActiveMember } from "@gotpkg/store-core";
+import type { ActiveMember } from "@gotpkg/server-core";
 import type { Context } from "hono";
 
 import type { ApiEnv } from "./env";

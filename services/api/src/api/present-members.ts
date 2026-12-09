@@ -2,10 +2,10 @@ import type {
     MemberEntry,
     MemberInvitationReceipt,
     MemberProfile,
-    StoreContext,
-} from "@gotpkg/store-core";
+    ServerContext,
+} from "@gotpkg/server-core";
 
-import { getMemberProfile, StoreError } from "@gotpkg/store-core";
+import { getMemberProfile, ServerError } from "@gotpkg/server-core";
 
 import type { Me, Member, MemberInvitationReceipt as WireReceipt } from "./generated/types.gen";
 
@@ -34,10 +34,10 @@ export function initials(name: string): string {
 }
 
 /** The signed-in member as GET /api/me answers, refused if they stopped being a member meanwhile. */
-export async function me(context: StoreContext, memberId: string): Promise<Me> {
+export async function me(context: ServerContext, memberId: string): Promise<Me> {
     const profile = await getMemberProfile(context, memberId);
     if (profile === null) {
-        throw new StoreError("member.inactive", "This account is no longer an active member.");
+        throw new ServerError("member.inactive", "This account is no longer an active member.");
     }
     return presentMe(context.config.public.origin, profile);
 }

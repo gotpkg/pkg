@@ -19,20 +19,20 @@ pub enum Progress<'a> {
     /// The items mise is about to install or uninstall in the current step, delivered right
     /// after the step begins.
     Plan(&'a [PlannedItem]),
-    /// A stretch of a store operation's work begins; see [`StoreStep`].
-    Store(StoreStep<'a>),
+    /// A stretch of a server operation's work begins; see [`ServerStep`].
+    Server(ServerStep<'a>),
 }
 
-/// What `store_login` and `store_publish` are doing, for a person watching. Each step lasts
+/// What `server_login` and `server_publish` are doing, for a person watching. Each step lasts
 /// until the next one or until the method returns.
 ///
-/// - `store_login`: `SignIn`, once the browser is asked to open the store's sign-in page.
-/// - `store_publish`: `Prepare` (only with a configured preparation command), `Archive`,
+/// - `server_login`: `SignIn`, once the browser is asked to open the server's sign-in page.
+/// - `server_publish`: `Prepare` (only with a configured preparation command), `Archive`,
 ///   `Export`, `Verify`, `Preflight`, then for an upload `Upload` per part sent (with `Retry`
 ///   before a part is sent again), `Artwork` when the app has an icon, and `Publish`. A dry run
-///   reports only `Preflight`; an IPA the store already has reports no upload steps.
+///   reports only `Preflight`; an IPA the server already has reports no upload steps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StoreStep<'a> {
+pub enum ServerStep<'a> {
     /// Waiting for the person to sign in at `url`, which holds no credential, in a browser.
     SignIn { url: &'a str },
     /// Running the project's preparation command.
@@ -43,7 +43,7 @@ pub enum StoreStep<'a> {
     Export,
     /// Checking the IPA, and Apple's signature where the tools exist.
     Verify,
-    /// Asking the store whether it would accept the release.
+    /// Asking the server whether it would accept the release.
     Preflight,
     /// Sending one part of the IPA, counting from 1.
     Upload { part: u64, parts: u64 },
@@ -51,7 +51,7 @@ pub enum StoreStep<'a> {
     Retry { part: u64, attempt: u32, problem: &'a str },
     /// Sending the app's icon as its catalog artwork.
     Artwork,
-    /// Asking the store to publish the upload.
+    /// Asking the server to publish the upload.
     Publish,
 }
 

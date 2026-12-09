@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { ArtifactStorage } from "@gotpkg/store-core";
+import type { ArtifactStorage } from "@gotpkg/server-core";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -21,7 +21,7 @@ const MEMORY_BOUND = 12 * MiB;
 
 const text = (value: string) => new TextEncoder().encode(value);
 
-/** ArtifactStorage's contract (store-core's ports.ts), run against each Node backend. */
+/** ArtifactStorage's contract (server-core's ports.ts), run against each Node backend. */
 export function describeArtifactStorage(name: string, create: () => Promise<ArtifactStorage>) {
     describe(`${name} artifact storage`, () => {
         let storage: ArtifactStorage;
@@ -36,11 +36,11 @@ export function describeArtifactStorage(name: string, create: () => Promise<Arti
             expect(await storage.head(key)).toBeNull();
             expect(await storage.get(key)).toBeNull();
 
-            await storage.put(key, text("hello, store"));
+            await storage.put(key, text("hello, server"));
 
-            expect(await storage.head(key)).toEqual({ size: 12 });
+            expect(await storage.head(key)).toEqual({ size: 13 });
             const body = await storage.get(key);
-            expect(new TextDecoder().decode(await readAll(body!))).toBe("hello, store");
+            expect(new TextDecoder().decode(await readAll(body!))).toBe("hello, server");
         });
 
         it("streams only the requested range", async () => {

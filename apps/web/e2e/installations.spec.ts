@@ -1,7 +1,7 @@
 import { adminApi, bearerApi, pkgIosAccessToken } from "./support/clients";
 import { expect, test } from "./support/fixtures";
 import { publishFixture } from "./support/publish";
-import { STORE_SETTINGS } from "./support/stores";
+import { SERVER_SETTINGS } from "./support/servers";
 
 // The member's own launch reports (README "Installations"). An app with pkg's update library
 // reports the build it runs with the update credential pkg shares with it; this file sends that
@@ -15,7 +15,7 @@ test.use({
 
 test.beforeAll(async ({ baseURL }, testInfo) => {
     const admin = await adminApi(baseURL!, testInfo);
-    await publishFixture(admin, STORE_SETTINGS.STORE_PKG_TEAM_ID, {
+    await publishFixture(admin, SERVER_SETTINGS.PKG_SERVER_PKG_TEAM_ID, {
         ...APP,
         version: "2.0",
         build: "200",
@@ -28,7 +28,7 @@ test.beforeAll(async ({ baseURL }, testInfo) => {
     const report = await app.post("/api/updates/v1/launch-reports", {
         data: {
             installationId: "e2e-reporter-install",
-            teamId: STORE_SETTINGS.STORE_PKG_TEAM_ID,
+            teamId: SERVER_SETTINGS.PKG_SERVER_PKG_TEAM_ID,
             bundleId: APP.bundleId,
             version: "1.9",
             build: "190",

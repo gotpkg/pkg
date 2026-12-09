@@ -1,12 +1,13 @@
 import { BlockList, isIP } from "node:net";
 
 /** Set by the harness from the connection (and trusted proxies), never by the client. */
-export const CLIENT_ADDRESS_HEADER = "x-store-client-address";
+export const CLIENT_ADDRESS_HEADER = "x-pkg-server-client-address";
 
 /**
  * Decides which address a request came from. Only when the connection's peer is one of
- * `STORE_TRUSTED_PROXIES` (addresses or CIDR ranges) does X-Forwarded-For count, and then only its
- * nearest hop that is not itself a trusted proxy; anything a direct client claims is ignored.
+ * `PKG_SERVER_TRUSTED_PROXIES` (addresses or CIDR ranges) does X-Forwarded-For count, and then
+ * only its nearest hop that is not itself a trusted proxy; anything a direct client claims is
+ * ignored.
  */
 export function createClientAddressResolver(trustedProxies: readonly string[]) {
     const trusted = new BlockList();

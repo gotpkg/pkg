@@ -57,7 +57,7 @@ pub fn build() -> Command {
 }
 
 /// The command for `members`' shared word at `depth`: a command of its own when one ends there,
-/// a group of the longer ones otherwise, or both, as `store members` and `store members add` are.
+/// a group of the longer ones otherwise, or both, as `server members` and `server members add` are.
 fn node(depth: usize, name: &str, summary: &str, members: &[&CommandSpec]) -> Command {
     let own = members.iter().find(|command| command.path.len() == depth + 1);
     let longer: Vec<&CommandSpec> =

@@ -10,13 +10,13 @@ export const USERNAME_LENGTH = { min: 3, max: 30 } as const;
 const usernamePattern = /^[a-zA-Z0-9_.]+$/;
 
 /**
- * Adding a password. Better Auth offers no HTTP endpoint for it, and the store's rule needs one:
+ * Adding a password. Better Auth offers no HTTP endpoint for it, and the server's rule needs one:
  * a password can be added only after a TOTP authenticator is verified, so password sign-in is
  * never possible without TOTP.
  */
 export function passwordPlugin() {
     return {
-        id: "pkg-store-password",
+        id: "pkg-server-password",
         endpoints: {
             addPassword: createAuthEndpoint(
                 "/password/set",

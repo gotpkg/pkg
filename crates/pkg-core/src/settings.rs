@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::Error;
-use crate::store::{PlatformSecrets, SecretStore};
+use crate::server::{PlatformSecrets, SecretStore};
 
 pub const DEFAULT_HOMEBREW_API: &str = "https://formulae.brew.sh/api";
 pub const DEFAULT_APP_STORE_API: &str = "https://itunes.apple.com";
@@ -27,20 +27,20 @@ pub struct Settings {
     /// The URL of mise's installer script.
     pub mise_installer: String,
     pub child_env: BTreeMap<OsString, OsString>,
-    /// pkg's own configuration directory, where `store.json` keeps saved store connections.
+    /// pkg's own configuration directory, where `servers.json` keeps saved server connections.
     pub config_home: PathBuf,
-    /// The store to use when a request names none, before the saved default.
-    pub store_url: Option<String>,
+    /// The server to use when a request names none, before the saved default.
+    pub server_url: Option<String>,
     /// An automation credential (`pkgp_…`) to use instead of a saved login. Never passed to a
     /// child process and omitted from Debug output.
-    pub store_token: Option<String>,
-    /// Where store logins keep their tokens: the platform credential store by default.
+    pub server_token: Option<String>,
+    /// Where server logins keep their tokens: the platform credential store by default.
     pub secrets: Arc<dyn SecretStore>,
 }
 
 impl Settings {
-    /// Derives config/cache paths from `home`; the child environment starts empty, no store is
-    /// chosen, and store logins use the platform credential store.
+    /// Derives config/cache paths from `home`; the child environment starts empty, no server is
+    /// chosen, and server logins use the platform credential store.
     pub fn new(home: PathBuf, mise: OsString) -> Self {
         Self {
             config_dir: home.join(".config/mise"),
@@ -53,8 +53,8 @@ impl Settings {
             app_store_api: DEFAULT_APP_STORE_API.into(),
             mise_installer: DEFAULT_MISE_INSTALLER.into(),
             child_env: BTreeMap::new(),
-            store_url: None,
-            store_token: None,
+            server_url: None,
+            server_token: None,
             secrets: Arc::new(PlatformSecrets),
         }
     }
@@ -118,7 +118,7 @@ impl fmt::Debug for Settings {
             .field("global_config_override", &self.global_config_override)
             .field("cache_dir", &self.cache_dir)
             .field("config_home", &self.config_home)
-            .field("store_url", &self.store_url)
+            .field("server_url", &self.server_url)
             .finish_non_exhaustive()
     }
 }

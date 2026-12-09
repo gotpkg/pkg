@@ -1,5 +1,5 @@
 {
-    "name": "@gotpkg/store-server",
+    "name": "@gotpkg/server-node",
     "version": "0.0.0",
     "private": true,
     "type": "module",
@@ -9,8 +9,8 @@
         "./apns/container-client": "./src/apns/container-client.ts"
     },
     "dependencies": {
-        "@gotpkg/store-api": "workspace:*",
-        "@gotpkg/store-core": "workspace:*",
+        "@gotpkg/server-api": "workspace:*",
+        "@gotpkg/server-core": "workspace:*",
         "@remix-run/file-storage-s3": "^1.1.2",
         "@remix-run/node-fetch-server": "^1.1.0",
         "aws4fetch": "^1.0.20",

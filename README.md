@@ -68,32 +68,32 @@ Add `--output json` to any command for JSON results on stdout and structured err
 
 Use `pkg-core` through a Git or path dependency for typed package operations without invoking the CLI. See [Use pkg From Rust](guides/rust-library.md) and the [API contract](crates/pkg-core/src/lib.rs). The library is unpublished; the previous `pkg` implementation-module API is replaced rather than retained as aliases. CLI users need no migration.
 
-## Personal app store
+## pkg server
 
-pkg also runs a private store for iOS apps you build, so the people whose iPhones you have registered can install and update them without a cable, TestFlight or the App Store. You host one store at your own domain, on Cloudflare Workers or as a Docker container; `pkg store publish` builds, signs and uploads an app from your Mac; invited members get the pkg iOS app from the store's website and install your apps from there.
+pkg also runs a private server for iOS apps you build, so the people whose iPhones you have registered can install and update them without a cable, TestFlight or the App Store. You host one pkg server at your own domain, on Cloudflare Workers or as a Docker container; `pkg server publish` builds, signs and uploads an app from your Mac; invited members get the pkg iOS app from the server's website and install your apps from there.
 
 ```sh
-pkg store login https://pkg.example.com   # sign in through your browser
-pkg store members add sam@example.com     # invite someone by email
-pkg store publish                         # archive, sign and publish the app pkg-store.toml describes
-pkg store list                            # the apps your store offers
+pkg server login https://pkg.example.com   # sign in through your browser
+pkg server members add sam@example.com     # invite someone by email
+pkg server publish                         # archive, sign and publish the app pkg-server.toml describes
+pkg server list                            # the apps your server offers
 ```
 
-A store is not a marketplace. Installing needs your paid Apple developer account, a build signed on your Mac, and the recipient's iPhone registered with that account and included in the build's provisioning profile; an account on the store alone never makes an app installable. Apps that embed the optional `PkgAppUpdates` Swift package can offer their own updates through pkg; apps without it keep every store feature.
+A pkg server is not a marketplace. Installing needs your paid Apple developer account, a build signed on your Mac, and the recipient's iPhone registered with that account and included in the build's provisioning profile; an account on the server alone never makes an app installable. Apps that embed the optional `PkgAppUpdates` Swift package can offer their own updates through pkg; apps without it keep every other server feature.
 
-- [Run a personal app store](guides/personal-app-store.md): deploy it, invite members, and help them install pkg.
-- [Publish iOS apps](guides/publishing-ios-apps.md): `pkg-store.toml`, build numbers, and replacing a copy installed from Xcode.
+- [Run a pkg server](guides/pkg-server.md): deploy it, invite members, and help them install pkg.
+- [Publish iOS apps](guides/publishing-ios-apps.md): `pkg-server.toml`, build numbers, and replacing a copy installed from Xcode.
 - [Add in-app updates](guides/adding-in-app-updates.md): the `PkgAppUpdates` Swift package.
 
-The contracts live beside their code: the [store API](services/api/README.md) and its [OpenAPI document](services/api/openapi.json), the [store website](apps/web/README.md), the [pkg iOS app](apps/apple/README.md), the [Swift package](packages/apple/PkgAppUpdates/README.md), and the [`pkg store` commands](crates/pkg/docs/store.md).
+The contracts live beside their code: the [server API](services/api/README.md) and its [OpenAPI document](services/api/openapi.json), the [server's website](apps/web/README.md), the [pkg iOS app](apps/apple/README.md), the [Swift package](packages/apple/PkgAppUpdates/README.md), and the [`pkg server` commands](crates/pkg/docs/server.md).
 
 ## Develop
 
-Prerequisites: [Mise](https://mise.jdx.dev) 2026.11.9 or newer. It installs Rust, Workbench, hk, Beads, dprint, Knope and the other tools `mise.toml` pins. The store's tests also need Docker, and on macOS the gate runs the Apple tests, which need Xcode 27.2 and the simulator runtimes `mise run ios:runtimes` lists.
+Prerequisites: [Mise](https://mise.jdx.dev) 2026.11.9 or newer. It installs Rust, Workbench, hk, Beads, dprint, Knope and the other tools `mise.toml` pins. The server's tests also need Docker, and on macOS the gate runs the Apple tests, which need Xcode 27.2 and the simulator runtimes `mise run ios:runtimes` lists.
 
 ```sh
 ./scripts/bootstrap       # mise if missing, the pinned tools, crates, Beads, git hooks, then a machine check
-mise run check            # the gate CI runs: tests, rustdoc, formatting, Clippy, workflows, records, the store, and on macOS the Apple tests
+mise run check            # the gate CI runs: tests, rustdoc, formatting, Clippy, workflows, records, the server, and on macOS the Apple tests
 ```
 
 | Task                             | What it does                                          |
@@ -108,25 +108,25 @@ mise run check            # the gate CI runs: tests, rustdoc, formatting, Clippy
 
 The tests never run the real mise or reach the network: they run the binary against a fake mise script and a local catalog server in a temporary home.
 
-### The store and the Apple code
+### The server and the Apple code
 
-The store's TypeScript packages are members of the same pnpm workspace as the website. `services/api/openapi.json` is the API's source of truth; the routes, the canonical document and every client (TypeScript, web, Rust, Swift) are generated from it and checked for staleness.
+The server's TypeScript packages are members of the same pnpm workspace as the website. `services/api/openapi.json` is the API's source of truth; the routes, the canonical document and every client (TypeScript, web, Rust, Swift) are generated from it and checked for staleness.
 
-| Task                              | What it does                                                                           |
-| --------------------------------- | -------------------------------------------------------------------------------------- |
-| `mise run store:dev`              | Serve the Workers build locally with D1 and R2 at http://localhost:8790                |
-| `mise run store:dev:node`         | Serve the Node server on SQLite and a directory at http://localhost:8791               |
-| `mise run store:generate`         | Regenerate everything derived from `openapi.json`                                      |
-| `mise run store:check`            | Every store test, generated files, API compatibility, and Playwright on both runtimes  |
-| `mise run store:deploy:preview`   | Deploy an isolated preview to Workers after confirmation                               |
-| `mise run store:image [-- <tag>]` | Build the store's Docker image and the APNs sender image                               |
-| `mise run ios:generate`           | Generate the pkg iOS app's Xcode workspace with Tuist                                  |
-| `mise run ios:check`              | The app's and the Swift package's tests on their pinned simulators (skipped off macOS) |
-| `mise run ios:test:sdk:all`       | The Swift package's tests on every iOS runtime it supports                             |
+| Task                               | What it does                                                                           |
+| ---------------------------------- | -------------------------------------------------------------------------------------- |
+| `mise run server:dev`              | Serve the Workers build locally with D1 and R2 at http://localhost:8790                |
+| `mise run server:dev:node`         | Serve the Node server on SQLite and a directory at http://localhost:8791               |
+| `mise run server:generate`         | Regenerate everything derived from `openapi.json`                                      |
+| `mise run server:check`            | Every server test, generated files, API compatibility, and Playwright on both runtimes |
+| `mise run server:deploy:preview`   | Deploy an isolated preview to Workers after confirmation                               |
+| `mise run server:image [-- <tag>]` | Build the server's Docker image and the APNs sender image                              |
+| `mise run ios:generate`            | Generate the pkg iOS app's Xcode workspace with Tuist                                  |
+| `mise run ios:check`               | The app's and the Swift package's tests on their pinned simulators (skipped off macOS) |
+| `mise run ios:test:sdk:all`        | The Swift package's tests on every iOS runtime it supports                             |
 
 ## Website
 
-The website lives in `site/`: an Astro site that builds for Cloudflare Workers, with pages and components in `site/app/`. Starlight serves the documentation under `/docs`, one Markdown file per page in `site/app/content/docs/docs/`. `mise install` provides the pinned Node and pnpm; the site is a member of the repository's one pnpm workspace (`pnpm-workspace.yaml`, `pnpm-lock.yaml`), beside the store's TypeScript packages.
+The website lives in `site/`: an Astro site that builds for Cloudflare Workers, with pages and components in `site/app/`. Starlight serves the documentation under `/docs`, one Markdown file per page in `site/app/content/docs/docs/`. `mise install` provides the pinned Node and pnpm; the site is a member of the repository's one pnpm workspace (`pnpm-workspace.yaml`, `pnpm-lock.yaml`), beside the server's TypeScript packages.
 
 | Task                        | What it does                                                                  |
 | --------------------------- | ----------------------------------------------------------------------------- |
@@ -177,11 +177,11 @@ crates/pkg-core/
   src/declarations.rs   reading config and removing an entry from its write target
   src/catalog/          Homebrew's API and the App Store
   tests/                direct library isolation and progress tests
-xtask/                  release helper: archives, the installer, its checksums, and the store's Rust client
-packages/store-core/    the store's domain: catalog, membership, publication, IPA inspection, schema
-services/api/           the store API: openapi.json, its routes, Better Auth, migrations, downloads
-apps/web/               the store's website and its Workers entry, with the APNs sender Container
-apps/server/            the store as one Node server: SQLite, filesystem or S3, Docker image
+xtask/                  release helper: archives, the installer, its checksums, and the server's Rust client
+packages/server-core/   the server's domain: catalog, membership, publication, IPA inspection, schema
+services/api/           the server API: openapi.json, its routes, Better Auth, migrations, downloads
+apps/web/               the server's website and its Workers entry, with the APNs sender Container
+apps/server/            the server as one Node process: SQLite, filesystem or S3, Docker image
 apps/apple/             the pkg iOS app (Tuist project) and its developer tools
 packages/apple/         the PkgAppUpdates Swift package and the iOS app's Swift packages
 site/                   the gotpkg.dev website
@@ -189,16 +189,16 @@ site/                   the gotpkg.dev website
 
 ## Releasing
 
-Every pull request carries a Knope change file (`workbench change-files create`) or a `Release-Note: none` trailer. On `main`, the Prepare release workflow keeps a release pull request open; merging it runs the gate, builds, smoke-tests and attests the five archives, writes `install.sh` (the installer, which embeds the release's version) and `SHA256SUMS` (the archives' checksums) and installs pkg with them, builds the store's Docker image for amd64 and arm64 and pushes it to `ghcr.io/gotpkg/pkg-store` as `<version>` and `latest`, then runs `knope release` to tag `v<version>` and publish the GitHub release with the archives, `install.sh` and `SHA256SUMS`. Knope also sets the store API's version and the pkg iOS app's marketing version.
+Every pull request carries a Knope change file (`workbench change-files create`) or a `Release-Note: none` trailer. On `main`, the Prepare release workflow keeps a release pull request open; merging it runs the gate, builds, smoke-tests and attests the five archives, writes `install.sh` (the installer, which embeds the release's version) and `SHA256SUMS` (the archives' checksums) and installs pkg with them, builds the server's Docker image for amd64 and arm64 and pushes it to `ghcr.io/gotpkg/pkg-server` as `<version>` and `latest`, then runs `knope release` to tag `v<version>` and publish the GitHub release with the archives, `install.sh` and `SHA256SUMS`. Knope also sets the server API's version and the pkg iOS app's marketing version.
 
 The site Worker serves the latest release's installer through the endpoints described in [installer routing](#installer-routing). With `GOTPKG_DOMAIN` set to `true`, each release waits up to five minutes for `https://gotpkg.dev` and `https://gotpkg.dev/install.sh` to serve the new installer, and fails if they do not. Without the variable that job is skipped.
 
 Publishing the GitHub release and the image uses the workflow's built-in `GITHUB_TOKEN`; no stored secret is needed. Website deployments use the protected `production` environment described in [website deployment](#website-deployment).
 
-The `Deploy the store` workflow deploys a store to Cloudflare Workers from `main` once CI passes on a push that changed the store. It runs only with the repository variable `STORE_DEPLOY` set to `true`, builds and checks without credentials, then deploys that build from the protected `store-production` environment, whose secrets and variables the workflow's header lists. It refuses a push that adds a destructive migration, which the operator deploys by hand as the [store API contract](services/api/README.md#migrations) describes.
+The `Deploy the server` workflow deploys a pkg server to Cloudflare Workers from `main` once CI passes on a push that changed the server. It runs only with the repository variable `PKG_SERVER_DEPLOY` set to `true`, builds and checks without credentials, then deploys that build from the protected `server-production` environment, whose secrets and variables the workflow's header lists. It refuses a push that adds a destructive migration, which the operator deploys by hand as the [server API contract](services/api/README.md#migrations) describes.
 
 ## License
 
-pkg is released under the [MIT License](LICENSE), except for the Primaries icons on the website and the store's website, which Parakeet, Inc. owns and which are used under [Parakeet's license](https://parakeet.co/stock-icons/license/), and the Google Chrome logo in the package demonstration, which is Google's trademark. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists those files and holds the licenses and copyright notices of the third-party software distributed with pkg: the Rust crates in the executable, the npm packages in the store's Docker images and website, the Swift packages in the pkg iOS app, and the fonts on the websites.
+pkg is released under the [MIT License](LICENSE), except for the Primaries icons on the website and the server's website, which Parakeet, Inc. owns and which are used under [Parakeet's license](https://parakeet.co/stock-icons/license/), and the Google Chrome logo in the package demonstration, which is Google's trademark. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists those files and holds the licenses and copyright notices of the third-party software distributed with pkg: the Rust crates in the executable, the npm packages in the server's Docker images and website, the Swift packages in the pkg iOS app, and the fonts on the websites.
 
 pkg depends on other projects without including them. [mise](https://mise.jdx.dev), created by Jeff Dickey and released under the MIT License, installs everything pkg manages. Package details come from [Homebrew](https://brew.sh)'s formulae API and Apple's App Store search.

@@ -7,7 +7,7 @@ import Testing
 @Suite("Shared credential states", .timeLimit(.minutes(1)))
 struct CredentialStateTests {
     @Test(
-        "Settles a distinct status without contacting the store when the shared item is unusable",
+        "Settles a distinct status without contacting the server when the shared item is unusable",
         arguments: [
             (SharedItemLookup.missingEntitlement, UpdateStatus.keychainEntitlementMissing),
             (.notFound, .pkgMustConnect(.credentialMissing)),
@@ -35,7 +35,7 @@ struct CredentialStateTests {
     }
 
     @Test(
-        "Maps the store's credential problems to distinct statuses",
+        "Maps the server's credential problems to distinct statuses",
         arguments: [
             ("update.credential-missing", 401, UpdateStatus.pkgMustConnect(.credentialMissing)),
             ("update.credential-expired", 401, .pkgMustConnect(.credentialExpired)),
@@ -47,7 +47,8 @@ struct CredentialStateTests {
             ),
         ]
     )
-    func storeCredentialStates(code: String, statusCode: Int, expected: UpdateStatus) async throws {
+    func serverCredentialStates(code: String, statusCode: Int, expected: UpdateStatus) async throws
+    {
         let harness = Harness()
         harness.loader.script { _ in .problem(code, statusCode: statusCode) }
         try await harness.activate()
@@ -95,7 +96,7 @@ struct CredentialStateTests {
         )
     }
 
-    @Test("Opens pkg's connection link for the known store when pkg must connect")
+    @Test("Opens pkg's connection link for the known server when pkg must connect")
     func opensPkg() async throws {
         let harness = Harness()
         harness.loader.script { _ in .problem("update.credential-revoked", statusCode: 401) }
@@ -104,7 +105,9 @@ struct CredentialStateTests {
         #expect(await harness.controller.openPkg())
         #expect(
             harness.handler.openedURLs == [
-                URL(string: "pkg-store://connect?origin=https%3A%2F%2Fapps.example.com&protocol=1")!
+                URL(
+                    string: "pkg-server://connect?origin=https%3A%2F%2Fapps.example.com&protocol=1"
+                )!
             ]
         )
     }
@@ -115,7 +118,7 @@ struct CredentialStateTests {
         harness.credentials.lookup = .notFound
         try await harness.activate()
         #expect(await harness.controller.openPkg())
-        #expect(harness.handler.openedURLs == [URL(string: "pkg-store://connect?protocol=1")!])
+        #expect(harness.handler.openedURLs == [URL(string: "pkg-server://connect?protocol=1")!])
     }
 
     @Test("Does not open pkg when it does not need to connect")

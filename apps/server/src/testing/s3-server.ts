@@ -30,11 +30,11 @@ const docker = (...args: string[]) => promisify(execFile)("docker", args);
 
 /** Vitest global setup: one disposable S3-compatible server in Docker for the s3 project. */
 export default async function startS3Server(project: TestProject) {
-    const container = `store-s3-test-${randomUUID()}`;
+    const container = `server-s3-test-${randomUUID()}`;
     const settings = {
-        bucket: "store-test",
+        bucket: "server-test",
         region: "us-east-1",
-        accessKeyId: "store-test-access",
+        accessKeyId: "server-test-access",
         secretAccessKey: randomUUID(),
     };
     await docker(

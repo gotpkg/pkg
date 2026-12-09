@@ -4,7 +4,7 @@ import type { ClientAddress, FetchHandler } from "@remix-run/node-fetch-server";
 export interface PageContext {
     /** Calls the API in process, as the visitor whose request is being rendered. */
     fetchApi(request: Request): Promise<Response>;
-    store: { origin: string; pkgTeamId: string; pkgBundleId: string };
+    server: { origin: string; pkgTeamId: string; pkgBundleId: string };
 }
 
 export type PageHandler = (request: Request, context: PageContext) => Promise<Response>;
@@ -12,7 +12,7 @@ export type PageHandler = (request: Request, context: PageContext) => Promise<Re
 export interface RequestHandlerOptions {
     /** The canonical origin every request is presented under, whatever Host the client sent. */
     origin: string;
-    store: PageContext["store"];
+    server: PageContext["server"];
     /** The API app, serving /api and /dl. */
     api: (request: Request) => Response | Promise<Response>;
     pages?: PageHandler;
@@ -46,7 +46,7 @@ export function createRequestHandler(options: RequestHandlerOptions): FetchHandl
         return pages(canonical, {
             fetchApi: async apiRequest =>
                 api(presentAs(apiRequest, origin, clientAddressHeader, address)),
-            store: options.store,
+            server: options.server,
         });
     };
 }

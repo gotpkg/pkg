@@ -1,4 +1,4 @@
-import type { IncrementalSha256, Sha256 } from "@gotpkg/store-core";
+import type { IncrementalSha256, Sha256 } from "@gotpkg/server-core";
 
 /** SHA-256 through the Workers runtime's `crypto.DigestStream`, which never buffers its input. */
 export function digestStreamSha256(): Sha256 {

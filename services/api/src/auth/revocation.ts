@@ -1,10 +1,10 @@
-import type { AuthRevocation, Persistence } from "@gotpkg/store-core";
+import type { AuthRevocation, Persistence } from "@gotpkg/server-core";
 
-import { oauthAccessToken, oauthRefreshToken, session } from "@gotpkg/store-core/db";
+import { oauthAccessToken, oauthRefreshToken, session } from "@gotpkg/server-core/db";
 import { count, eq } from "drizzle-orm";
 
 /**
- * store-core's AuthRevocation port over Better Auth's tables, the same on D1 and SQLite: removing
+ * server-core's AuthRevocation port over Better Auth's tables, the same on D1 and SQLite: removing
  * a member deletes their sessions and OAuth tokens in the same batch that disables the account.
  */
 export function authRevocation(persistence: Persistence): AuthRevocation {

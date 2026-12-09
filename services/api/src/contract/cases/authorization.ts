@@ -1,26 +1,26 @@
 import { describe, expect, it } from "vitest";
 
-import type { OpenStore } from "../index";
+import type { OpenServer } from "../index";
 
-import { PKG_BUNDLE_ID, PKG_TEAM_ID, STORE_ORIGIN } from "../harness";
+import { PKG_BUNDLE_ID, PKG_TEAM_ID, PKG_SERVER_ORIGIN } from "../harness";
 import { signInNative } from "../oauth";
 import { fixtureIpa, publish, sha256Hex, startUpload } from "../publishing";
-import { json } from "../store";
+import { json } from "../server";
 
 const DAY = 24 * 60 * 60 * 1000;
 
-export function authorizationCases(open: OpenStore): void {
+export function authorizationCases(open: OpenServer): void {
     describe("credentials and what they may do", () => {
         it("keeps an update credential to the update protocol", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const native = store.bearer(
-                (await signInNative(store, admin.browser, "ios")).accessToken,
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const native = server.bearer(
+                (await signInNative(server, admin.browser, "ios")).accessToken,
             );
             const issued = await native.put("/api/clients/phone/update-credential");
             const { credential } = await json<{ credential: string }>(issued);
             expect(credential.startsWith("pkgu_")).toBe(true);
-            const update = store.bearer(credential);
+            const update = server.bearer(credential);
             for (const [method, path] of [
                 ["GET", "/api/apps"],
                 ["GET", "/api/me"],
@@ -48,8 +48,8 @@ export function authorizationCases(open: OpenStore): void {
         });
 
         it("keeps automation credentials to publishing, their apps and their lifetime", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             const first = await publish(admin.browser, { bundleId: "com.example.first" });
             const created = await admin.browser.post("/api/automation-credentials", {
                 name: "CI",
@@ -62,7 +62,7 @@ export function authorizationCases(open: OpenStore): void {
                 credential: { id: string };
             }>(created);
             expect(secret.startsWith("pkgp_")).toBe(true);
-            const automation = store.bearer(secret);
+            const automation = server.bearer(secret);
 
             await publish(automation, { bundleId: "com.example.first", build: "2" });
             expect((await automation.get("/api/apps")).status).toBe(403);
@@ -75,7 +75,7 @@ export function authorizationCases(open: OpenStore): void {
             const page = await json<{ items: { id: string; name: string }[] }>(listed);
             expect(JSON.stringify(page)).not.toContain(secret);
 
-            store.harness.clock.advance(DAY + 1000);
+            server.harness.clock.advance(DAY + 1000);
             const expired = await startUpload(automation, fixtureIpa());
             expect(expired.status).toBe(401);
             expect(
@@ -84,8 +84,8 @@ export function authorizationCases(open: OpenStore): void {
         });
 
         it("lets an unrestricted automation credential publish any app, new ones included", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             const created = await admin.browser.post("/api/automation-credentials", {
                 name: "Any app",
             });
@@ -95,7 +95,7 @@ export function authorizationCases(open: OpenStore): void {
                 credential: { appIds: string[] | null };
             }>(created);
             expect(credential.appIds).toBeNull();
-            const automation = store.bearer(secret);
+            const automation = server.bearer(secret);
             const first = await publish(automation, { bundleId: "com.example.one" });
             const second = await publish(automation, { bundleId: "com.example.two" });
             expect(first.outcome).toBe("published");
@@ -104,8 +104,8 @@ export function authorizationCases(open: OpenStore): void {
         });
 
         it("refuses a revoked automation credential", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             const created = await admin.browser.post("/api/automation-credentials", { name: "CI" });
             const { secret, credential } = await json<{
                 secret: string;
@@ -114,7 +114,7 @@ export function authorizationCases(open: OpenStore): void {
             expect(
                 (await admin.browser.delete(`/api/automation-credentials/${credential.id}`)).status,
             ).toBe(204);
-            const response = await store.bearer(secret).post("/api/publishing/preflight", {
+            const response = await server.bearer(secret).post("/api/publishing/preflight", {
                 teamId: "APPTEAM123",
                 bundleId: "com.example.boxie",
                 version: "1",
@@ -124,9 +124,9 @@ export function authorizationCases(open: OpenStore): void {
         });
 
         it("lets only administrators publish, withdraw and select builds", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const member = await store.member(admin, "reader@example.test");
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const member = await server.member(admin, "reader@example.test");
             const receipt = await publish(admin.browser);
             const bytes = fixtureIpa({ build: "2" });
             expect(
@@ -158,9 +158,11 @@ export function authorizationCases(open: OpenStore): void {
         });
 
         it("keeps client operations to tokens issued to pkg-ios", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const cli = store.bearer((await signInNative(store, admin.browser, "cli")).accessToken);
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const cli = server.bearer(
+                (await signInNative(server, admin.browser, "cli")).accessToken,
+            );
             expect((await cli.get("/api/apps")).status).toBe(200);
             expect((await cli.put("/api/clients/laptop/update-credential")).status).toBe(403);
             expect((await admin.browser.put("/api/clients/laptop/update-credential")).status).toBe(
@@ -169,10 +171,10 @@ export function authorizationCases(open: OpenStore): void {
         });
 
         it("refuses unsafe cross-origin browser requests", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const forged = await store.fetch(
-                new Request(`${STORE_ORIGIN}/api/auth/sign-out`, {
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const forged = await server.fetch(
+                new Request(`${PKG_SERVER_ORIGIN}/api/auth/sign-out`, {
                     method: "POST",
                     headers: {
                         Origin: "https://evil.example",

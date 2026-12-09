@@ -1,6 +1,6 @@
 import Foundation
 
-/// Prepares the store's OpenAPI document for Swift OpenAPI Generator.
+/// Prepares the pkg server's OpenAPI document for Swift OpenAPI Generator.
 ///
 /// The document spells "an X, or null" as `oneOf` (or `anyOf`) of X and `{"type": "null"}`, which
 /// is correct OpenAPI 3.1. Generator 1.14 cannot represent the null branch and silently drops the

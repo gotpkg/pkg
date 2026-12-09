@@ -1,6 +1,6 @@
-// The store's HTTP surface as a module a harness mounts: the web app's Worker on Cloudflare, the
+// The server's HTTP surface as a module a harness mounts: the web app's Worker on Cloudflare, the
 // Node server in Docker. Importing it has no side effects.
-export { createStoreApp, type StoreAppOptions } from "./app";
+export { createServerApp, type ServerAppOptions } from "./app";
 export { authRevocation } from "./auth/revocation";
 export {
     cloudflareEmailSender,

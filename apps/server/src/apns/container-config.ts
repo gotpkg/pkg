@@ -11,16 +11,18 @@ export interface ContainerConfig {
 
 const present = (message: string) => z.string({ error: message }).trim().min(1, { error: message });
 
-// Only what sending needs: the Container never receives the store's auth secret or database.
+// Only what sending needs: the Container never receives the server's auth secret or database.
 const containerEnvironment = z.object({
-    STORE_APNS_KEY_ID: present("Set the APNs key ID."),
-    STORE_APNS_TEAM_ID: present("Set the APNs key's team ID."),
-    STORE_APNS_PRIVATE_KEY: present("Set the .p8 key's contents.").refine(
+    PKG_SERVER_APNS_KEY_ID: present("Set the APNs key ID."),
+    PKG_SERVER_APNS_TEAM_ID: present("Set the APNs key's team ID."),
+    PKG_SERVER_APNS_PRIVATE_KEY: present("Set the .p8 key's contents.").refine(
         value => value.includes("-----BEGIN PRIVATE KEY-----"),
         { error: "Use the contents of the .p8 key file, starting -----BEGIN PRIVATE KEY-----." },
     ),
-    STORE_PKG_BUNDLE_ID: present("Set the pkg app's bundle ID, the only topic this sender serves."),
-    STORE_APNS_SENDER_SECRET: present("Set the secret the Worker presents.").refine(
+    PKG_SERVER_PKG_BUNDLE_ID: present(
+        "Set the pkg app's bundle ID, the only topic this sender serves.",
+    ),
+    PKG_SERVER_APNS_SENDER_SECRET: present("Set the secret the Worker presents.").refine(
         value => value.length >= 32,
         { error: "Use a secret of at least 32 characters." },
     ),
@@ -46,13 +48,13 @@ export function parseContainerConfig(
     const environment = parsed.data;
     return {
         credentials: {
-            keyId: environment.STORE_APNS_KEY_ID,
-            teamId: environment.STORE_APNS_TEAM_ID,
+            keyId: environment.PKG_SERVER_APNS_KEY_ID,
+            teamId: environment.PKG_SERVER_APNS_TEAM_ID,
             // Single-line environments carry the PEM's newlines as `\n`.
-            privateKey: environment.STORE_APNS_PRIVATE_KEY.replaceAll("\\n", "\n"),
+            privateKey: environment.PKG_SERVER_APNS_PRIVATE_KEY.replaceAll("\\n", "\n"),
         },
-        topic: environment.STORE_PKG_BUNDLE_ID,
-        secret: environment.STORE_APNS_SENDER_SECRET,
+        topic: environment.PKG_SERVER_PKG_BUNDLE_ID,
+        secret: environment.PKG_SERVER_APNS_SENDER_SECRET,
         port: environment.PORT,
     };
 }

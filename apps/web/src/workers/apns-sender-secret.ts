@@ -1,7 +1,7 @@
-const LABEL = "pkg-store apns-sender v1";
+const LABEL = "pkg-server apns-sender v1";
 
 /**
- * The bearer secret between the Worker and its APNs sender Container, derived from the store's
+ * The bearer secret between the Worker and its APNs sender Container, derived from the server's
  * auth secret so operators configure nothing more: hex HMAC-SHA256 of a fixed label.
  */
 export async function apnsSenderSecret(authSecret: string): Promise<string> {

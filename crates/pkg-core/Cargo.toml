@@ -9,7 +9,7 @@ rust-version.workspace = true
 description = "Typed package operations backed by mise and package catalogs"
 
 [dependencies]
-# PKCE challenges, part digests (`Content-Digest`), and base64url tokens for the store.
+# PKCE challenges, part digests (`Content-Digest`), and base64url tokens for the server.
 base64 = "0.23"
 # Reads the IPA's app icon, which Xcode stores as raw deflate, and writes it as a standard PNG.
 crc32fast = "1.5"
@@ -31,7 +31,7 @@ zip = { version = "9.6", default-features = false, features = ["deflate-flate2-z
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
-# The platform credential stores that keep store sign-ins: no plaintext fallback.
+# The platform credential stores that keep server sign-ins: no plaintext fallback.
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "1.0", features = ["keychain"] }
 

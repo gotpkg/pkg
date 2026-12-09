@@ -5,11 +5,11 @@ import { parseContainerConfig } from "./container-config";
 const pem = "-----BEGIN PRIVATE KEY-----\nMIGT\n-----END PRIVATE KEY-----";
 
 const valid = {
-    STORE_APNS_KEY_ID: "KEY1234567",
-    STORE_APNS_TEAM_ID: "TEAM123456",
-    STORE_APNS_PRIVATE_KEY: pem,
-    STORE_PKG_BUNDLE_ID: "com.example.pkg",
-    STORE_APNS_SENDER_SECRET: "x".repeat(32),
+    PKG_SERVER_APNS_KEY_ID: "KEY1234567",
+    PKG_SERVER_APNS_TEAM_ID: "TEAM123456",
+    PKG_SERVER_APNS_PRIVATE_KEY: pem,
+    PKG_SERVER_PKG_BUNDLE_ID: "com.example.pkg",
+    PKG_SERVER_APNS_SENDER_SECRET: "x".repeat(32),
 };
 
 describe("parseContainerConfig", () => {
@@ -25,7 +25,7 @@ describe("parseContainerConfig", () => {
 
     it("restores a PEM whose newlines arrived escaped", () => {
         const escaped = pem.replaceAll("\n", "\\n");
-        const config = parseContainerConfig({ ...valid, STORE_APNS_PRIVATE_KEY: escaped });
+        const config = parseContainerConfig({ ...valid, PKG_SERVER_APNS_PRIVATE_KEY: escaped });
 
         expect(config.credentials.privateKey).toBe(pem);
     });
@@ -33,16 +33,16 @@ describe("parseContainerConfig", () => {
     it("names every problem without echoing secret values", () => {
         const attempt = () =>
             parseContainerConfig({
-                STORE_APNS_PRIVATE_KEY: "not-a-key-secret-value",
-                STORE_APNS_SENDER_SECRET: "short-secret-value",
+                PKG_SERVER_APNS_PRIVATE_KEY: "not-a-key-secret-value",
+                PKG_SERVER_APNS_SENDER_SECRET: "short-secret-value",
                 PORT: "0",
             });
 
-        expect(attempt).toThrow(/STORE_APNS_KEY_ID/);
-        expect(attempt).toThrow(/STORE_APNS_TEAM_ID/);
-        expect(attempt).toThrow(/STORE_APNS_PRIVATE_KEY/);
-        expect(attempt).toThrow(/STORE_PKG_BUNDLE_ID/);
-        expect(attempt).toThrow(/STORE_APNS_SENDER_SECRET/);
+        expect(attempt).toThrow(/PKG_SERVER_APNS_KEY_ID/);
+        expect(attempt).toThrow(/PKG_SERVER_APNS_TEAM_ID/);
+        expect(attempt).toThrow(/PKG_SERVER_APNS_PRIVATE_KEY/);
+        expect(attempt).toThrow(/PKG_SERVER_PKG_BUNDLE_ID/);
+        expect(attempt).toThrow(/PKG_SERVER_APNS_SENDER_SECRET/);
         expect(attempt).toThrow(/PORT/);
         expect(attempt).not.toThrow(/secret-value/);
     });

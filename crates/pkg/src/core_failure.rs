@@ -2,7 +2,7 @@ use pkg_core::{Error, ErrorKind, Recovery};
 
 use crate::NAME;
 use crate::commands::common::for_people;
-use crate::environment::{MISE_VARIABLE, STORE_TOKEN_VARIABLE, STORE_URL_VARIABLE};
+use crate::environment::{MISE_VARIABLE, SERVER_TOKEN_VARIABLE, SERVER_URL_VARIABLE};
 use crate::failure::{ErrorCode, Failure};
 
 impl From<Error> for Failure {
@@ -95,19 +95,19 @@ fn hint(recovery: Recovery) -> String {
         Recovery::RunAgain => {
             "Fix the cause and run the same command again; parts already done are left alone".into()
         }
-        Recovery::ChooseStore => format!(
-            "Log in to a store: {NAME} store login <url>; or name one with --store <url> or \
-             {STORE_URL_VARIABLE}"
+        Recovery::ChooseServer => format!(
+            "Log in to a server: {NAME} server login <url>; or name one with --server <url> or \
+             {SERVER_URL_VARIABLE}"
         ),
-        Recovery::StoreLogin(origin) => format!("{NAME} store login {origin}"),
-        Recovery::StoreToken => format!(
-            "Or set {STORE_TOKEN_VARIABLE} to an automation credential from the store's website"
+        Recovery::ServerLogin(origin) => format!("{NAME} server login {origin}"),
+        Recovery::ServerToken => format!(
+            "Or set {SERVER_TOKEN_VARIABLE} to an automation credential from the server's website"
         ),
-        Recovery::StoreApps => format!("{NAME} store list"),
-        Recovery::StoreMembers => format!("{NAME} store members"),
-        Recovery::StoreInfo(app) => format!("{NAME} store info {app}"),
+        Recovery::ServerApps => format!("{NAME} server list"),
+        Recovery::ServerMembers => format!("{NAME} server members"),
+        Recovery::ServerInfo(app) => format!("{NAME} server info {app}"),
         Recovery::PublishIpa { ipa, expect_current } => format!(
-            "Publish the same build against the new current build: {NAME} store publish --ipa {} \
+            "Publish the same build against the new current build: {NAME} server publish --ipa {} \
              --expect-current {}",
             for_people(ipa),
             expect_current.as_deref().unwrap_or("none")
@@ -127,11 +127,11 @@ fn hint(recovery: Recovery) -> String {
             "Set the target's Bundle version (CFBundleVersion) to $(CURRENT_PROJECT_VERSION)".into()
         }
         Recovery::SetICloudEnvironment => "Add icloud-environment = \"Development\" or \
-                                            \"Production\" to pkg-store.toml, or pass \
+                                            \"Production\" to pkg-server.toml, or pass \
                                             --icloud-environment"
             .into(),
         Recovery::InstallXcode => format!(
-            "Install Xcode, or publish an IPA built elsewhere: {NAME} store publish --ipa <path>"
+            "Install Xcode, or publish an IPA built elsewhere: {NAME} server publish --ipa <path>"
         ),
     }
 }

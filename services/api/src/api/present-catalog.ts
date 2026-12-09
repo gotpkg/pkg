@@ -1,4 +1,4 @@
-import type { App, Artifact, PreflightVerdict } from "@gotpkg/store-core";
+import type { App, Artifact, PreflightVerdict } from "@gotpkg/server-core";
 
 import type {
     App as WireApp,

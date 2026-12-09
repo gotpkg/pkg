@@ -3,7 +3,7 @@ import chevronRight from "../assets/icons/Primaries-ChevronRight.svg?url";
 import link from "../assets/icons/Primaries-Link.svg?url";
 import packageIcon from "../assets/icons/Primaries-Package.svg?url";
 
-/** The Primaries icons the store's pages use, copied unchanged from site/app/assets/icons/. */
+/** The Primaries icons the server's pages use, copied unchanged from site/app/assets/icons/. */
 export const iconUrls = {
     "arrow-right": arrowRight,
     "chevron-right": chevronRight,

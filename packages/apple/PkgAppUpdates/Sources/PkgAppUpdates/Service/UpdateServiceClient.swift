@@ -1,6 +1,6 @@
 import Foundation
 
-/// Sends update-protocol requests to one store with one credential.
+/// Sends update-protocol requests to one server with one credential.
 struct UpdateServiceClient: Sendable {
     static let maximumResponseSize = 256 * 1024
 

@@ -2,7 +2,7 @@ import { request as playwrightRequest } from "@playwright/test";
 
 import { expect, test } from "./support/fixtures";
 import { publishFixture } from "./support/publish";
-import { STORE_SETTINGS } from "./support/stores";
+import { SERVER_SETTINGS } from "./support/servers";
 
 // Before sign-in only the sign-in, join and password-reset pages render, and nothing private
 // leaks through a page, a redirect or the API (README "Before sign-in").
@@ -15,7 +15,7 @@ test.beforeAll(async ({ baseURL }, testInfo) => {
         baseURL,
         storageState: testInfo.project.metadata.adminState as string,
     });
-    ({ appId } = await publishFixture(admin, STORE_SETTINGS.STORE_PKG_TEAM_ID, {
+    ({ appId } = await publishFixture(admin, SERVER_SETTINGS.PKG_SERVER_PKG_TEAM_ID, {
         name: APP_NAME,
         bundleId: "com.example.secret-garden",
         version: "1.0",
@@ -116,14 +116,14 @@ test("the API refuses app data, artwork and downloads without a credential", asy
     expect(download.headers().location).toBeUndefined();
 });
 
-test("public discovery gives the store's origin and nothing in it", async ({
+test("public discovery gives the server's origin and nothing in it", async ({
     request,
     baseURL,
 }) => {
-    const store = await (await request.get("/api/store")).json();
+    const discovery = await (await request.get("/api/server")).json();
 
-    expect(store.origin).toBe(baseURL);
-    expect(store).not.toHaveProperty("name");
-    expect(JSON.stringify(store)).not.toContain(APP_NAME);
+    expect(discovery.origin).toBe(baseURL);
+    expect(discovery).not.toHaveProperty("name");
+    expect(JSON.stringify(discovery)).not.toContain(APP_NAME);
     expect((await request.get("/api/health")).status()).toBe(200);
 });

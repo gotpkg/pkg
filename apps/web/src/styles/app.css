@@ -6,7 +6,7 @@
 @import "@fontsource-variable/jetbrains-mono";
 
 /*
- * gotpkg.dev's visual language (site/app/styles/theme.css, DESIGN.md) for the store's own website:
+ * gotpkg.dev's visual language (site/app/styles/theme.css, DESIGN.md) for the server's own website:
  * paper and charcoal surfaces that follow the system theme, yellow as the brand's one accent,
  * Barlow for everything, heavy italic Barlow for the few display moments, and JetBrains Mono only
  * for addresses, codes and identifiers. Pages compose these classes with Tailwind's layout

@@ -1,6 +1,6 @@
-import type { StoreDatabase } from "@gotpkg/store-core";
+import type { ServerDatabase } from "@gotpkg/server-core";
 
-import { oauthAccessToken } from "@gotpkg/store-core/db";
+import { oauthAccessToken } from "@gotpkg/server-core/db";
 import { eq } from "drizzle-orm";
 
 import { sha256Hex } from "../crypto";
@@ -14,11 +14,11 @@ const KNOWN_CLIENTS = new Set<string>(Object.values(OAUTH_CLIENTS).map(client =>
 /**
  * Validates an opaque OAuth access token against the database on every request: it must exist
  * (only its hash is stored), be unexpired and unrevoked, have been issued to pkg-ios or pkg-cli,
- * and name this store's API as its audience, so a token from another store is refused. Whether
+ * and name this server's API as its audience, so a token from another server is refused. Whether
  * its user is still an active member is the caller's next check.
  */
 export async function validateAccessToken(
-    db: StoreDatabase,
+    db: ServerDatabase,
     origin: string,
     presented: string,
     now: Date,

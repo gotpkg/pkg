@@ -1,9 +1,9 @@
-import type { StoreContext } from "@gotpkg/store-core";
+import type { ServerContext } from "@gotpkg/server-core";
 
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
-import { getActiveMember } from "@gotpkg/store-core";
-import * as schema from "@gotpkg/store-core/db";
+import { getActiveMember } from "@gotpkg/server-core";
+import * as schema from "@gotpkg/server-core/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { magicLink, openAPI, twoFactor, username } from "better-auth/plugins";
@@ -26,7 +26,7 @@ import { policyPlugin } from "./policy";
 import { sendSignInLink } from "./sign-in-link";
 
 export type AuthOptions = {
-    context: StoreContext;
+    context: ServerContext;
     /**
      * The request header that carries the client's address, set by the harness and never by
      * the client: `cf-connecting-ip` on Workers; on Node the header the server writes after
@@ -38,9 +38,9 @@ export type AuthOptions = {
 const DAY_SECONDS = 24 * 60 * 60;
 
 /**
- * Better Auth for one store. Its origin, passkey relying party, OAuth issuer and trusted origins
- * all come from the store's configuration, never from the request. Nobody can create an account
- * here: accounts come only from accepted invitations, which store-core writes itself.
+ * Better Auth for one server. Its origin, passkey relying party, OAuth issuer and trusted origins
+ * all come from the server's configuration, never from the request. Nobody can create an account
+ * here: accounts come only from accepted invitations, which server-core writes itself.
  */
 export function createAuth({ context, clientAddressHeader }: AuthOptions) {
     const { origin } = context.config.public;
@@ -85,7 +85,7 @@ export function createAuth({ context, clientAddressHeader }: AuthOptions) {
         },
         disabledPaths: DISABLED_PATHS,
         databaseHooks: {
-            // store-core inserts accounts while redeeming an invitation; Better Auth never does.
+            // server-core inserts accounts while redeeming an invitation; Better Auth never does.
             user: { create: { before: async () => false } },
             // Every sign-in method ends here: only active members get a session.
             session: {
@@ -101,7 +101,7 @@ export function createAuth({ context, clientAddressHeader }: AuthOptions) {
                 maxUsernameLength: USERNAME_LENGTH.max,
             }),
             twoFactor({
-                // An authenticator app lists one entry per store, so its entry names the host.
+                // An authenticator app lists one entry per server, so its entry names the host.
                 issuer: `pkg (${hostname})`,
                 // TOTP is enrolled before a password exists; with a password, changing it asks
                 // for the password as well.

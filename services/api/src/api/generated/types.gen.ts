@@ -20,12 +20,12 @@ export type Cursor = string;
 export type Timestamp = string;
 
 /**
- * An email address. The store matches addresses case-insensitively after trimming surrounding whitespace, and answers with the trimmed, lowercased form.
+ * An email address. The server matches addresses case-insensitively after trimming surrounding whitespace, and answers with the trimmed, lowercased form.
  */
 export type Email = string;
 
 /**
- * An app version or build number: one to three dot-separated non-negative integers. The store compares versions numerically component by component, missing components counting as zero, and never lexically: 1.10 is newer than 1.9, and 2 equals 2.0.0.
+ * An app version or build number: one to three dot-separated non-negative integers. The server compares versions numerically component by component, missing components counting as zero, and never lexically: 1.10 is newer than 1.9, and 2 equals 2.0.0.
  */
 export type Version = string;
 
@@ -74,7 +74,7 @@ export type ProblemCode = string;
  */
 export type Problem = {
     /**
-     * A URI naming the kind of problem: urn:pkg-store:problem:<code>. Handle values you do not know.
+     * A URI naming the kind of problem: urn:pkg-server:problem:<code>. Handle values you do not know.
      */
     type: string;
     /**
@@ -140,7 +140,7 @@ export type OAuthDiscovery = {
      */
     audience: string;
     /**
-     * The scopes a native or CLI client requests: store, and offline_access for a refresh token.
+     * The scopes a native or CLI client requests: server, and offline_access for a refresh token.
      */
     scopes: Array<string>;
     ios: OAuthClientRegistration;
@@ -150,13 +150,13 @@ export type OAuthDiscovery = {
 /**
  * What a client needs before signing in. Contains nothing private.
  */
-export type StoreDiscovery = {
+export type ServerDiscovery = {
     /**
-     * The store's canonical HTTPS origin, from its configuration.
+     * The server's canonical HTTPS origin, from its configuration.
      */
     origin: string;
     /**
-     * Store protocol versions this server supports. This document describes version 1.
+     * Server protocol versions this server supports. This document describes version 1.
      */
     protocolVersions: Array<number>;
     /**
@@ -208,7 +208,7 @@ export type MePatch = {
 export type MemberState = string;
 
 /**
- * An entry of the store's allow list.
+ * An entry of the server's allow list.
  */
 export type Member = {
     /**
@@ -395,7 +395,7 @@ export type ArtifactPage = {
 };
 
 /**
- * What the store knows about the calling member and this app.
+ * What the server knows about the calling member and this app.
  */
 export type CallerAppState = {
     /**
@@ -420,7 +420,7 @@ export type CallerAppState = {
 };
 
 /**
- * An app, identified within the store by its signing team and bundle identifier.
+ * An app, identified within the server by its signing team and bundle identifier.
  */
 export type App = {
     id: Id;
@@ -485,7 +485,7 @@ export type CurrentSelection = {
 export type Installation = {
     id: Id;
     /**
-     * The store's app with this team and bundle identifier; null when the store has none.
+     * The server's app with this team and bundle identifier; null when the server has none.
      */
     appId: Id | null;
     appName: string | null;
@@ -497,7 +497,7 @@ export type Installation = {
     firstSeenAt: Timestamp;
     lastSeenAt: Timestamp;
     /**
-     * Whether the store's current build is newer than the reported one.
+     * Whether the server's current build is newer than the reported one.
      */
     updateAvailable: boolean;
 };
@@ -539,7 +539,7 @@ export type AppInstallationPage = {
 
 export type UploadLimits = {
     /**
-     * The largest IPA the store accepts, in bytes.
+     * The largest IPA the server accepts, in bytes.
      */
     maxSize: number;
     /**
@@ -581,7 +581,7 @@ export type PreflightRequest = {
  */
 export type PreflightVerdict = {
     /**
-     * The app with this team and bundle identifier; null when the store has none yet.
+     * The app with this team and bundle identifier; null when the server has none yet.
      */
     appId: Id | null;
     /**
@@ -764,7 +764,7 @@ export type AutomationCredentialCreate = {
 export type AutomationCredentialIssued = {
     credential: AutomationCredential;
     /**
-     * pkgp_ followed by the secret. Shown only in this response; the store keeps only its hash. Send it as Authorization: Bearer.
+     * pkgp_ followed by the secret. Shown only in this response; the server keeps only its hash. Send it as Authorization: Bearer.
      */
     secret: string;
 };
@@ -774,12 +774,12 @@ export type AutomationCredentialIssued = {
  */
 export type UpdateCredential = {
     /**
-     * pkgu_ followed by the secret. The store keeps only its hash.
+     * pkgu_ followed by the secret. The server keeps only its hash.
      */
     credential: string;
     expiresAt: Timestamp;
     /**
-     * The store's canonical origin.
+     * The server's canonical origin.
      */
     origin: string;
     /**
@@ -870,11 +870,11 @@ export type UpdateRelease = {
  */
 export type UpdateCheck = {
     /**
-     * up-to-date: the running build is the current one or newer. available: release is newer and installable on this OS. unavailable: release is newer but cannot be installed (reason). unknown-app: the store has no app with this team and bundle identifier. Handle values you do not know.
+     * up-to-date: the running build is the current one or newer. available: release is newer and installable on this OS. unavailable: release is newer but cannot be installed (reason). unknown-app: the server has no app with this team and bundle identifier. Handle values you do not know.
      */
     outcome: string;
     /**
-     * Whether the store withdrew the build that is running.
+     * Whether the server withdrew the build that is running.
      */
     runningBuildWithdrawn: boolean;
     /**
@@ -981,30 +981,30 @@ export type GetHealthResponses = {
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
 
-export type GetStoreData = {
+export type GetServerData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/store';
+    url: '/server';
 };
 
-export type GetStoreErrors = {
+export type GetServerErrors = {
     /**
      * Any other failure.
      */
     default: Problem;
 };
 
-export type GetStoreError = GetStoreErrors[keyof GetStoreErrors];
+export type GetServerError = GetServerErrors[keyof GetServerErrors];
 
-export type GetStoreResponses = {
+export type GetServerResponses = {
     /**
-     * The store's public description.
+     * The server's public description.
      */
-    200: StoreDiscovery;
+    200: ServerDiscovery;
 };
 
-export type GetStoreResponse = GetStoreResponses[keyof GetStoreResponses];
+export type GetServerResponse = GetServerResponses[keyof GetServerResponses];
 
 export type GetMeData = {
     body?: never;

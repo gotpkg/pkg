@@ -1,4 +1,4 @@
-/** The longest side of a profile photo the store accepts. */
+/** The longest side of a profile photo the server accepts. */
 export const MAX_IMAGE_SIDE = 1024;
 
 export interface ImageSize {

@@ -13,7 +13,7 @@ import {
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import type { ArtifactStorage, CompletedPart } from "@gotpkg/store-core";
+import type { ArtifactStorage, CompletedPart } from "@gotpkg/server-core";
 
 import { fileRangeStream, writeStream } from "./file-stream";
 

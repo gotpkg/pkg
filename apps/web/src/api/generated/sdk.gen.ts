@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddPasswordData, AddPasswordErrors, AddPasswordResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckForUpdateData, CheckForUpdateErrors, CheckForUpdateResponses, CreateAutomationCredentialData, CreateAutomationCredentialErrors, CreateAutomationCredentialResponses, CreateInstallationGrantData, CreateInstallationGrantErrors, CreateInstallationGrantResponses, CreateUpdateGrantData, CreateUpdateGrantErrors, CreateUpdateGrantResponses, CreateUploadData, CreateUploadErrors, CreateUploadResponses, DeleteClientData, DeleteClientErrors, DeleteClientResponses, DeleteMyImageData, DeleteMyImageErrors, DeleteMyImageResponses, DeleteMyInstallationData, DeleteMyInstallationErrors, DeleteMyInstallationResponses, DeletePushSubscriptionData, DeletePushSubscriptionErrors, DeletePushSubscriptionResponses, DeleteUploadData, DeleteUploadErrors, DeleteUploadResponses, GeneratePasskeyRegistrationOptionsData, GeneratePasskeyRegistrationOptionsErrors, GeneratePasskeyRegistrationOptionsResponses, GetAppArtworkData, GetAppArtworkErrors, GetAppArtworkResponses, GetAppData, GetAppErrors, GetAppResponses, GetArtifactData, GetArtifactErrors, GetArtifactResponses, GetAuthErrorData, GetAuthErrorErrors, GetAuthErrorResponses, GetAuthOauth2AuthorizeData, GetAuthOauth2AuthorizeErrors, GetAuthOauth2PublicClientData, GetAuthOauth2PublicClientErrors, GetAuthOkData, GetAuthOkErrors, GetAuthOkResponses, GetAuthPasskeyListUserPasskeysData, GetAuthPasskeyListUserPasskeysErrors, GetAuthPasskeyListUserPasskeysResponses, GetDownloadArtifactData, GetDownloadArtifactErrors, GetDownloadArtifactResponses, GetDownloadManifestData, GetDownloadManifestErrors, GetDownloadManifestResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMemberImageData, GetMemberImageErrors, GetMemberImageResponses, GetMeResponses, GetSessionData, GetSessionErrors, GetSessionPostData, GetSessionPostErrors, GetSessionPostResponses, GetSessionResponses, GetStoreData, GetStoreErrors, GetStoreResponses, GetUploadData, GetUploadErrors, GetUploadResponses, HeadDownloadArtifactData, HeadDownloadArtifactErrors, HeadDownloadArtifactResponses, HeadDownloadManifestData, HeadDownloadManifestErrors, HeadDownloadManifestResponses, InspectInvitationData, InspectInvitationErrors, InspectInvitationResponses, IssueUpdateCredentialData, IssueUpdateCredentialErrors, IssueUpdateCredentialResponses, ListAppInstallationsData, ListAppInstallationsErrors, ListAppInstallationsResponses, ListAppsData, ListAppsErrors, ListAppsResponses, ListAutomationCredentialsData, ListAutomationCredentialsErrors, ListAutomationCredentialsResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListMyInstallationsData, ListMyInstallationsErrors, ListMyInstallationsResponses, ListNotificationFailuresData, ListNotificationFailuresErrors, ListNotificationFailuresResponses, ListReleasesData, ListReleasesErrors, ListReleasesResponses, ListUserAccountsData, ListUserAccountsErrors, ListUserAccountsResponses, ListUserSessionsData, ListUserSessionsErrors, ListUserSessionsResponses, PasskeyGenerateAuthenticateOptionsData, PasskeyGenerateAuthenticateOptionsErrors, PasskeyGenerateAuthenticateOptionsResponses, PasskeyVerifyAuthenticationData, PasskeyVerifyAuthenticationErrors, PasskeyVerifyAuthenticationResponses, PasskeyVerifyRegistrationData, PasskeyVerifyRegistrationErrors, PasskeyVerifyRegistrationResponses, PostAuthOauth2AuthorizeData, PostAuthOauth2AuthorizeErrors, PostAuthOauth2ConsentData, PostAuthOauth2ConsentErrors, PostAuthOauth2ConsentResponses, PostAuthOauth2ContinueData, PostAuthOauth2ContinueErrors, PostAuthOauth2ContinueResponses, PostAuthOauth2RevokeData, PostAuthOauth2RevokeErrors, PostAuthOauth2RevokeResponses, PostAuthOauth2TokenData, PostAuthOauth2TokenErrors, PostAuthOauth2TokenResponses, PostAuthPasskeyDeletePasskeyData, PostAuthPasskeyDeletePasskeyErrors, PostAuthPasskeyDeletePasskeyResponses, PostAuthPasskeyUpdatePasskeyData, PostAuthPasskeyUpdatePasskeyErrors, PostAuthPasskeyUpdatePasskeyResponses, PostAuthRevokeOtherSessionsData, PostAuthRevokeOtherSessionsErrors, PostAuthRevokeOtherSessionsResponses, PostAuthRevokeSessionData, PostAuthRevokeSessionErrors, PostAuthRevokeSessionResponses, PostAuthRevokeSessionsData, PostAuthRevokeSessionsErrors, PostAuthRevokeSessionsResponses, PostAuthSignInUsernameData, PostAuthSignInUsernameErrors, PostAuthSignInUsernameResponses, PostAuthTwoFactorDisableData, PostAuthTwoFactorDisableErrors, PostAuthTwoFactorDisableResponses, PostAuthTwoFactorEnableData, PostAuthTwoFactorEnableErrors, PostAuthTwoFactorEnableResponses, PostAuthTwoFactorVerifyTotpData, PostAuthTwoFactorVerifyTotpErrors, PostAuthTwoFactorVerifyTotpResponses, PreflightPublicationData, PreflightPublicationErrors, PreflightPublicationResponses, PublishUploadData, PublishUploadErrors, PublishUploadResponses, PutMemberData, PutMemberErrors, PutMemberResponses, PutMyImageData, PutMyImageErrors, PutMyImageResponses, PutPushSubscriptionData, PutPushSubscriptionErrors, PutPushSubscriptionResponses, PutUploadArtworkData, PutUploadArtworkErrors, PutUploadArtworkResponses, PutUploadPartData, PutUploadPartErrors, PutUploadPartResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RenewInvitationData, RenewInvitationErrors, RenewInvitationResponses, ReportLaunchData, ReportLaunchErrors, ReportLaunchResponses, RequestPasswordResetData, RequestPasswordResetErrors, RequestPasswordResetResponses, ResetPasswordCallbackData, ResetPasswordCallbackErrors, ResetPasswordCallbackResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RevokeAutomationCredentialData, RevokeAutomationCredentialErrors, RevokeAutomationCredentialResponses, RevokeFoundUpdateCredentialData, RevokeFoundUpdateCredentialErrors, RevokeFoundUpdateCredentialResponses, RevokeUpdateCredentialData, RevokeUpdateCredentialErrors, RevokeUpdateCredentialResponses, SetCurrentArtifactData, SetCurrentArtifactErrors, SetCurrentArtifactResponses, SignInEmailData, SignInEmailErrors, SignInEmailResponses, SignInWithMagicLinkData, SignInWithMagicLinkErrors, SignInWithMagicLinkResponses, SignOutData, SignOutErrors, SignOutResponses, UpdateMeData, UpdateMeErrors, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateMeResponses, VerifyMagicLinkData, VerifyMagicLinkErrors, VerifyMagicLinkResponses, WithdrawArtifactData, WithdrawArtifactErrors, WithdrawArtifactResponses } from './types.gen';
+import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddPasswordData, AddPasswordErrors, AddPasswordResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckForUpdateData, CheckForUpdateErrors, CheckForUpdateResponses, CreateAutomationCredentialData, CreateAutomationCredentialErrors, CreateAutomationCredentialResponses, CreateInstallationGrantData, CreateInstallationGrantErrors, CreateInstallationGrantResponses, CreateUpdateGrantData, CreateUpdateGrantErrors, CreateUpdateGrantResponses, CreateUploadData, CreateUploadErrors, CreateUploadResponses, DeleteClientData, DeleteClientErrors, DeleteClientResponses, DeleteMyImageData, DeleteMyImageErrors, DeleteMyImageResponses, DeleteMyInstallationData, DeleteMyInstallationErrors, DeleteMyInstallationResponses, DeletePushSubscriptionData, DeletePushSubscriptionErrors, DeletePushSubscriptionResponses, DeleteUploadData, DeleteUploadErrors, DeleteUploadResponses, GeneratePasskeyRegistrationOptionsData, GeneratePasskeyRegistrationOptionsErrors, GeneratePasskeyRegistrationOptionsResponses, GetAppArtworkData, GetAppArtworkErrors, GetAppArtworkResponses, GetAppData, GetAppErrors, GetAppResponses, GetArtifactData, GetArtifactErrors, GetArtifactResponses, GetAuthErrorData, GetAuthErrorErrors, GetAuthErrorResponses, GetAuthOauth2AuthorizeData, GetAuthOauth2AuthorizeErrors, GetAuthOauth2PublicClientData, GetAuthOauth2PublicClientErrors, GetAuthOkData, GetAuthOkErrors, GetAuthOkResponses, GetAuthPasskeyListUserPasskeysData, GetAuthPasskeyListUserPasskeysErrors, GetAuthPasskeyListUserPasskeysResponses, GetDownloadArtifactData, GetDownloadArtifactErrors, GetDownloadArtifactResponses, GetDownloadManifestData, GetDownloadManifestErrors, GetDownloadManifestResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMemberImageData, GetMemberImageErrors, GetMemberImageResponses, GetMeResponses, GetServerData, GetServerErrors, GetServerResponses, GetSessionData, GetSessionErrors, GetSessionPostData, GetSessionPostErrors, GetSessionPostResponses, GetSessionResponses, GetUploadData, GetUploadErrors, GetUploadResponses, HeadDownloadArtifactData, HeadDownloadArtifactErrors, HeadDownloadArtifactResponses, HeadDownloadManifestData, HeadDownloadManifestErrors, HeadDownloadManifestResponses, InspectInvitationData, InspectInvitationErrors, InspectInvitationResponses, IssueUpdateCredentialData, IssueUpdateCredentialErrors, IssueUpdateCredentialResponses, ListAppInstallationsData, ListAppInstallationsErrors, ListAppInstallationsResponses, ListAppsData, ListAppsErrors, ListAppsResponses, ListAutomationCredentialsData, ListAutomationCredentialsErrors, ListAutomationCredentialsResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListMyInstallationsData, ListMyInstallationsErrors, ListMyInstallationsResponses, ListNotificationFailuresData, ListNotificationFailuresErrors, ListNotificationFailuresResponses, ListReleasesData, ListReleasesErrors, ListReleasesResponses, ListUserAccountsData, ListUserAccountsErrors, ListUserAccountsResponses, ListUserSessionsData, ListUserSessionsErrors, ListUserSessionsResponses, PasskeyGenerateAuthenticateOptionsData, PasskeyGenerateAuthenticateOptionsErrors, PasskeyGenerateAuthenticateOptionsResponses, PasskeyVerifyAuthenticationData, PasskeyVerifyAuthenticationErrors, PasskeyVerifyAuthenticationResponses, PasskeyVerifyRegistrationData, PasskeyVerifyRegistrationErrors, PasskeyVerifyRegistrationResponses, PostAuthOauth2AuthorizeData, PostAuthOauth2AuthorizeErrors, PostAuthOauth2ConsentData, PostAuthOauth2ConsentErrors, PostAuthOauth2ConsentResponses, PostAuthOauth2ContinueData, PostAuthOauth2ContinueErrors, PostAuthOauth2ContinueResponses, PostAuthOauth2RevokeData, PostAuthOauth2RevokeErrors, PostAuthOauth2RevokeResponses, PostAuthOauth2TokenData, PostAuthOauth2TokenErrors, PostAuthOauth2TokenResponses, PostAuthPasskeyDeletePasskeyData, PostAuthPasskeyDeletePasskeyErrors, PostAuthPasskeyDeletePasskeyResponses, PostAuthPasskeyUpdatePasskeyData, PostAuthPasskeyUpdatePasskeyErrors, PostAuthPasskeyUpdatePasskeyResponses, PostAuthRevokeOtherSessionsData, PostAuthRevokeOtherSessionsErrors, PostAuthRevokeOtherSessionsResponses, PostAuthRevokeSessionData, PostAuthRevokeSessionErrors, PostAuthRevokeSessionResponses, PostAuthRevokeSessionsData, PostAuthRevokeSessionsErrors, PostAuthRevokeSessionsResponses, PostAuthSignInUsernameData, PostAuthSignInUsernameErrors, PostAuthSignInUsernameResponses, PostAuthTwoFactorDisableData, PostAuthTwoFactorDisableErrors, PostAuthTwoFactorDisableResponses, PostAuthTwoFactorEnableData, PostAuthTwoFactorEnableErrors, PostAuthTwoFactorEnableResponses, PostAuthTwoFactorVerifyTotpData, PostAuthTwoFactorVerifyTotpErrors, PostAuthTwoFactorVerifyTotpResponses, PreflightPublicationData, PreflightPublicationErrors, PreflightPublicationResponses, PublishUploadData, PublishUploadErrors, PublishUploadResponses, PutMemberData, PutMemberErrors, PutMemberResponses, PutMyImageData, PutMyImageErrors, PutMyImageResponses, PutPushSubscriptionData, PutPushSubscriptionErrors, PutPushSubscriptionResponses, PutUploadArtworkData, PutUploadArtworkErrors, PutUploadArtworkResponses, PutUploadPartData, PutUploadPartErrors, PutUploadPartResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RenewInvitationData, RenewInvitationErrors, RenewInvitationResponses, ReportLaunchData, ReportLaunchErrors, ReportLaunchResponses, RequestPasswordResetData, RequestPasswordResetErrors, RequestPasswordResetResponses, ResetPasswordCallbackData, ResetPasswordCallbackErrors, ResetPasswordCallbackResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RevokeAutomationCredentialData, RevokeAutomationCredentialErrors, RevokeAutomationCredentialResponses, RevokeFoundUpdateCredentialData, RevokeFoundUpdateCredentialErrors, RevokeFoundUpdateCredentialResponses, RevokeUpdateCredentialData, RevokeUpdateCredentialErrors, RevokeUpdateCredentialResponses, SetCurrentArtifactData, SetCurrentArtifactErrors, SetCurrentArtifactResponses, SignInEmailData, SignInEmailErrors, SignInEmailResponses, SignInWithMagicLinkData, SignInWithMagicLinkErrors, SignInWithMagicLinkResponses, SignOutData, SignOutErrors, SignOutResponses, UpdateMeData, UpdateMeErrors, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateMeResponses, VerifyMagicLinkData, VerifyMagicLinkErrors, VerifyMagicLinkResponses, WithdrawArtifactData, WithdrawArtifactErrors, WithdrawArtifactResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -24,11 +24,11 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 export const getHealth = <ThrowOnError extends boolean = false>(options?: Options<GetHealthData, ThrowOnError>): RequestResult<GetHealthResponses, GetHealthErrors, ThrowOnError> => (options?.client ?? client).get<GetHealthResponses, GetHealthErrors, ThrowOnError>({ url: '/health', ...options });
 
 /**
- * Describe the store: its name, origin, protocol versions, sign-in methods and OAuth configuration.
+ * Describe the server: its name, origin, protocol versions, sign-in methods and OAuth configuration.
  *
  * Reachable before sign-in. Every value comes from the server's configuration, never from the request.
  */
-export const getStore = <ThrowOnError extends boolean = false>(options?: Options<GetStoreData, ThrowOnError>): RequestResult<GetStoreResponses, GetStoreErrors, ThrowOnError> => (options?.client ?? client).get<GetStoreResponses, GetStoreErrors, ThrowOnError>({ url: '/store', ...options });
+export const getServer = <ThrowOnError extends boolean = false>(options?: Options<GetServerData, ThrowOnError>): RequestResult<GetServerResponses, GetServerErrors, ThrowOnError> => (options?.client ?? client).get<GetServerResponses, GetServerErrors, ThrowOnError>({ url: '/server', ...options });
 
 /**
  * Read the signed-in member.
@@ -36,7 +36,7 @@ export const getStore = <ThrowOnError extends boolean = false>(options?: Options
 export const getMe = <ThrowOnError extends boolean = false>(options?: Options<GetMeData, ThrowOnError>): RequestResult<GetMeResponses, GetMeErrors, ThrowOnError> => (options?.client ?? client).get<GetMeResponses, GetMeErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -55,7 +55,7 @@ export const getMe = <ThrowOnError extends boolean = false>(options?: Options<Ge
 export const updateMe = <ThrowOnError extends boolean = false>(options: Options<UpdateMeData, ThrowOnError>): RequestResult<UpdateMeResponses, UpdateMeErrors, ThrowOnError> => (options.client ?? client).patch<UpdateMeResponses, UpdateMeErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -76,7 +76,7 @@ export const updateMe = <ThrowOnError extends boolean = false>(options: Options<
 export const deleteMyImage = <ThrowOnError extends boolean = false>(options?: Options<DeleteMyImageData, ThrowOnError>): RequestResult<DeleteMyImageResponses, DeleteMyImageErrors, ThrowOnError> => (options?.client ?? client).delete<DeleteMyImageResponses, DeleteMyImageErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -90,7 +90,7 @@ export const deleteMyImage = <ThrowOnError extends boolean = false>(options?: Op
 /**
  * Set the signed-in member's profile image.
  *
- * The body is the image itself: a square-cropped JPEG or PNG of at most 1024 by 1024 pixels and 2 MB, with Content-Length. The store identifies the format by content, not by name or declared type, removes location and every other metadata block without re-encoding the pixels, and replaces any previous image.
+ * The body is the image itself: a square-cropped JPEG or PNG of at most 1024 by 1024 pixels and 2 MB, with Content-Length. The server identifies the format by content, not by name or declared type, removes location and every other metadata block without re-encoding the pixels, and replaces any previous image.
  *
  * Problem codes: request.length-required (411), image.too-large (413), image.unsupported-type (415), image.dimensions-too-large (422), image.malformed (422).
  */
@@ -98,7 +98,7 @@ export const putMyImage = <ThrowOnError extends boolean = false>(options: Option
     bodySerializer: null,
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -116,14 +116,14 @@ export const putMyImage = <ThrowOnError extends boolean = false>(options: Option
 /**
  * Read a member's profile image.
  *
- * Only signed-in members of this store can read images. A member without an image, or a disabled account, answers 404.
+ * Only signed-in members of this server can read images. A member without an image, or a disabled account, answers 404.
  *
  * Problem codes: image.not-found (404), member.not-found (404).
  */
 export const getMemberImage = <ThrowOnError extends boolean = false>(options: Options<GetMemberImageData, ThrowOnError>): RequestResult<GetMemberImageResponses, GetMemberImageErrors, ThrowOnError> => (options.client ?? client).get<GetMemberImageResponses, GetMemberImageErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -142,7 +142,7 @@ export const getMemberImage = <ThrowOnError extends boolean = false>(options: Op
 export const listMembers = <ThrowOnError extends boolean = false>(options?: Options<ListMembersData, ThrowOnError>): RequestResult<ListMembersResponses, ListMembersErrors, ThrowOnError> => (options?.client ?? client).get<ListMembersResponses, ListMembersErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -163,7 +163,7 @@ export const listMembers = <ThrowOnError extends boolean = false>(options?: Opti
 export const removeMember = <ThrowOnError extends boolean = false>(options: Options<RemoveMemberData, ThrowOnError>): RequestResult<RemoveMemberResponses, RemoveMemberErrors, ThrowOnError> => (options.client ?? client).delete<RemoveMemberResponses, RemoveMemberErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -184,7 +184,7 @@ export const removeMember = <ThrowOnError extends boolean = false>(options: Opti
 export const updateMember = <ThrowOnError extends boolean = false>(options: Options<UpdateMemberData, ThrowOnError>): RequestResult<UpdateMemberResponses, UpdateMemberErrors, ThrowOnError> => (options.client ?? client).patch<UpdateMemberResponses, UpdateMemberErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -209,7 +209,7 @@ export const updateMember = <ThrowOnError extends boolean = false>(options: Opti
 export const putMember = <ThrowOnError extends boolean = false>(options: Options<PutMemberData, ThrowOnError>): RequestResult<PutMemberResponses, PutMemberErrors, ThrowOnError> => (options.client ?? client).put<PutMemberResponses, PutMemberErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -232,7 +232,7 @@ export const putMember = <ThrowOnError extends boolean = false>(options: Options
 export const listApps = <ThrowOnError extends boolean = false>(options?: Options<ListAppsData, ThrowOnError>): RequestResult<ListAppsResponses, ListAppsErrors, ThrowOnError> => (options?.client ?? client).get<ListAppsResponses, ListAppsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -251,7 +251,7 @@ export const listApps = <ThrowOnError extends boolean = false>(options?: Options
 export const getApp = <ThrowOnError extends boolean = false>(options: Options<GetAppData, ThrowOnError>): RequestResult<GetAppResponses, GetAppErrors, ThrowOnError> => (options.client ?? client).get<GetAppResponses, GetAppErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -272,7 +272,7 @@ export const getApp = <ThrowOnError extends boolean = false>(options: Options<Ge
 export const getAppArtwork = <ThrowOnError extends boolean = false>(options: Options<GetAppArtworkData, ThrowOnError>): RequestResult<GetAppArtworkResponses, GetAppArtworkErrors, ThrowOnError> => (options.client ?? client).get<GetAppArtworkResponses, GetAppArtworkErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -293,7 +293,7 @@ export const getAppArtwork = <ThrowOnError extends boolean = false>(options: Opt
 export const listReleases = <ThrowOnError extends boolean = false>(options: Options<ListReleasesData, ThrowOnError>): RequestResult<ListReleasesResponses, ListReleasesErrors, ThrowOnError> => (options.client ?? client).get<ListReleasesResponses, ListReleasesErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -314,7 +314,7 @@ export const listReleases = <ThrowOnError extends boolean = false>(options: Opti
 export const setCurrentArtifact = <ThrowOnError extends boolean = false>(options: Options<SetCurrentArtifactData, ThrowOnError>): RequestResult<SetCurrentArtifactResponses, SetCurrentArtifactErrors, ThrowOnError> => (options.client ?? client).put<SetCurrentArtifactResponses, SetCurrentArtifactErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -339,7 +339,7 @@ export const setCurrentArtifact = <ThrowOnError extends boolean = false>(options
 export const listAppInstallations = <ThrowOnError extends boolean = false>(options: Options<ListAppInstallationsData, ThrowOnError>): RequestResult<ListAppInstallationsResponses, ListAppInstallationsErrors, ThrowOnError> => (options.client ?? client).get<ListAppInstallationsResponses, ListAppInstallationsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -358,7 +358,7 @@ export const listAppInstallations = <ThrowOnError extends boolean = false>(optio
 export const getArtifact = <ThrowOnError extends boolean = false>(options: Options<GetArtifactData, ThrowOnError>): RequestResult<GetArtifactResponses, GetArtifactErrors, ThrowOnError> => (options.client ?? client).get<GetArtifactResponses, GetArtifactErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -379,7 +379,7 @@ export const getArtifact = <ThrowOnError extends boolean = false>(options: Optio
 export const createInstallationGrant = <ThrowOnError extends boolean = false>(options: Options<CreateInstallationGrantData, ThrowOnError>): RequestResult<CreateInstallationGrantResponses, CreateInstallationGrantErrors, ThrowOnError> => (options.client ?? client).post<CreateInstallationGrantResponses, CreateInstallationGrantErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -400,7 +400,7 @@ export const createInstallationGrant = <ThrowOnError extends boolean = false>(op
 export const withdrawArtifact = <ThrowOnError extends boolean = false>(options: Options<WithdrawArtifactData, ThrowOnError>): RequestResult<WithdrawArtifactResponses, WithdrawArtifactErrors, ThrowOnError> => (options.client ?? client).post<WithdrawArtifactResponses, WithdrawArtifactErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -419,7 +419,7 @@ export const withdrawArtifact = <ThrowOnError extends boolean = false>(options: 
 export const listMyInstallations = <ThrowOnError extends boolean = false>(options?: Options<ListMyInstallationsData, ThrowOnError>): RequestResult<ListMyInstallationsResponses, ListMyInstallationsErrors, ThrowOnError> => (options?.client ?? client).get<ListMyInstallationsResponses, ListMyInstallationsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -438,7 +438,7 @@ export const listMyInstallations = <ThrowOnError extends boolean = false>(option
 export const deleteMyInstallation = <ThrowOnError extends boolean = false>(options: Options<DeleteMyInstallationData, ThrowOnError>): RequestResult<DeleteMyInstallationResponses, DeleteMyInstallationErrors, ThrowOnError> => (options.client ?? client).delete<DeleteMyInstallationResponses, DeleteMyInstallationErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -450,7 +450,7 @@ export const deleteMyInstallation = <ThrowOnError extends boolean = false>(optio
 });
 
 /**
- * Check a release against the store before building or uploading it.
+ * Check a release against the server before building or uploading it.
  *
  * Read-only: it creates no upload and changes nothing, so dry runs call it. An automation credential restricted to other apps gets publication.app-not-in-scope among the problems.
  *
@@ -460,7 +460,7 @@ export const preflightPublication = <ThrowOnError extends boolean = false>(optio
     security: [
         {
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         },
         {
@@ -493,7 +493,7 @@ export const createUpload = <ThrowOnError extends boolean = false>(options: Opti
     security: [
         {
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         },
         {
@@ -526,7 +526,7 @@ export const deleteUpload = <ThrowOnError extends boolean = false>(options: Opti
     security: [
         {
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         },
         {
@@ -553,7 +553,7 @@ export const getUpload = <ThrowOnError extends boolean = false>(options: Options
     security: [
         {
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         },
         {
@@ -583,7 +583,7 @@ export const putUploadPart = <ThrowOnError extends boolean = false>(options: Opt
     security: [
         {
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         },
         {
@@ -617,7 +617,7 @@ export const putUploadArtwork = <ThrowOnError extends boolean = false>(options: 
     security: [
         {
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         },
         {
@@ -642,7 +642,7 @@ export const putUploadArtwork = <ThrowOnError extends boolean = false>(options: 
 /**
  * Validate a complete upload and publish it as an immutable artifact.
  *
- * Idempotent: repeating it after success returns the same artifact with outcome existing, and so does publishing identical bytes and metadata already published by another upload; neither changes the current build nor queues notifications again. The store verifies every part and the whole digest, then reads the IPA's real Info.plist and embedded provisioning profile; it trusts no filename or client-declared metadata. Publication of the artifact, its selection as current and the notification outbox entries happen in one transaction. A refusal leaves the upload staged and publishes nothing.
+ * Idempotent: repeating it after success returns the same artifact with outcome existing, and so does publishing identical bytes and metadata already published by another upload; neither changes the current build nor queues notifications again. The server verifies every part and the whole digest, then reads the IPA's real Info.plist and embedded provisioning profile; it trusts no filename or client-declared metadata. Publication of the artifact, its selection as current and the notification outbox entries happen in one transaction. A refusal leaves the upload staged and publishes nothing.
  *
  * Problem codes: upload.not-found (404), upload.parts-missing (409), upload.closed (409), upload.expired (410), upload.length-mismatch (422), upload.digest-mismatch (422), ipa.invalid-archive (422), ipa.limits-exceeded (422), ipa.unsafe-path (422), ipa.app-bundle (422), ipa.metadata-invalid (422), ipa.unsigned (422), ipa.simulator (422), ipa.profile-unsupported (422), ipa.profile-mismatch (422), ipa.profile-expired (422), publication.version-build-reused (409), publication.metadata-conflict (409), publication.not-newer (409), publication.compatibility-change (409), publication.compatibility-notes-required (422), publication.current-changed (409), publication.app-not-in-scope (403), publication.text-too-long (422).
  */
@@ -650,7 +650,7 @@ export const publishUpload = <ThrowOnError extends boolean = false>(options: Opt
     security: [
         {
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         },
         {
@@ -678,7 +678,7 @@ export const publishUpload = <ThrowOnError extends boolean = false>(options: Opt
 export const listAutomationCredentials = <ThrowOnError extends boolean = false>(options?: Options<ListAutomationCredentialsData, ThrowOnError>): RequestResult<ListAutomationCredentialsResponses, ListAutomationCredentialsErrors, ThrowOnError> => (options?.client ?? client).get<ListAutomationCredentialsResponses, ListAutomationCredentialsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -697,7 +697,7 @@ export const listAutomationCredentials = <ThrowOnError extends boolean = false>(
 export const createAutomationCredential = <ThrowOnError extends boolean = false>(options: Options<CreateAutomationCredentialData, ThrowOnError>): RequestResult<CreateAutomationCredentialResponses, CreateAutomationCredentialErrors, ThrowOnError> => (options.client ?? client).post<CreateAutomationCredentialResponses, CreateAutomationCredentialErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -720,7 +720,7 @@ export const createAutomationCredential = <ThrowOnError extends boolean = false>
 export const revokeAutomationCredential = <ThrowOnError extends boolean = false>(options: Options<RevokeAutomationCredentialData, ThrowOnError>): RequestResult<RevokeAutomationCredentialResponses, RevokeAutomationCredentialErrors, ThrowOnError> => (options.client ?? client).delete<RevokeAutomationCredentialResponses, RevokeAutomationCredentialErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -766,7 +766,7 @@ export const revokeUpdateCredential = <ThrowOnError extends boolean = false>(opt
 /**
  * Issue or rotate this pkg installation's shared update credential.
  *
- * The credential is bound to the member, this client installation and the store's configured pkg signing team, and expires after 30 days.
+ * The credential is bound to the member, this client installation and the server's configured pkg signing team, and expires after 30 days.
  *
  * Problem codes: auth.forbidden (403: the access token was not issued to the pkg-ios client).
  */
@@ -843,7 +843,7 @@ export const putPushSubscription = <ThrowOnError extends boolean = false>(option
 export const listNotificationFailures = <ThrowOnError extends boolean = false>(options?: Options<ListNotificationFailuresData, ThrowOnError>): RequestResult<ListNotificationFailuresResponses, ListNotificationFailuresErrors, ThrowOnError> => (options?.client ?? client).get<ListNotificationFailuresResponses, ListNotificationFailuresErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }, {
             key: 'bearer',
@@ -899,7 +899,7 @@ export const createUpdateGrant = <ThrowOnError extends boolean = false>(options:
 /**
  * Report the build an app installation is running.
  *
- * Reports for apps the store does not know are recorded too. The store keeps the latest report per member and installation; records unseen for 180 days are deleted.
+ * Reports for apps the server does not know are recorded too. The server keeps the latest report per member and installation; records unseen for 180 days are deleted.
  *
  * Problem codes: update.credential-missing (401), update.credential-expired (401), update.credential-revoked (401), update.team-mismatch (403), update.invalid-request (422), rate-limited (429), server.unavailable (503).
  */
@@ -951,7 +951,7 @@ export const headDownloadArtifact = <ThrowOnError extends boolean = false>(optio
 export const getSession = <ThrowOnError extends boolean = false>(options?: Options<GetSessionData, ThrowOnError>): RequestResult<GetSessionResponses, GetSessionErrors, ThrowOnError> => (options?.client ?? client).get<GetSessionResponses, GetSessionErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/get-session',
@@ -964,7 +964,7 @@ export const getSession = <ThrowOnError extends boolean = false>(options?: Optio
 export const getSessionPost = <ThrowOnError extends boolean = false>(options?: Options<GetSessionPostData, ThrowOnError>): RequestResult<GetSessionPostResponses, GetSessionPostErrors, ThrowOnError> => (options?.client ?? client).post<GetSessionPostResponses, GetSessionPostErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/get-session',
@@ -981,7 +981,7 @@ export const getSessionPost = <ThrowOnError extends boolean = false>(options?: O
 export const signOut = <ThrowOnError extends boolean = false>(options?: Options<SignOutData, ThrowOnError>): RequestResult<SignOutResponses, SignOutErrors, ThrowOnError> => (options?.client ?? client).post<SignOutResponses, SignOutErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/sign-out',
@@ -998,7 +998,7 @@ export const signOut = <ThrowOnError extends boolean = false>(options?: Options<
 export const signInEmail = <ThrowOnError extends boolean = false>(options: Options<SignInEmailData, ThrowOnError>): RequestResult<SignInEmailResponses, SignInEmailErrors, ThrowOnError> => (options.client ?? client).post<SignInEmailResponses, SignInEmailErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/sign-in/email',
@@ -1015,7 +1015,7 @@ export const signInEmail = <ThrowOnError extends boolean = false>(options: Optio
 export const resetPassword = <ThrowOnError extends boolean = false>(options: Options<ResetPasswordData, ThrowOnError>): RequestResult<ResetPasswordResponses, ResetPasswordErrors, ThrowOnError> => (options.client ?? client).post<ResetPasswordResponses, ResetPasswordErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/reset-password',
@@ -1032,7 +1032,7 @@ export const resetPassword = <ThrowOnError extends boolean = false>(options: Opt
 export const changePassword = <ThrowOnError extends boolean = false>(options: Options<ChangePasswordData, ThrowOnError>): RequestResult<ChangePasswordResponses, ChangePasswordErrors, ThrowOnError> => (options.client ?? client).post<ChangePasswordResponses, ChangePasswordErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/change-password',
@@ -1049,7 +1049,7 @@ export const changePassword = <ThrowOnError extends boolean = false>(options: Op
 export const requestPasswordReset = <ThrowOnError extends boolean = false>(options: Options<RequestPasswordResetData, ThrowOnError>): RequestResult<RequestPasswordResetResponses, RequestPasswordResetErrors, ThrowOnError> => (options.client ?? client).post<RequestPasswordResetResponses, RequestPasswordResetErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/request-password-reset',
@@ -1066,7 +1066,7 @@ export const requestPasswordReset = <ThrowOnError extends boolean = false>(optio
 export const resetPasswordCallback = <ThrowOnError extends boolean = false>(options: Options<ResetPasswordCallbackData, ThrowOnError>): RequestResult<ResetPasswordCallbackResponses, ResetPasswordCallbackErrors, ThrowOnError> => (options.client ?? client).get<ResetPasswordCallbackResponses, ResetPasswordCallbackErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/reset-password/{token}',
@@ -1079,7 +1079,7 @@ export const resetPasswordCallback = <ThrowOnError extends boolean = false>(opti
 export const listUserSessions = <ThrowOnError extends boolean = false>(options?: Options<ListUserSessionsData, ThrowOnError>): RequestResult<ListUserSessionsResponses, ListUserSessionsErrors, ThrowOnError> => (options?.client ?? client).get<ListUserSessionsResponses, ListUserSessionsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/list-sessions',
@@ -1092,7 +1092,7 @@ export const listUserSessions = <ThrowOnError extends boolean = false>(options?:
 export const postAuthRevokeSession = <ThrowOnError extends boolean = false>(options?: Options<PostAuthRevokeSessionData, ThrowOnError>): RequestResult<PostAuthRevokeSessionResponses, PostAuthRevokeSessionErrors, ThrowOnError> => (options?.client ?? client).post<PostAuthRevokeSessionResponses, PostAuthRevokeSessionErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/revoke-session',
@@ -1109,7 +1109,7 @@ export const postAuthRevokeSession = <ThrowOnError extends boolean = false>(opti
 export const postAuthRevokeSessions = <ThrowOnError extends boolean = false>(options?: Options<PostAuthRevokeSessionsData, ThrowOnError>): RequestResult<PostAuthRevokeSessionsResponses, PostAuthRevokeSessionsErrors, ThrowOnError> => (options?.client ?? client).post<PostAuthRevokeSessionsResponses, PostAuthRevokeSessionsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/revoke-sessions',
@@ -1126,7 +1126,7 @@ export const postAuthRevokeSessions = <ThrowOnError extends boolean = false>(opt
 export const postAuthRevokeOtherSessions = <ThrowOnError extends boolean = false>(options?: Options<PostAuthRevokeOtherSessionsData, ThrowOnError>): RequestResult<PostAuthRevokeOtherSessionsResponses, PostAuthRevokeOtherSessionsErrors, ThrowOnError> => (options?.client ?? client).post<PostAuthRevokeOtherSessionsResponses, PostAuthRevokeOtherSessionsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/revoke-other-sessions',
@@ -1143,7 +1143,7 @@ export const postAuthRevokeOtherSessions = <ThrowOnError extends boolean = false
 export const listUserAccounts = <ThrowOnError extends boolean = false>(options?: Options<ListUserAccountsData, ThrowOnError>): RequestResult<ListUserAccountsResponses, ListUserAccountsErrors, ThrowOnError> => (options?.client ?? client).get<ListUserAccountsResponses, ListUserAccountsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/list-accounts',
@@ -1156,7 +1156,7 @@ export const listUserAccounts = <ThrowOnError extends boolean = false>(options?:
 export const getAuthOk = <ThrowOnError extends boolean = false>(options?: Options<GetAuthOkData, ThrowOnError>): RequestResult<GetAuthOkResponses, GetAuthOkErrors, ThrowOnError> => (options?.client ?? client).get<GetAuthOkResponses, GetAuthOkErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/ok',
@@ -1169,7 +1169,7 @@ export const getAuthOk = <ThrowOnError extends boolean = false>(options?: Option
 export const getAuthError = <ThrowOnError extends boolean = false>(options?: Options<GetAuthErrorData, ThrowOnError>): RequestResult<GetAuthErrorResponses, GetAuthErrorErrors, ThrowOnError> => (options?.client ?? client).get<GetAuthErrorResponses, GetAuthErrorErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/error',
@@ -1182,7 +1182,7 @@ export const getAuthError = <ThrowOnError extends boolean = false>(options?: Opt
 export const postAuthSignInUsername = <ThrowOnError extends boolean = false>(options: Options<PostAuthSignInUsernameData, ThrowOnError>): RequestResult<PostAuthSignInUsernameResponses, PostAuthSignInUsernameErrors, ThrowOnError> => (options.client ?? client).post<PostAuthSignInUsernameResponses, PostAuthSignInUsernameErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/sign-in/username',
@@ -1199,7 +1199,7 @@ export const postAuthSignInUsername = <ThrowOnError extends boolean = false>(opt
 export const postAuthTwoFactorVerifyTotp = <ThrowOnError extends boolean = false>(options: Options<PostAuthTwoFactorVerifyTotpData, ThrowOnError>): RequestResult<PostAuthTwoFactorVerifyTotpResponses, PostAuthTwoFactorVerifyTotpErrors, ThrowOnError> => (options.client ?? client).post<PostAuthTwoFactorVerifyTotpResponses, PostAuthTwoFactorVerifyTotpErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/two-factor/verify-totp',
@@ -1216,7 +1216,7 @@ export const postAuthTwoFactorVerifyTotp = <ThrowOnError extends boolean = false
 export const postAuthTwoFactorEnable = <ThrowOnError extends boolean = false>(options: Options<PostAuthTwoFactorEnableData, ThrowOnError>): RequestResult<PostAuthTwoFactorEnableResponses, PostAuthTwoFactorEnableErrors, ThrowOnError> => (options.client ?? client).post<PostAuthTwoFactorEnableResponses, PostAuthTwoFactorEnableErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/two-factor/enable',
@@ -1233,7 +1233,7 @@ export const postAuthTwoFactorEnable = <ThrowOnError extends boolean = false>(op
 export const postAuthTwoFactorDisable = <ThrowOnError extends boolean = false>(options: Options<PostAuthTwoFactorDisableData, ThrowOnError>): RequestResult<PostAuthTwoFactorDisableResponses, PostAuthTwoFactorDisableErrors, ThrowOnError> => (options.client ?? client).post<PostAuthTwoFactorDisableResponses, PostAuthTwoFactorDisableErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/two-factor/disable',
@@ -1250,7 +1250,7 @@ export const postAuthTwoFactorDisable = <ThrowOnError extends boolean = false>(o
 export const signInWithMagicLink = <ThrowOnError extends boolean = false>(options: Options<SignInWithMagicLinkData, ThrowOnError>): RequestResult<SignInWithMagicLinkResponses, SignInWithMagicLinkErrors, ThrowOnError> => (options.client ?? client).post<SignInWithMagicLinkResponses, SignInWithMagicLinkErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/sign-in/magic-link',
@@ -1267,7 +1267,7 @@ export const signInWithMagicLink = <ThrowOnError extends boolean = false>(option
 export const verifyMagicLink = <ThrowOnError extends boolean = false>(options?: Options<VerifyMagicLinkData, ThrowOnError>): RequestResult<VerifyMagicLinkResponses, VerifyMagicLinkErrors, ThrowOnError> => (options?.client ?? client).get<VerifyMagicLinkResponses, VerifyMagicLinkErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/magic-link/verify',
@@ -1280,7 +1280,7 @@ export const verifyMagicLink = <ThrowOnError extends boolean = false>(options?: 
 export const generatePasskeyRegistrationOptions = <ThrowOnError extends boolean = false>(options?: Options<GeneratePasskeyRegistrationOptionsData, ThrowOnError>): RequestResult<GeneratePasskeyRegistrationOptionsResponses, GeneratePasskeyRegistrationOptionsErrors, ThrowOnError> => (options?.client ?? client).get<GeneratePasskeyRegistrationOptionsResponses, GeneratePasskeyRegistrationOptionsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/passkey/generate-register-options',
@@ -1293,7 +1293,7 @@ export const generatePasskeyRegistrationOptions = <ThrowOnError extends boolean 
 export const passkeyGenerateAuthenticateOptions = <ThrowOnError extends boolean = false>(options?: Options<PasskeyGenerateAuthenticateOptionsData, ThrowOnError>): RequestResult<PasskeyGenerateAuthenticateOptionsResponses, PasskeyGenerateAuthenticateOptionsErrors, ThrowOnError> => (options?.client ?? client).get<PasskeyGenerateAuthenticateOptionsResponses, PasskeyGenerateAuthenticateOptionsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/passkey/generate-authenticate-options',
@@ -1306,7 +1306,7 @@ export const passkeyGenerateAuthenticateOptions = <ThrowOnError extends boolean 
 export const passkeyVerifyRegistration = <ThrowOnError extends boolean = false>(options: Options<PasskeyVerifyRegistrationData, ThrowOnError>): RequestResult<PasskeyVerifyRegistrationResponses, PasskeyVerifyRegistrationErrors, ThrowOnError> => (options.client ?? client).post<PasskeyVerifyRegistrationResponses, PasskeyVerifyRegistrationErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/passkey/verify-registration',
@@ -1323,7 +1323,7 @@ export const passkeyVerifyRegistration = <ThrowOnError extends boolean = false>(
 export const passkeyVerifyAuthentication = <ThrowOnError extends boolean = false>(options: Options<PasskeyVerifyAuthenticationData, ThrowOnError>): RequestResult<PasskeyVerifyAuthenticationResponses, PasskeyVerifyAuthenticationErrors, ThrowOnError> => (options.client ?? client).post<PasskeyVerifyAuthenticationResponses, PasskeyVerifyAuthenticationErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/passkey/verify-authentication',
@@ -1340,7 +1340,7 @@ export const passkeyVerifyAuthentication = <ThrowOnError extends boolean = false
 export const getAuthPasskeyListUserPasskeys = <ThrowOnError extends boolean = false>(options?: Options<GetAuthPasskeyListUserPasskeysData, ThrowOnError>): RequestResult<GetAuthPasskeyListUserPasskeysResponses, GetAuthPasskeyListUserPasskeysErrors, ThrowOnError> => (options?.client ?? client).get<GetAuthPasskeyListUserPasskeysResponses, GetAuthPasskeyListUserPasskeysErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/passkey/list-user-passkeys',
@@ -1353,7 +1353,7 @@ export const getAuthPasskeyListUserPasskeys = <ThrowOnError extends boolean = fa
 export const postAuthPasskeyDeletePasskey = <ThrowOnError extends boolean = false>(options: Options<PostAuthPasskeyDeletePasskeyData, ThrowOnError>): RequestResult<PostAuthPasskeyDeletePasskeyResponses, PostAuthPasskeyDeletePasskeyErrors, ThrowOnError> => (options.client ?? client).post<PostAuthPasskeyDeletePasskeyResponses, PostAuthPasskeyDeletePasskeyErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/passkey/delete-passkey',
@@ -1370,7 +1370,7 @@ export const postAuthPasskeyDeletePasskey = <ThrowOnError extends boolean = fals
 export const postAuthPasskeyUpdatePasskey = <ThrowOnError extends boolean = false>(options: Options<PostAuthPasskeyUpdatePasskeyData, ThrowOnError>): RequestResult<PostAuthPasskeyUpdatePasskeyResponses, PostAuthPasskeyUpdatePasskeyErrors, ThrowOnError> => (options.client ?? client).post<PostAuthPasskeyUpdatePasskeyResponses, PostAuthPasskeyUpdatePasskeyErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/passkey/update-passkey',
@@ -1387,7 +1387,7 @@ export const postAuthPasskeyUpdatePasskey = <ThrowOnError extends boolean = fals
 export const getAuthOauth2Authorize = <ThrowOnError extends boolean = false>(options: Options<GetAuthOauth2AuthorizeData, ThrowOnError>): RequestResult<unknown, GetAuthOauth2AuthorizeErrors, ThrowOnError> => (options.client ?? client).get<unknown, GetAuthOauth2AuthorizeErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/oauth2/authorize',
@@ -1400,7 +1400,7 @@ export const getAuthOauth2Authorize = <ThrowOnError extends boolean = false>(opt
 export const postAuthOauth2Authorize = <ThrowOnError extends boolean = false>(options: Options<PostAuthOauth2AuthorizeData, ThrowOnError>): RequestResult<unknown, PostAuthOauth2AuthorizeErrors, ThrowOnError> => (options.client ?? client).post<unknown, PostAuthOauth2AuthorizeErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/oauth2/authorize',
@@ -1413,7 +1413,7 @@ export const postAuthOauth2Authorize = <ThrowOnError extends boolean = false>(op
 export const postAuthOauth2Consent = <ThrowOnError extends boolean = false>(options: Options<PostAuthOauth2ConsentData, ThrowOnError>): RequestResult<PostAuthOauth2ConsentResponses, PostAuthOauth2ConsentErrors, ThrowOnError> => (options.client ?? client).post<PostAuthOauth2ConsentResponses, PostAuthOauth2ConsentErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/oauth2/consent',
@@ -1430,7 +1430,7 @@ export const postAuthOauth2Consent = <ThrowOnError extends boolean = false>(opti
 export const postAuthOauth2Continue = <ThrowOnError extends boolean = false>(options: Options<PostAuthOauth2ContinueData, ThrowOnError>): RequestResult<PostAuthOauth2ContinueResponses, PostAuthOauth2ContinueErrors, ThrowOnError> => (options.client ?? client).post<PostAuthOauth2ContinueResponses, PostAuthOauth2ContinueErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/oauth2/continue',
@@ -1447,7 +1447,7 @@ export const postAuthOauth2Continue = <ThrowOnError extends boolean = false>(opt
 export const postAuthOauth2Token = <ThrowOnError extends boolean = false>(options: Options<PostAuthOauth2TokenData, ThrowOnError>): RequestResult<PostAuthOauth2TokenResponses, PostAuthOauth2TokenErrors, ThrowOnError> => (options.client ?? client).post<PostAuthOauth2TokenResponses, PostAuthOauth2TokenErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/oauth2/token',
@@ -1464,7 +1464,7 @@ export const postAuthOauth2Token = <ThrowOnError extends boolean = false>(option
 export const postAuthOauth2Revoke = <ThrowOnError extends boolean = false>(options: Options<PostAuthOauth2RevokeData, ThrowOnError>): RequestResult<PostAuthOauth2RevokeResponses, PostAuthOauth2RevokeErrors, ThrowOnError> => (options.client ?? client).post<PostAuthOauth2RevokeResponses, PostAuthOauth2RevokeErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/oauth2/revoke',
@@ -1481,7 +1481,7 @@ export const postAuthOauth2Revoke = <ThrowOnError extends boolean = false>(optio
 export const getAuthOauth2PublicClient = <ThrowOnError extends boolean = false>(options?: Options<GetAuthOauth2PublicClientData, ThrowOnError>): RequestResult<unknown, GetAuthOauth2PublicClientErrors, ThrowOnError> => (options?.client ?? client).get<unknown, GetAuthOauth2PublicClientErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/oauth2/public-client',
@@ -1494,7 +1494,7 @@ export const getAuthOauth2PublicClient = <ThrowOnError extends boolean = false>(
 export const inspectInvitation = <ThrowOnError extends boolean = false>(options: Options<InspectInvitationData, ThrowOnError>): RequestResult<InspectInvitationResponses, InspectInvitationErrors, ThrowOnError> => (options.client ?? client).post<InspectInvitationResponses, InspectInvitationErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/invitation/inspect',
@@ -1511,7 +1511,7 @@ export const inspectInvitation = <ThrowOnError extends boolean = false>(options:
 export const acceptInvitation = <ThrowOnError extends boolean = false>(options: Options<AcceptInvitationData, ThrowOnError>): RequestResult<AcceptInvitationResponses, AcceptInvitationErrors, ThrowOnError> => (options.client ?? client).post<AcceptInvitationResponses, AcceptInvitationErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/invitation/accept',
@@ -1528,7 +1528,7 @@ export const acceptInvitation = <ThrowOnError extends boolean = false>(options: 
 export const renewInvitation = <ThrowOnError extends boolean = false>(options: Options<RenewInvitationData, ThrowOnError>): RequestResult<RenewInvitationResponses, RenewInvitationErrors, ThrowOnError> => (options.client ?? client).post<RenewInvitationResponses, RenewInvitationErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/invitation/renew',
@@ -1545,7 +1545,7 @@ export const renewInvitation = <ThrowOnError extends boolean = false>(options: O
 export const addPassword = <ThrowOnError extends boolean = false>(options: Options<AddPasswordData, ThrowOnError>): RequestResult<AddPasswordResponses, AddPasswordErrors, ThrowOnError> => (options.client ?? client).post<AddPasswordResponses, AddPasswordErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: '__Secure-pkg-store.session_token',
+            name: '__Secure-pkg-server.session_token',
             type: 'apiKey'
         }],
     url: '/auth/password/set',

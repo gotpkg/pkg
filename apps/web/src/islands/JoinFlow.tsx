@@ -59,7 +59,7 @@ export default function JoinFlow() {
             return (
                 <Explanation title="Open the link from your invitation">
                     This page needs the link from your invitation email. Open that link, or ask the
-                    store’s administrator for a new invitation.
+                    server’s administrator for a new invitation.
                 </Explanation>
             );
         case "failed":
@@ -108,20 +108,20 @@ function InvitationStep({
             return (
                 <Explanation title="A newer invitation replaced this link">
                     Use the link from your newest invitation email. If you can’t find it, request a
-                    sign-in link on the sign-in page: if your address is on the store’s list, it
+                    sign-in link on the sign-in page: if your address is on the server’s list, it
                     brings a fresh invitation.
                 </Explanation>
             );
         case "used":
             return (
                 <Explanation title="This invitation was already used">
-                    You’ve already joined this store. Sign in instead.
+                    You’ve already joined this server. Sign in instead.
                 </Explanation>
             );
         default:
             return (
                 <Explanation title="This invitation link no longer works">
-                    Ask the store’s administrator for a new invitation.
+                    Ask the server’s administrator for a new invitation.
                 </Explanation>
             );
     }
@@ -154,7 +154,7 @@ function ExpiredInvitation({ invitation }: { invitation: Invitation }) {
             </p>
             {renewal.kind === "sent" ? (
                 <output className="notice notice-success">
-                    If {invitation.email ?? "your address"} is still on the store’s list, a new
+                    If {invitation.email ?? "your address"} is still on the server’s list, a new
                     invitation is on its way.
                 </output>
             ) : (
@@ -224,14 +224,14 @@ function JoinForm({
     return (
         <form action={join} className="flex flex-col gap-5">
             <header className="flex flex-col gap-2">
-                {/* The invitation is read in the browser, so `location` is this store's. */}
-                <h1 className="page-title">Join the store at {location.host}</h1>
+                {/* The invitation is read in the browser, so `location` is this server's. */}
+                <h1 className="page-title">Join the pkg server at {location.host}</h1>
                 <p>
                     You were invited as <strong>{invitation.email}</strong>. Members get this
-                    store’s apps on their iPhone through pkg.
+                    server’s apps on their iPhone through pkg.
                 </p>
                 <p className="muted small">
-                    Installing an app also needs your iPhone registered with the store operator’s
+                    Installing an app also needs your iPhone registered with the server operator’s
                     Apple developer account. Joining doesn’t register a device; ask the operator.
                 </p>
             </header>

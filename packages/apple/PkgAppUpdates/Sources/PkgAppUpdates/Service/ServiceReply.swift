@@ -1,6 +1,6 @@
 import Foundation
 
-/// How the store answered a request that reached it.
+/// How the server answered a request that reached it.
 enum ServiceReply: Sendable {
     case success(Data)
     case refused(statusCode: Int, problemCode: String?)

@@ -10,7 +10,7 @@ use pkg::registry::{self, ArgumentKind, CommandSpec, Effect, ValueKind};
 use crate::support::{Fixture, assert_matches_output_schema};
 
 /// Every parser command that runs something: those without subcommands, and those such as
-/// `store members` that are a command and a group at once.
+/// `server members` that are a command and a group at once.
 fn leaves(command: &Command, prefix: &[String], found: &mut Vec<(Vec<String>, Command)>) {
     let words: Vec<&str> = prefix.iter().map(String::as_str).collect();
     if !command.has_subcommands() || (!prefix.is_empty() && registry::find(&words).is_some()) {
@@ -202,8 +202,8 @@ fn every_alias_names_its_command() {
 #[test]
 fn every_example_runs_and_its_output_matches_its_schema() {
     // A command that becomes another program is exercised in tests/cli/shims.rs: its output is
-    // that program's, not a result matching a schema. Store examples run against the seeded
-    // fixture's fake store in place of the address they name.
+    // that program's, not a result matching a schema. Server examples run against the seeded
+    // fixture's fake server in place of the address they name.
     for command in
         registry::all().into_iter().filter(|command| !matches!(command.effect, Effect::Runs(_)))
     {
@@ -211,7 +211,7 @@ fn every_example_runs_and_its_output_matches_its_schema() {
             let shown = registry::example_command_line(example);
             let run = |output: &[&str]| {
                 let fixture = Fixture::seeded();
-                let args = fixture.store_args(&[example.args, output].concat());
+                let args = fixture.server_args(&[example.args, output].concat());
                 fixture.run(&args.iter().map(String::as_str).collect::<Vec<_>>())
             };
             let text = run(&[]);

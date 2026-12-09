@@ -1,10 +1,10 @@
 import Foundation
 
-/// The pkg connection link: `pkg-store://connect?origin=<percent-encoded origin>&protocol=1`.
+/// The pkg connection link: `pkg-server://connect?origin=<percent-encoded origin>&protocol=1`.
 enum PkgLink {
-    static func connect(origin: StoreOrigin?) -> URL {
+    static func connect(origin: ServerOrigin?) -> URL {
         var components = URLComponents()
-        components.scheme = "pkg-store"
+        components.scheme = "pkg-server"
         components.host = "connect"
         var query: [URLQueryItem] = []
         if let origin {

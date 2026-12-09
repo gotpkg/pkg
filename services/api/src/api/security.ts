@@ -1,16 +1,16 @@
 import type {
     ActiveMember,
     AutomationCaller,
-    StoreContext,
+    ServerContext,
     UpdateCaller,
-} from "@gotpkg/store-core";
+} from "@gotpkg/server-core";
 import type { Context, MiddlewareHandler } from "hono";
 
 import {
     authenticateAutomationCredential,
     authenticateUpdateCredential,
     getActiveMember,
-} from "@gotpkg/store-core";
+} from "@gotpkg/server-core";
 import { createMiddleware } from "hono/factory";
 
 import type { Auth } from "../auth/auth";
@@ -55,7 +55,7 @@ const UPDATE_PREFIX = "pkgu_";
  * starting rather than leave an operation open.
  */
 export function securityMiddleware(
-    context: StoreContext,
+    context: ServerContext,
     auth: Auth,
     security: readonly SecurityRequirement[],
     operationId: string,
@@ -118,7 +118,7 @@ function presentedCredential(c: Context<ApiEnv>): Presented | null {
         }
         return { scheme: "bearer", secret };
     }
-    return /(^|;\s*)(__Secure-)?pkg-store\.session_token=/.test(c.req.header("Cookie") ?? "")
+    return /(^|;\s*)(__Secure-)?pkg-server\.session_token=/.test(c.req.header("Cookie") ?? "")
         ? { scheme: "session", secret: "" }
         : null;
 }
@@ -146,7 +146,7 @@ function refusal(accepted: ReadonlySet<string>, missing: boolean): Response {
 }
 
 async function resolveCaller(
-    context: StoreContext,
+    context: ServerContext,
     auth: Auth,
     c: Context<ApiEnv>,
     presented: Presented,

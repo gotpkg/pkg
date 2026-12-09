@@ -9,7 +9,7 @@ import { defineConfig, passthroughImageService } from "astro/config";
 import { nodePages } from "./src/integrations/node-pages";
 
 // Mise owns the task graph (`mise tasks`); this file configures Astro only. One source, four
-// builds, chosen by `STORE_WEB_BUILD`:
+// builds, chosen by `PKG_SERVER_WEB_BUILD`:
 //
 // - `workers` (the default): the Worker, through the Cloudflare adapter, into dist/.
 // - `node`: the same pages as the handler apps/server mounts, into dist/node/.
@@ -20,9 +20,9 @@ import { nodePages } from "./src/integrations/node-pages";
 const BUILDS = ["workers", "node", "e2e", "dev"] as const;
 type Build = (typeof BUILDS)[number];
 
-const build = (process.env.STORE_WEB_BUILD ?? "workers") as Build;
+const build = (process.env.PKG_SERVER_WEB_BUILD ?? "workers") as Build;
 if (!BUILDS.includes(build)) {
-    throw new Error(`STORE_WEB_BUILD must be one of ${BUILDS.join(", ")}, not ${build}.`);
+    throw new Error(`PKG_SERVER_WEB_BUILD must be one of ${BUILDS.join(", ")}, not ${build}.`);
 }
 
 const replacements: Partial<Record<Build, Record<string, string>>> = {

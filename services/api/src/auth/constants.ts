@@ -1,15 +1,15 @@
-/** Better Auth's cookie prefix: the session cookie is `__Secure-pkg-store.session_token`. */
-export const COOKIE_PREFIX = "pkg-store";
+/** Better Auth's cookie prefix: the session cookie is `__Secure-pkg-server.session_token`. */
+export const COOKIE_PREFIX = "pkg-server";
 
 /** How recent a session must be for credential changes: adding a passkey, TOTP or a password. */
 export const FRESH_SESSION_SECONDS = 10 * 60;
 
 /** The scopes a native or CLI client requests: API access, and a refresh token. */
-export const OAUTH_SCOPES = ["store", "offline_access"] as const;
+export const OAUTH_SCOPES = ["server", "offline_access"] as const;
 
 /** The preconfigured public clients. Dynamic registration is disabled. */
 export const OAUTH_CLIENTS = {
-    ios: { clientId: "pkg-ios", name: "pkg for iOS", redirectUri: "pkg-store://oauth/callback" },
+    ios: { clientId: "pkg-ios", name: "pkg for iOS", redirectUri: "pkg-server://oauth/callback" },
     cli: {
         clientId: "pkg-cli",
         name: "pkg command-line tool",
@@ -38,7 +38,7 @@ export function oauthIssuer(origin: string): string {
 }
 
 /**
- * Better Auth endpoints the store does not offer, so they neither answer nor appear in the
+ * Better Auth endpoints the server does not offer, so they neither answer nor appear in the
  * canonical OpenAPI document. Accounts are created only by accepting an invitation; email
  * addresses come from the allow list; names and images change through /api/me; there are no
  * social providers, email codes, trusted devices or backup-code sign-ins; and OAuth clients are

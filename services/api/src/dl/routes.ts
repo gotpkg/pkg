@@ -1,6 +1,6 @@
-import type { StoreContext } from "@gotpkg/store-core";
+import type { ServerContext } from "@gotpkg/server-core";
 
-import { serveDownload } from "@gotpkg/store-core";
+import { serveDownload } from "@gotpkg/server-core";
 import { Hono } from "hono";
 
 import { problemForError } from "../api/errors";
@@ -11,11 +11,11 @@ const PRIVATE = { "Cache-Control": "private, no-store" };
 /**
  * The capability routes the iOS installer fetches: `/<token>/manifest.plist` and
  * `/<token>/app.ipa`, relative to where they are mounted (`/dl`). The token in the path is the
- * only credential; store-core validates it, the member and the artifact on every request,
+ * only credential; server-core validates it, the member and the artifact on every request,
  * including HEAD and conditional ones, and answers a file or a problem, never a redirect.
  * Nothing here logs a URL.
  */
-export function createDownloads(context: StoreContext): Hono {
+export function createDownloads(context: ServerContext): Hono {
     const downloads = new Hono();
     for (const [path, file] of [
         ["/:token/manifest.plist", "manifest"],

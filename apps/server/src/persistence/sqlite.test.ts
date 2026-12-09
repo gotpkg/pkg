@@ -12,17 +12,17 @@ const items = sqliteTable("items", { id: text().primaryKey() });
 
 let directory: string;
 let migrations: string;
-let store: SqlitePersistence;
+let sqlite: SqlitePersistence;
 
 beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), "store-sqlite-"));
+    directory = await mkdtemp(join(tmpdir(), "server-sqlite-"));
     migrations = join(directory, "drizzle");
     await writeMigration("20261208000000_items", "CREATE TABLE `items` (`id` text PRIMARY KEY);");
-    store = openSqlitePersistence({ path: join(directory, "store.sqlite"), migrations });
+    sqlite = openSqlitePersistence({ path: join(directory, "server.sqlite"), migrations });
 });
 
 afterEach(async () => {
-    store.close();
+    sqlite.close();
     await rm(directory, { recursive: true, force: true });
 });
 
@@ -32,31 +32,31 @@ async function writeMigration(name: string, statements: string) {
 }
 
 async function ids(): Promise<string[]> {
-    const rows = await store.persistence.db.select().from(items).orderBy(items.id);
+    const rows = await sqlite.persistence.db.select().from(items).orderBy(items.id);
     return rows.map(row => row.id);
 }
 
 describe("openSqlitePersistence", () => {
     it("applies the migrations before use, once", async () => {
-        await store.persistence.db.insert(items).values({ id: "a" });
-        store.close();
+        await sqlite.persistence.db.insert(items).values({ id: "a" });
+        sqlite.close();
         await writeMigration(
             "20261209000000_more",
             "ALTER TABLE `items` ADD `note` text;--> statement-breakpoint\nCREATE INDEX `items_note` ON `items` (`note`);",
         );
 
-        store = openSqlitePersistence({ path: join(directory, "store.sqlite"), migrations });
+        sqlite = openSqlitePersistence({ path: join(directory, "server.sqlite"), migrations });
 
         expect(await ids()).toEqual(["a"]);
-        const columns = await store.persistence.db.all(
+        const columns = await sqlite.persistence.db.all(
             sql`SELECT name FROM pragma_table_info('items')`,
         );
         expect(columns).toEqual([{ name: "id" }, { name: "note" }]);
     });
 
     it("commits every statement of an atomic unit together", async () => {
-        const { db } = store.persistence;
-        await store.persistence.atomic([
+        const { db } = sqlite.persistence;
+        await sqlite.persistence.atomic([
             db.insert(items).values({ id: "a" }),
             db.insert(items).values({ id: "b" }),
         ]);
@@ -65,10 +65,10 @@ describe("openSqlitePersistence", () => {
     });
 
     it("rolls the whole unit back when a guard fails, keeping SQLite's constraint error", async () => {
-        const { db } = store.persistence;
+        const { db } = sqlite.persistence;
         await db.insert(items).values({ id: "taken" });
 
-        const unit = store.persistence.atomic([
+        const unit = sqlite.persistence.atomic([
             db.insert(items).values({ id: "new" }),
             db.insert(items).values({ id: "taken" }),
         ]);
@@ -78,10 +78,10 @@ describe("openSqlitePersistence", () => {
     });
 
     it("lets no other statement into a unit's transaction", async () => {
-        const { db } = store.persistence;
+        const { db } = sqlite.persistence;
         await db.insert(items).values({ id: "taken" });
 
-        const failing = store.persistence.atomic([
+        const failing = sqlite.persistence.atomic([
             db.insert(items).values({ id: "a" }),
             db.insert(items).values({ id: "taken" }),
         ]);
@@ -96,15 +96,15 @@ describe("openSqlitePersistence", () => {
     });
 
     it("refuses an empty unit", async () => {
-        await expect(store.persistence.atomic([])).rejects.toThrow(/needs a statement/);
+        await expect(sqlite.persistence.atomic([])).rejects.toThrow(/needs a statement/);
     });
 
     it("keeps committed writes in the file across reopening", async () => {
-        const { db } = store.persistence;
-        await store.persistence.atomic([db.insert(items).values({ id: "durable" })]);
-        store.close();
+        const { db } = sqlite.persistence;
+        await sqlite.persistence.atomic([db.insert(items).values({ id: "durable" })]);
+        sqlite.close();
 
-        store = openSqlitePersistence({ path: join(directory, "store.sqlite"), migrations });
+        sqlite = openSqlitePersistence({ path: join(directory, "server.sqlite"), migrations });
 
         expect(await ids()).toEqual(["durable"]);
     });

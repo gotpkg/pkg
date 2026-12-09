@@ -1,4 +1,4 @@
-import type { StoreContext } from "@gotpkg/store-core";
+import type { ServerContext } from "@gotpkg/server-core";
 
 import {
     deleteClient,
@@ -8,7 +8,7 @@ import {
     putPushSubscription,
     revokeFoundUpdateCredential,
     revokeUpdateCredentials,
-} from "@gotpkg/store-core";
+} from "@gotpkg/server-core";
 
 import type { ApiEnv } from "../env";
 import type { RouteHandlers } from "../generated/hono.gen";
@@ -26,7 +26,7 @@ type ClientOperations =
 
 /** The operations of a pkg installation, with an access token issued to pkg-ios. */
 export function clientHandlers(
-    context: StoreContext,
+    context: ServerContext,
 ): Pick<RouteHandlers<ApiEnv>, ClientOperations> {
     return {
         async deleteClient(c) {

@@ -1,4 +1,4 @@
-import type { PushDelivery, PushDeliveryResult, PushEnvironment } from "@gotpkg/store-core";
+import type { PushDelivery, PushDeliveryResult, PushEnvironment } from "@gotpkg/server-core";
 
 import { createProviderToken, type ProviderToken } from "./provider-token";
 import { postNotification } from "./request";
@@ -17,7 +17,7 @@ const ALERT_LIFETIME_SECONDS = 24 * 60 * 60;
 
 export interface ApnsSenderOptions {
     credentials: ApnsCredentials;
-    /** The pkg app's bundle ID (`STORE_PKG_BUNDLE_ID`), the only topic this sender addresses. */
+    /** The pkg app's bundle ID (`PKG_SERVER_PKG_BUNDLE_ID`): the only topic this sender uses. */
     topic: string;
     endpoints?: Record<PushEnvironment, string>;
     now?: () => number;
@@ -33,7 +33,7 @@ interface Transport {
 }
 
 /**
- * Sends store-core's new-build alerts to pkg installations over HTTP/2 with token-based
+ * Sends server-core's new-build alerts to pkg installations over HTTP/2 with token-based
  * authentication, reusing one connection per environment. Throws at creation when the signing key
  * is unusable.
  */

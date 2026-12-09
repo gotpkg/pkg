@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Paths the store serves that are not pages: never a place to send a person after sign-in. */
+/** Paths the server serves that are not pages: never a place to send a person after sign-in. */
 const NOT_PAGES = /^\/(api|dl)(\/|$)/;
 
 /**

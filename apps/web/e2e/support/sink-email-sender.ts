@@ -1,4 +1,4 @@
-import type { EmailSender } from "@gotpkg/store-core";
+import type { EmailSender } from "@gotpkg/server-core";
 
 /** Delivers each message to the end-to-end suite's mail sink instead of an email provider. */
 export function sinkEmailSender(mailboxUrl: string): EmailSender {

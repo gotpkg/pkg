@@ -35,7 +35,7 @@ pub(crate) fn render(details: &ErrorDetails) -> Value {
     optional(&mut fields, "phase", details.phase.as_ref());
     optional(&mut fields, "completed", details.completed.as_ref());
     optional(&mut fields, "changesMayRemain", details.changes_may_remain);
-    optional(&mut fields, "store", details.store.as_ref());
+    optional(&mut fields, "server", details.server.as_ref());
     optional(&mut fields, "reason", details.reason.as_ref());
     optional(&mut fields, "apps", details.apps.as_ref());
     if let Some(current) = &details.current_artifact {

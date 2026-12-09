@@ -1,4 +1,0 @@
-#!/bin/sh
-# Operator account recovery inside the store's container:
-#   docker compose exec store pkg-store-recover [--email <address>] [--dry-run]
-exec node /app/recover.js "$@"

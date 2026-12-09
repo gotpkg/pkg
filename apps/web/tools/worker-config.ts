@@ -1,10 +1,10 @@
-// Write the deploy configuration for one store deployment, production or a preview, from the
+// Write the deploy configuration for one server deployment, production or a preview, from the
 // Worker config the Cloudflare plugin generated for a build and from the environment.
 //
 // The generated config is build output, so it is data, not trusted configuration: a
 // `build.command` in it would run beside the Cloudflare token, and its routes, bindings and account
 // would decide where and with what the Worker deploys. Only its module entry, compatibility
-// settings and static assets are kept. Everything else comes from here: the store's bindings, its
+// settings and static assets are kept. Everything else comes from here: the server's bindings, its
 // secrets list and its Container, with the names of the target's own resources.
 //
 // A preview never touches production: its Worker, D1 database and R2 bucket carry a `-preview`
@@ -16,15 +16,15 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
-import { parseSender } from "@gotpkg/store-api/sender";
+import { parseSender } from "@gotpkg/server-api/sender";
 
 export type DeployEnvironment = "production" | "preview";
 
 const PUBLIC_VARIABLES = [
-    "STORE_ORIGIN",
-    "STORE_PKG_TEAM_ID",
-    "STORE_PKG_BUNDLE_ID",
-    "STORE_EMAIL_FROM",
+    "PKG_SERVER_ORIGIN",
+    "PKG_SERVER_PKG_TEAM_ID",
+    "PKG_SERVER_PKG_BUNDLE_ID",
+    "PKG_SERVER_EMAIL_FROM",
 ] as const;
 
 export type PublicVariables = Record<(typeof PUBLIC_VARIABLES)[number], string>;
@@ -40,11 +40,11 @@ export interface DeployTarget {
 }
 
 export const SECRETS = [
-    "STORE_AUTH_SECRET",
-    "STORE_ADMIN_EMAIL",
-    "STORE_APNS_KEY_ID",
-    "STORE_APNS_TEAM_ID",
-    "STORE_APNS_PRIVATE_KEY",
+    "PKG_SERVER_AUTH_SECRET",
+    "PKG_SERVER_ADMIN_EMAIL",
+    "PKG_SERVER_APNS_KEY_ID",
+    "PKG_SERVER_APNS_TEAM_ID",
+    "PKG_SERVER_APNS_PRIVATE_KEY",
 ];
 
 /** The deploy config this tool writes; the build's config contributes only its entry and assets. */
@@ -61,7 +61,7 @@ export interface WorkerDeployConfig {
     preview_urls: false;
     routes: Array<{ pattern: string; custom_domain: true }>;
     observability: { enabled: true; logs: { enabled: true; invocation_logs: false } };
-    vars: PublicVariables & { STORE_STORAGE: "r2" };
+    vars: PublicVariables & { PKG_SERVER_STORAGE: "r2" };
     secrets: { required: string[] };
     d1_databases: Array<{
         binding: "D1";
@@ -163,13 +163,15 @@ function ruleList(rules: unknown): NonNullable<WorkerDeployConfig["rules"]> {
     });
 }
 
-/** The address the Worker may send email from: STORE_EMAIL_FROM's, after checking it has one. */
+/**
+ * The address the Worker may send email from: PKG_SERVER_EMAIL_FROM's, after checking it has one.
+ */
 function senderAddress(target: DeployTarget): string {
-    const from = target.variables.STORE_EMAIL_FROM;
+    const from = target.variables.PKG_SERVER_EMAIL_FROM;
     const sender = parseSender(from);
     if (sender === null) {
         throw new Error(
-            `STORE_EMAIL_FROM must be an address or Name <address>, not ${JSON.stringify(from)}`,
+            `PKG_SERVER_EMAIL_FROM must be an address or Name <address>, not ${JSON.stringify(from)}`,
         );
     }
     return sender.address;
@@ -177,7 +179,7 @@ function senderAddress(target: DeployTarget): string {
 
 /** The origin's host, after checking it is a bare https origin the deployment may serve. */
 function originHost(target: DeployTarget, worker: string): string {
-    const origin = target.variables.STORE_ORIGIN;
+    const origin = target.variables.PKG_SERVER_ORIGIN;
     const url = URL.parse(origin);
     const bare =
         url !== null && url.protocol === "https:" && url.origin === origin.replace(/\/$/, "");
@@ -191,7 +193,7 @@ function originHost(target: DeployTarget, worker: string): string {
         }
     } else if (!bare) {
         throw new Error(
-            `STORE_ORIGIN must be an https origin without a path, not ${JSON.stringify(origin)}`,
+            `PKG_SERVER_ORIGIN must be an https origin without a path, not ${JSON.stringify(origin)}`,
         );
     }
     return url!.hostname;
@@ -214,7 +216,7 @@ export function deployConfig(generated: unknown, target: DeployTarget): WorkerDe
         preview_urls: false,
         routes: preview ? [] : [{ pattern: host, custom_domain: true }],
         observability: { enabled: true, logs: { enabled: true, invocation_logs: false } },
-        vars: { ...target.variables, STORE_STORAGE: "r2" },
+        vars: { ...target.variables, PKG_SERVER_STORAGE: "r2" },
         secrets: { required: [...SECRETS] },
         d1_databases: [
             {
@@ -236,7 +238,7 @@ export function deployConfig(generated: unknown, target: DeployTarget): WorkerDe
                     sender: {
                         dockerfile: "../../../server/Dockerfile",
                         build_context: "../../../..",
-                        build_vars: { STORE_IMAGE_ROLE: "apns-sender" },
+                        build_vars: { PKG_SERVER_IMAGE_ROLE: "apns-sender" },
                     },
                 },
             },
@@ -261,7 +263,7 @@ export function targetFromEnvironment(
     ) as PublicVariables;
     return {
         environment,
-        baseName: env.STORE_WORKER_NAME || "pkg-store",
+        baseName: env.PKG_SERVER_WORKER_NAME || "pkg-server",
         accountId,
         d1DatabaseId,
         variables,

@@ -29,7 +29,7 @@ rust = { version = "1.100.0", components = "rustfmt,clippy" }
 # The website and installer Worker share Node. pnpm matches `packageManager` in site/package.json.
 node = "26.13.1"
 pnpm = "12.21.0"
-# The store's OpenAPI compatibility check (`store:openapi:breaking`).
+# The server's OpenAPI compatibility check (`server:openapi:breaking`).
 "github:oasdiff/oasdiff" = "1.41.0"
 # Generates the pkg iOS app's Xcode project. Xcode itself is checked by `ios:xcode`.
 "aqua:tuist/tuist" = { version = "4.219.0", os = ["macos"] }
@@ -61,7 +61,7 @@ ios_sdk_runtimes_all = "21A328 21F79 22A3351 22G86 23A343 23F77 24A434 24B8117"
 
 [tasks.setup]
 description = "Idempotent first-run bootstrap: crates, every npm package and the test browsers, the Xcode workspace on macOS, this machine's Beads replica, git hooks"
-depends = ["deps", "site:e2e:install", "store:e2e:install"]
+depends = ["deps", "site:e2e:install", "server:e2e:install"]
 run = [
     # Downloads every crate Cargo.lock names, failing if the lockfile is out of date.
     "cargo fetch --locked",
@@ -81,11 +81,11 @@ run = [
 ]
 
 [tasks.check]
-description = "The single blocking gate: Rust tests and rustdoc, the website's and the store's builds and tests, browser tests on both store runtimes, generated files and API compatibility, the Apple tests on macOS, every hk check, records"
+description = "The single blocking gate: Rust tests and rustdoc, the website's and the server's builds and tests, browser tests on both server runtimes, generated files and API compatibility, the Apple tests on macOS, every hk check, records"
 alias = "c"
 # The dependencies run in parallel and the gate passes when every one of them does. Cargo holds a
 # lock on the build directory, so `test`, `doc` and Clippy (inside `hk:check`) still take turns.
-depends = ["test", "doc", "site:check", "store:check", "ios:check", "hk:check", "validate"]
+depends = ["test", "doc", "site:check", "server:check", "ios:check", "hk:check", "validate"]
 
 [tasks."hk:check"]
 description = "Every hk check over all files: whitespace, workflows, dprint, rustfmt, Clippy over every target with warnings as errors, and the website's Oxfmt, Oxlint, ESLint and type checks"
@@ -229,26 +229,26 @@ dir = "{{config_root}}/site"
 # `astro check` also generates site/.astro/types.d.ts, which site/tsconfig.json includes.
 run = ["astro check --tsconfig tsconfig.astro.json", "tsrs"]
 
-# ── The personal app store: TypeScript (packages/store-core, services/api, apps/server, apps/web) ─
+# ── The pkg server: TypeScript (packages/server-core, services/api, apps/server, apps/web) ────────
 # Members of the root pnpm workspace. Each task runs in its package and calls the package's own CLIs
 # through `pnpm exec`, so the website's copies on `_.path` never stand in for them.
 
 [tasks.deps]
-description = "Install every workspace member's npm packages (the website and the store) from pnpm-lock.yaml"
-# The only install: the website's and the store's tasks run side by side in the gate, and a second
+description = "Install every workspace member's npm packages (the website and the server) from pnpm-lock.yaml"
+# The only install: the website's and the server's tasks run side by side in the gate, and a second
 # pnpm install into the same node_modules would pull files out from under them.
 run = "pnpm install --frozen-lockfile"
 
-[tasks."store:generate"]
+[tasks."server:generate"]
 alias = "g"
 description = "Regenerate everything derived from services/api/openapi.json: the API's routes and Worker types, the canonical document, and the TypeScript, web, Rust and Swift clients"
 depends = ["deps"]
 run = [
-    { task = "store:generate:api" },
-    { task = "store:generate:clients" },
+    { task = "server:generate:api" },
+    { task = "server:generate:clients" },
 ]
 
-[tasks."store:generate:api"]
+[tasks."server:generate:api"]
 description = "Regenerate the API's routes from openapi.json, its Worker types, the canonical document and the contract suite's client"
 dir = "{{config_root}}/services/api"
 # In order: routes from openapi.json, Env types from wrangler.jsonc, then the canonical document
@@ -260,19 +260,19 @@ run = [
     "pnpm exec openapi-ts -f openapi-ts.client.config.ts",
 ]
 
-[tasks."store:generate:clients"]
+[tasks."server:generate:clients"]
 description = "Regenerate the clients other components generate from services/api/openapi.canonical.json"
 run = [
     "cd apps/web && pnpm exec openapi-ts && pnpm exec wrangler types --strict-vars false",
-    "cargo xtask store-client",
-    "{{vars.apple_tools}} openapi --input services/api/openapi.canonical.json --config packages/apple/Store/openapi-generator-config.yaml --output packages/apple/Store/Sources/StoreOpenAPI",
+    "cargo xtask server-client",
+    "{{vars.apple_tools}} openapi --input services/api/openapi.canonical.json --config packages/apple/PkgApp/openapi-generator-config.yaml --output packages/apple/PkgApp/Sources/ServerOpenAPI",
 ]
 
-[tasks."store:generate:check"]
+[tasks."server:generate:check"]
 description = "Fail when a generated route, Worker type, canonical document, client or migration differs from what is committed"
 depends = ["deps"]
 dir = "{{config_root}}/services/api"
-# drizzle/ is stale when its migrations disagree (`drizzle-kit check`), or when store-core's schema
+# drizzle/ is stale when its migrations disagree (`drizzle-kit check`), or when server-core's schema
 # has a change no migration holds yet: a generate into a copy then writes one.
 run = '''
 fresh="$(mktemp -d)"
@@ -282,7 +282,7 @@ node tools/export-openapi.ts "$fresh/openapi.canonical.json"
 pnpm exec openapi-ts --silent -f openapi-ts.client.config.ts --input "$fresh/openapi.canonical.json" --output "$fresh/client"
 (cd ../../apps/web && pnpm exec openapi-ts --silent --input "$fresh/openapi.canonical.json" --output "$fresh/web")
 cp -R drizzle "$fresh/drizzle"
-pnpm exec drizzle-kit generate --dialect sqlite --schema ../../packages/store-core/src/db/index.ts --out "$fresh/drizzle" --name unmigrated >/dev/null
+pnpm exec drizzle-kit generate --dialect sqlite --schema ../../packages/server-core/src/db/index.ts --out "$fresh/drizzle" --name unmigrated >/dev/null
 stale=""
 diff -r "$fresh/server" src/api/generated >/dev/null || stale="$stale services/api/src/api/generated/"
 diff "$fresh/openapi.canonical.json" openapi.canonical.json >/dev/null || stale="$stale services/api/openapi.canonical.json"
@@ -292,28 +292,28 @@ pnpm exec wrangler types --check >/dev/null 2>&1 || stale="$stale services/api/w
 (cd ../../apps/web && pnpm exec wrangler types --strict-vars false --check >/dev/null 2>&1) || stale="$stale apps/web/worker-configuration.d.ts"
 diff -r "$fresh/drizzle" drizzle >/dev/null || stale="$stale services/api/drizzle/"
 pnpm exec drizzle-kit check >/dev/null || stale="$stale services/api/drizzle/"
-(cd ../.. && cargo xtask store-client --check >/dev/null 2>&1) || stale="$stale crates/pkg-core/src/store/api.rs"
+(cd ../.. && cargo xtask server-client --check >/dev/null 2>&1) || stale="$stale crates/pkg-core/src/server/api.rs"
 if [ -n "$stale" ]; then
-    echo "store:generate:check: stale:$stale. Run mise run store:generate (or store:db:generate) and commit the result." >&2
+    echo "server:generate:check: stale:$stale. Run mise run server:generate (or server:db:generate) and commit the result." >&2
     exit 1
 fi
 '''
 
-[tasks."store:db:generate"]
-description = "Write the next migration for changes to store-core's Drizzle schema into services/api/drizzle/"
+[tasks."server:db:generate"]
+description = "Write the next migration for changes to server-core's Drizzle schema into services/api/drizzle/"
 usage = 'arg "<name>" help="What the migration does, in snake_case, such as add_tags"'
 dir = "{{config_root}}/services/api"
 run = 'pnpm exec drizzle-kit generate --name "$usage_name"'
 
-[tasks."store:auth:schema"]
-description = "Regenerate Better Auth's Drizzle schema into packages/store-core/src/db/auth-schema.ts after changing a Better Auth plugin"
+[tasks."server:auth:schema"]
+description = "Regenerate Better Auth's Drizzle schema into packages/server-core/src/db/auth-schema.ts after changing a Better Auth plugin"
 dir = "{{config_root}}/services/api"
 run = [
-    "pnpm exec auth generate --config tools/auth-schema.config.ts --output ../../packages/store-core/src/db/auth-schema.ts --yes",
-    "node tools/auth-schema.ts ../../packages/store-core/src/db/auth-schema.ts",
+    "pnpm exec auth generate --config tools/auth-schema.config.ts --output ../../packages/server-core/src/db/auth-schema.ts --yes",
+    "node tools/auth-schema.ts ../../packages/server-core/src/db/auth-schema.ts",
 ]
 
-[tasks."store:openapi:breaking"]
+[tasks."server:openapi:breaking"]
 description = "Fail when services/api/openapi.canonical.json would break a client of the given commit's (default origin/main)"
 usage = 'arg "[base]" help="The commit to compare against" default="origin/main"'
 # Installed pkg clients and SDK apps outlive server upgrades, so the API never breaks on the wire
@@ -324,153 +324,153 @@ run = '''
 before="$(mktemp)"
 trap 'rm -f "$before"' EXIT
 if ! git show "$usage_base:./openapi.canonical.json" > "$before" 2>/dev/null; then
-    echo "store:openapi:breaking: $usage_base has no services/api/openapi.canonical.json; nothing to compare."
+    echo "server:openapi:breaking: $usage_base has no services/api/openapi.canonical.json; nothing to compare."
     exit 0
 fi
 oasdiff changelog "$before" openapi.canonical.json --flatten-allof --stability-level draft
 oasdiff breaking "$before" openapi.canonical.json --fail-on WARN --flatten-allof --stability-level draft --severity-levels oasdiff-levels.txt
 '''
 
-[tasks."store:check"]
-description = "The store's part of the gate: every store test, generated files, API compatibility with origin/main, the Workers build, and Playwright on both runtimes"
+[tasks."server:check"]
+description = "The server's part of the gate: every server test, generated files, API compatibility with origin/main, the Workers build, and Playwright on both runtimes"
 depends = [
-    "store:test",
-    "store:generate:check",
-    "store:openapi:breaking",
-    "store:build:workers",
-    "store:e2e",
+    "server:test",
+    "server:generate:check",
+    "server:openapi:breaking",
+    "server:build:workers",
+    "server:e2e",
 ]
 
-[tasks."store:test"]
-description = "Every store test: the core, the API's contract suite in workerd, the Node server's suite (SQLite, filesystem, S3) and the web app's unit tests"
-depends = ["store:test:core", "store:test:api", "store:test:server", "store:test:web"]
+[tasks."server:test"]
+description = "Every server test: the core, the API's contract suite in workerd, the Node server's suite (SQLite, filesystem, S3) and the web app's unit tests"
+depends = ["server:test:core", "server:test:api", "server:test:server", "server:test:web"]
 
-[tasks."store:test:core"]
-description = "Test store-core's domain rules on Node"
+[tasks."server:test:core"]
+description = "Test server-core's domain rules on Node"
 depends = ["deps"]
-dir = "{{config_root}}/packages/store-core"
+dir = "{{config_root}}/packages/server-core"
 run = "pnpm exec vitest run"
 
-[tasks."store:test:api"]
+[tasks."server:test:api"]
 description = "Run the API's contract suite in workerd against local D1 and R2, and its tools on Node"
 depends = ["deps"]
 dir = "{{config_root}}/services/api"
 run = "pnpm exec vitest run"
 
-[tasks."store:test:server"]
+[tasks."server:test:server"]
 description = "Run the Node server's tests and the API's contract suite on SQLite with filesystem storage, and on S3 against RustFS in Docker"
 depends = ["deps"]
 dir = "{{config_root}}/apps/server"
 run = "pnpm exec vitest run"
 
-[tasks."store:typecheck"]
-description = "Type-check the store's TypeScript packages with tsrs, and the website's .astro files with astro check"
+[tasks."server:typecheck"]
+description = "Type-check the server's TypeScript packages with tsrs, and the website's .astro files with astro check"
 depends = ["deps"]
 run = [
-    "cd packages/store-core && pnpm exec tsrs -p tsconfig.json && pnpm exec tsrs -p tsconfig.test.json",
+    "cd packages/server-core && pnpm exec tsrs -p tsconfig.json && pnpm exec tsrs -p tsconfig.test.json",
     "cd services/api && pnpm exec tsrs -p tsconfig.json",
     "cd apps/server && pnpm exec tsrs -p tsconfig.json",
     # `astro check` also generates apps/web/.astro/types.d.ts, which the tsconfigs include.
     "cd apps/web && pnpm exec astro check --tsconfig tsconfig.astro.json && pnpm exec tsrs -p tsconfig.json && pnpm exec tsrs -p tsconfig.worker.json && pnpm exec tsrs -p tsconfig.node.json",
 ]
 
-[tasks."store:test:web"]
+[tasks."server:test:web"]
 description = "Run the website's unit tests"
 depends = ["deps"]
 dir = "{{config_root}}/apps/web"
 run = "pnpm exec vitest run"
 
-[tasks."store:e2e"]
+[tasks."server:e2e"]
 description = "Run Playwright against the built website on both runtimes: workerd with local D1 and R2, and the Node server with SQLite and a directory"
-depends = ["store:build:node", "store:e2e:install"]
+depends = ["server:build:node", "server:e2e:install"]
 dir = "{{config_root}}/apps/web"
 run = "pnpm exec playwright test"
 
-[tasks."store:e2e:install"]
+[tasks."server:e2e:install"]
 description = "Install the Chromium the web app's Playwright suite drives"
 depends = ["deps"]
 dir = "{{config_root}}/apps/web"
 run = "pnpm exec playwright install chromium"
 
-[tasks."store:build:workers"]
+[tasks."server:build:workers"]
 description = "Build the Workers deployment: pages, API, downloads, the scheduled drain and the APNs Container class, into apps/web/dist/"
 depends = ["deps"]
 dir = "{{config_root}}/apps/web"
 run = "pnpm exec astro build"
 
-[tasks."store:build:node"]
+[tasks."server:build:node"]
 description = "Build the Node deployment: the website's Node build, then the server bundle into apps/server/dist/"
 depends = ["deps"]
 run = [
-    "cd apps/web && STORE_WEB_BUILD=node pnpm exec astro build",
+    "cd apps/web && PKG_SERVER_WEB_BUILD=node pnpm exec astro build",
     "pnpm --dir apps/server exec rolldown --config rolldown.config.ts",
 ]
 
-[tasks."store:dev"]
-description = "Serve the store in workerd with live reload and a local D1 database and R2 bucket, at http://localhost:8790 (mail is printed to the terminal)"
+[tasks."server:dev"]
+description = "Run the server in workerd with live reload and a local D1 database and R2 bucket, at http://localhost:8790 (mail is printed to the terminal)"
 depends = ["deps"]
 dir = "{{config_root}}/apps/web"
 # Development values only; a localhost origin needs no email provider.
-env = { STORE_ORIGIN = "http://localhost:8790", STORE_PKG_TEAM_ID = "ABCDE12345", STORE_PKG_BUNDLE_ID = "dev.gotpkg.store", STORE_AUTH_SECRET = "local-development-secret-not-a-secret-0123", STORE_ADMIN_EMAIL = "admin@example.com" }
+env = { PKG_SERVER_ORIGIN = "http://localhost:8790", PKG_SERVER_PKG_TEAM_ID = "ABCDE12345", PKG_SERVER_PKG_BUNDLE_ID = "dev.gotpkg.pkg", PKG_SERVER_AUTH_SECRET = "local-development-secret-not-a-secret-0123", PKG_SERVER_ADMIN_EMAIL = "admin@example.com" }
 run = [
-    "pnpm exec wrangler d1 migrations apply pkg-store --local",
-    "STORE_WEB_BUILD=dev pnpm exec astro dev --port 8790 --ignore-lock",
+    "pnpm exec wrangler d1 migrations apply pkg-server --local",
+    "PKG_SERVER_WEB_BUILD=dev pnpm exec astro dev --port 8790 --ignore-lock",
 ]
 
-[tasks."store:dev:node"]
-description = "Build and run the Node deployment at http://localhost:8791 with SQLite and artifacts in .store-dev/ (mail is printed to the terminal)"
-depends = ["store:build:node"]
-env = { STORE_ORIGIN = "http://localhost:8791", PORT = "8791", STORE_DATA_DIR = "{{config_root}}/.store-dev", STORE_STORAGE = "filesystem", STORE_PKG_TEAM_ID = "ABCDE12345", STORE_PKG_BUNDLE_ID = "dev.gotpkg.store", STORE_AUTH_SECRET = "local-development-secret-not-a-secret-0123", STORE_ADMIN_EMAIL = "admin@example.com" }
-run = "node apps/server/dist/store/main.js"
+[tasks."server:dev:node"]
+description = "Build and run the Node deployment at http://localhost:8791 with SQLite and artifacts in .server-dev/ (mail is printed to the terminal)"
+depends = ["server:build:node"]
+env = { PKG_SERVER_ORIGIN = "http://localhost:8791", PORT = "8791", PKG_SERVER_DATA_DIR = "{{config_root}}/.server-dev", PKG_SERVER_STORAGE = "filesystem", PKG_SERVER_PKG_TEAM_ID = "ABCDE12345", PKG_SERVER_PKG_BUNDLE_ID = "dev.gotpkg.pkg", PKG_SERVER_AUTH_SECRET = "local-development-secret-not-a-secret-0123", PKG_SERVER_ADMIN_EMAIL = "admin@example.com" }
+run = "node apps/server/dist/server/main.js"
 
-[tasks."store:deploy:check"]
-description = "Validate the production Worker upload, its resources and secrets list without deploying (needs the public STORE_* variables and CLOUDFLARE_ACCOUNT_ID)"
-depends = ["store:build:workers"]
+[tasks."server:deploy:check"]
+description = "Validate the production Worker upload, its resources and secrets list without deploying (needs the public PKG_SERVER_* variables and CLOUDFLARE_ACCOUNT_ID)"
+depends = ["server:build:workers"]
 dir = "{{config_root}}/apps/web"
-run = "varlock run --path ../.. --filter 'CLOUDFLARE_ACCOUNT_ID,STORE_*' -- node tools/deploy.ts --environment production --dry-run"
+run = "varlock run --path ../.. --filter 'CLOUDFLARE_ACCOUNT_ID,PKG_SERVER_*' -- node tools/deploy.ts --environment production --dry-run"
 
-[tasks."store:deploy:preview"]
-description = "Deploy the built store to its isolated preview: its own D1 database, R2 bucket and workers.dev origin"
-depends = ["store:build:workers"]
+[tasks."server:deploy:preview"]
+description = "Deploy the built server to its isolated preview: its own D1 database, R2 bucket and workers.dev origin"
+depends = ["server:build:workers"]
 dir = "{{config_root}}/apps/web"
-confirm = "Deploy the store preview?"
-run = "varlock run --path ../.. --filter 'CLOUDFLARE_*,STORE_*' -- node tools/deploy.ts --environment preview"
+confirm = "Deploy the server preview?"
+run = "varlock run --path ../.. --filter 'CLOUDFLARE_*,PKG_SERVER_*' -- node tools/deploy.ts --environment preview"
 
-[tasks."store:deploy"]
-description = "Migrate the production D1 database, then deploy the store Worker, its secrets and APNs Container, and check its origin"
-depends = ["store:build:workers"]
+[tasks."server:deploy"]
+description = "Migrate the production D1 database, then deploy the server Worker, its secrets and APNs Container, and check its origin"
+depends = ["server:build:workers"]
 dir = "{{config_root}}/apps/web"
-confirm = "Deploy the store to production?"
-run = "varlock run --path ../.. --filter 'CLOUDFLARE_*,STORE_*' -- node tools/deploy.ts --environment production"
+confirm = "Deploy the server to production?"
+run = "varlock run --path ../.. --filter 'CLOUDFLARE_*,PKG_SERVER_*' -- node tools/deploy.ts --environment production"
 
-[tasks."store:recover"]
-description = "Operator recovery for the production Workers store: revoke an account's credentials and email it a sign-in link (`-- [--email <address>] [--dry-run]`)"
+[tasks."server:recover"]
+description = "Operator recovery for the production Workers server: revoke an account's credentials and email it a sign-in link (`-- [--email <address>] [--dry-run]`)"
 dir = "{{config_root}}/services/api"
-confirm = "Recover an account on the production store?"
-run = "varlock run --path ../.. --filter 'CLOUDFLARE_*,STORE_*' -- node tools/recover-account.ts --environment production"
+confirm = "Recover an account on the production server?"
+run = "varlock run --path ../.. --filter 'CLOUDFLARE_*,PKG_SERVER_*' -- node tools/recover-account.ts --environment production"
 
-[tasks."store:recover:preview"]
-description = "Operator recovery for the Workers store's preview: its own D1 database and R2 bucket (`-- [--email <address>] [--dry-run]`)"
+[tasks."server:recover:preview"]
+description = "Operator recovery for the Workers server's preview: its own D1 database and R2 bucket (`-- [--email <address>] [--dry-run]`)"
 dir = "{{config_root}}/services/api"
-confirm = "Recover an account on the store preview?"
-run = "varlock run --path ../.. --filter 'CLOUDFLARE_*,STORE_*' -- node tools/recover-account.ts --environment preview"
+confirm = "Recover an account on the server preview?"
+run = "varlock run --path ../.. --filter 'CLOUDFLARE_*,PKG_SERVER_*' -- node tools/recover-account.ts --environment preview"
 
-[tasks."store:image"]
-description = "Build the store's Docker image and the Cloudflare Container's APNs sender image for this machine: `mise run store:image -- <tag>`"
+[tasks."server:image"]
+description = "Build the server's Docker image and the Cloudflare Container's APNs sender image for this machine: `mise run server:image -- <tag>`"
 usage = 'arg "[tag]" help="The image tag" default="dev"'
 run = [
-    'docker build -f apps/server/Dockerfile --target store -t "ghcr.io/gotpkg/pkg-store:$usage_tag" .',
-    'docker build -f apps/server/Dockerfile --target apns-sender -t "ghcr.io/gotpkg/pkg-store-apns:$usage_tag" .',
+    'docker build -f apps/server/Dockerfile --target server -t "ghcr.io/gotpkg/pkg-server:$usage_tag" .',
+    'docker build -f apps/server/Dockerfile --target apns-sender -t "ghcr.io/gotpkg/pkg-server-apns:$usage_tag" .',
 ]
 
-# ── The personal app store: Apple (apps/apple, packages/apple) ──────────────
+# ── pkg for iOS (apps/apple, packages/apple) ─────────────────────────────────
 # Xcode 27.2 comes from the machine's mise configuration (the mise-xcode plugin) or
 # /Applications/Xcode_27.2.app; `ios:xcode` refuses any other build. Every simulator test runs on
 # an exact iOS runtime build: `apple-tools simulator --runtime-build <build>` creates or boots a
 # simulator on that build and refuses one whose runtime reports any other.
 
 [tasks."ios:check"]
-description = "The Apple part of the gate, on macOS: the SDK, Store package and app tests on their pinned simulators, the tools' tests, unsigned device builds and the generated Swift client"
+description = "The Apple part of the gate, on macOS: the SDK, PkgApp package and app tests on their pinned simulators, the tools' tests, unsigned device builds and the generated Swift client"
 # Elsewhere, such as CI's Linux job, it says so and passes: no CI job runs the Apple checks yet.
 run = '''
 if [ "$(uname)" != Darwin ]; then
@@ -481,13 +481,13 @@ mise run ios:test && mise run ios:build && mise run ios:openapi:check
 '''
 
 [tasks."ios:openapi:check"]
-description = "Fail when the Swift client in packages/apple/Store/Sources/StoreOpenAPI differs from a fresh generation from the canonical document"
+description = "Fail when the Swift client in packages/apple/PkgApp/Sources/ServerOpenAPI differs from a fresh generation from the canonical document"
 run = '''
 fresh="$(mktemp -d)"
 trap 'rm -rf "$fresh"' EXIT
-{{vars.apple_tools}} openapi --input services/api/openapi.canonical.json --config packages/apple/Store/openapi-generator-config.yaml --output "$fresh"
-diff -r "$fresh" packages/apple/Store/Sources/StoreOpenAPI >/dev/null || {
-    echo "ios:openapi:check: packages/apple/Store/Sources/StoreOpenAPI is stale. Run mise run store:generate and commit the result." >&2
+{{vars.apple_tools}} openapi --input services/api/openapi.canonical.json --config packages/apple/PkgApp/openapi-generator-config.yaml --output "$fresh"
+diff -r "$fresh" packages/apple/PkgApp/Sources/ServerOpenAPI >/dev/null || {
+    echo "ios:openapi:check: packages/apple/PkgApp/Sources/ServerOpenAPI is stale. Run mise run server:generate and commit the result." >&2
     exit 1
 }
 '''
@@ -510,7 +510,7 @@ depends = ["ios:xcode"]
 run = "tuist generate --no-open --path apps/apple"
 
 [tasks."ios:test"]
-description = "Every Apple test: the SDK, the Store package and the app on their pinned simulators, and the tools"
+description = "Every Apple test: the SDK, the PkgApp package and the app on their pinned simulators, and the tools"
 depends = ["ios:test:sdk", "ios:test:app", "ios:test:tools"]
 
 [tasks."ios:test:sdk"]
@@ -538,13 +538,13 @@ fi
 '''
 
 [tasks."ios:test:app"]
-description = "Run the Store package's and the pkg app's tests on the iOS 27.0 and newest pinned 27.x simulators"
+description = "Run the PkgApp package's and the pkg app's tests on the iOS 27.0 and newest pinned 27.x simulators"
 depends = ["ios:generate"]
 wait_for = ["ios:test:sdk"]
 run = '''
 for build in {{vars.ios_app_runtimes}}; do
     udid="$({{vars.apple_tools}} simulator --runtime-build "$build")"
-    (cd packages/apple/Store && xcodebuild test -quiet -scheme Store-Package -destination "id=$udid" -derivedDataPath ../../../.derived-data/store)
+    (cd packages/apple/PkgApp && xcodebuild test -quiet -scheme PkgApp-Package -destination "id=$udid" -derivedDataPath ../../../.derived-data/pkg-app)
     xcodebuild test -quiet -workspace apps/apple/Pkg.xcworkspace -scheme Pkg -destination "id=$udid" -derivedDataPath .derived-data/app
 done
 '''

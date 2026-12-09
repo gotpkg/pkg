@@ -7,7 +7,7 @@ import { apnsSenderSecret } from "./apns-sender-secret";
  * The private APNs sender: apps/server's Node sender in a Cloudflare Container that this Durable
  * Object starts and reaches through the Durable Object Container API (`durable_object`
  * scheduling). It accepts deliveries for the configured pkg app alone, from a caller holding the
- * secret derived from the store's auth secret.
+ * secret derived from the server's auth secret.
  */
 export class ApnsSender extends DurableObject<Env> {
     readonly #proxy: ReturnType<typeof createSenderProxy>;
@@ -27,11 +27,11 @@ export class ApnsSender extends DurableObject<Env> {
         this.#proxy = createSenderProxy(container, async () => ({
             image: container.images.sender!,
             env: {
-                STORE_APNS_KEY_ID: env.STORE_APNS_KEY_ID,
-                STORE_APNS_TEAM_ID: env.STORE_APNS_TEAM_ID,
-                STORE_APNS_PRIVATE_KEY: env.STORE_APNS_PRIVATE_KEY,
-                STORE_PKG_BUNDLE_ID: env.STORE_PKG_BUNDLE_ID,
-                STORE_APNS_SENDER_SECRET: await apnsSenderSecret(env.STORE_AUTH_SECRET),
+                PKG_SERVER_APNS_KEY_ID: env.PKG_SERVER_APNS_KEY_ID,
+                PKG_SERVER_APNS_TEAM_ID: env.PKG_SERVER_APNS_TEAM_ID,
+                PKG_SERVER_APNS_PRIVATE_KEY: env.PKG_SERVER_APNS_PRIVATE_KEY,
+                PKG_SERVER_PKG_BUNDLE_ID: env.PKG_SERVER_PKG_BUNDLE_ID,
+                PKG_SERVER_APNS_SENDER_SECRET: await apnsSenderSecret(env.PKG_SERVER_AUTH_SECRET),
             },
         }));
     }

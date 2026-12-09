@@ -1,4 +1,4 @@
-import type { NotificationDelivery } from "@gotpkg/store-core";
+import type { NotificationDelivery } from "@gotpkg/server-core";
 
 /** Token-based provider authentication: an APNs signing key (.p8) of the pkg app's team. */
 export interface ApnsCredentials {
@@ -17,7 +17,7 @@ export type ApnsVerdict =
     | { outcome: "accepted" }
     | { outcome: "retryable" | "token-invalid" | "permanent"; reason: string };
 
-/** Store-core's notification delivery over APNs, plus the connections it keeps open. */
+/** Server-core's notification delivery over APNs, plus the connections it keeps open. */
 export interface ApnsSender extends NotificationDelivery {
     /** Closes the reused connections after their in-flight requests finish. */
     close(): Promise<void>;

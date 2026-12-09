@@ -1,7 +1,7 @@
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
-// The API's tests run in workerd, the runtime the store ships in on Workers, against local D1 and
+// The API's tests run in workerd, the runtime the server ships in on Workers, against local D1 and
 // R2 bindings (wrangler.jsonc). Each test file gets its own D1 database, which
 // src/testing/setup.ts migrates with the SQL files Wrangler applies in production. The tools run
 // on Node, as mise runs them.

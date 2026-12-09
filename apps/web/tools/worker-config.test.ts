@@ -7,26 +7,26 @@ import { deployConfig, resourceNames, type DeployTarget } from "./worker-config"
 // Shaped like the dist/server/wrangler.json the Cloudflare plugin generates from wrangler.jsonc.
 const generated = {
     configPath: "/home/runner/work/pkg/pkg/apps/web/wrangler.jsonc",
-    name: "pkg-store",
+    name: "pkg-server",
     main: "entry.mjs",
     compatibility_date: "2026-11-01",
     compatibility_flags: ["nodejs_compat"],
     no_bundle: true,
     rules: [{ type: "ESModule", globs: ["**/*.js", "**/*.mjs"] }],
     assets: { binding: "ASSETS", directory: "../client" },
-    vars: { STORE_ORIGIN: "", STORE_PKG_TEAM_ID: "" },
+    vars: { PKG_SERVER_ORIGIN: "", PKG_SERVER_PKG_TEAM_ID: "" },
 };
 
 const production: DeployTarget = {
     environment: "production",
-    baseName: "pkg-store",
+    baseName: "pkg-server",
     accountId: "0123456789abcdef0123456789abcdef",
     d1DatabaseId: "11111111-1111-1111-1111-111111111111",
     variables: {
-        STORE_ORIGIN: "https://store.example.com",
-        STORE_PKG_TEAM_ID: "ABCDE12345",
-        STORE_PKG_BUNDLE_ID: "com.example.pkg",
-        STORE_EMAIL_FROM: "Example Store <store@example.com>",
+        PKG_SERVER_ORIGIN: "https://pkg.example.com",
+        PKG_SERVER_PKG_TEAM_ID: "ABCDE12345",
+        PKG_SERVER_PKG_BUNDLE_ID: "com.example.pkg",
+        PKG_SERVER_EMAIL_FROM: "Example Apps <pkg@example.com>",
     },
 };
 
@@ -36,21 +36,21 @@ const preview: DeployTarget = {
     d1DatabaseId: "22222222-2222-2222-2222-222222222222",
     variables: {
         ...production.variables,
-        STORE_ORIGIN: "https://pkg-store-preview.example-account.workers.dev",
+        PKG_SERVER_ORIGIN: "https://pkg-server-preview.example-account.workers.dev",
     },
 };
 
 describe("resourceNames", () => {
     test("names a preview's Worker, database and bucket apart from production's", () => {
-        expect(resourceNames("production", "pkg-store")).toEqual({
-            worker: "pkg-store",
-            database: "pkg-store",
-            bucket: "pkg-store",
+        expect(resourceNames("production", "pkg-server")).toEqual({
+            worker: "pkg-server",
+            database: "pkg-server",
+            bucket: "pkg-server",
         });
-        expect(resourceNames("preview", "pkg-store")).toEqual({
-            worker: "pkg-store-preview",
-            database: "pkg-store-preview",
-            bucket: "pkg-store-preview",
+        expect(resourceNames("preview", "pkg-server")).toEqual({
+            worker: "pkg-server-preview",
+            database: "pkg-server-preview",
+            bucket: "pkg-server-preview",
         });
     });
 });
@@ -60,7 +60,7 @@ describe("deployConfig", () => {
         const config = deployConfig(generated, production);
 
         expect(config).toMatchObject({
-            name: "pkg-store",
+            name: "pkg-server",
             account_id: production.accountId,
             main: "entry.mjs",
             compatibility_date: "2026-11-01",
@@ -70,18 +70,18 @@ describe("deployConfig", () => {
             assets: { binding: "ASSETS", directory: "../client" },
             workers_dev: false,
             preview_urls: false,
-            routes: [{ pattern: "store.example.com", custom_domain: true }],
+            routes: [{ pattern: "pkg.example.com", custom_domain: true }],
             d1_databases: [
                 {
                     binding: "D1",
-                    database_name: "pkg-store",
+                    database_name: "pkg-server",
                     database_id: production.d1DatabaseId,
                     migrations_dir: "../../../../services/api/drizzle",
                 },
             ],
-            r2_buckets: [{ binding: "R2", bucket_name: "pkg-store" }],
-            send_email: [{ name: "EMAIL", allowed_sender_addresses: ["store@example.com"] }],
-            vars: { ...production.variables, STORE_STORAGE: "r2" },
+            r2_buckets: [{ binding: "R2", bucket_name: "pkg-server" }],
+            send_email: [{ name: "EMAIL", allowed_sender_addresses: ["pkg@example.com"] }],
+            vars: { ...production.variables, PKG_SERVER_STORAGE: "r2" },
             triggers: { crons: ["* * * * *"] },
             durable_objects: { bindings: [{ name: "APNS_SENDER", class_name: "ApnsSender" }] },
             observability: { logs: { invocation_logs: false } },
@@ -96,71 +96,71 @@ describe("deployConfig", () => {
                     sender: {
                         dockerfile: "../../../server/Dockerfile",
                         build_context: "../../../..",
-                        build_vars: { STORE_IMAGE_ROLE: "apns-sender" },
+                        build_vars: { PKG_SERVER_IMAGE_ROLE: "apns-sender" },
                     },
                 },
             },
         ]);
         expect(config.secrets.required).toEqual([
-            "STORE_AUTH_SECRET",
-            "STORE_ADMIN_EMAIL",
-            "STORE_APNS_KEY_ID",
-            "STORE_APNS_TEAM_ID",
-            "STORE_APNS_PRIVATE_KEY",
+            "PKG_SERVER_AUTH_SECRET",
+            "PKG_SERVER_ADMIN_EMAIL",
+            "PKG_SERVER_APNS_KEY_ID",
+            "PKG_SERVER_APNS_TEAM_ID",
+            "PKG_SERVER_APNS_PRIVATE_KEY",
         ]);
     });
 
     test("serves a preview only on its own workers.dev host, with its own resources", () => {
         const config = deployConfig(generated, preview);
 
-        expect(config.name).toBe("pkg-store-preview");
+        expect(config.name).toBe("pkg-server-preview");
         expect(config.workers_dev).toBe(true);
         expect(config.routes).toEqual([]);
         expect(config.d1_databases[0]).toMatchObject({
-            database_name: "pkg-store-preview",
+            database_name: "pkg-server-preview",
             database_id: preview.d1DatabaseId,
         });
-        expect(config.r2_buckets[0]!.bucket_name).toBe("pkg-store-preview");
+        expect(config.r2_buckets[0]!.bucket_name).toBe("pkg-server-preview");
         expect(config.send_email).toEqual([
-            { name: "EMAIL", allowed_sender_addresses: ["store@example.com"] },
+            { name: "EMAIL", allowed_sender_addresses: ["pkg@example.com"] },
         ]);
     });
 
-    test("lets the Worker send email only from STORE_EMAIL_FROM's address", () => {
+    test("lets the Worker send email only from PKG_SERVER_EMAIL_FROM's address", () => {
         const sender = (from: string) =>
             deployConfig(generated, {
                 ...production,
-                variables: { ...production.variables, STORE_EMAIL_FROM: from },
+                variables: { ...production.variables, PKG_SERVER_EMAIL_FROM: from },
             }).send_email;
 
-        expect(sender("store@example.com")).toEqual([
-            { name: "EMAIL", allowed_sender_addresses: ["store@example.com"] },
+        expect(sender("pkg@example.com")).toEqual([
+            { name: "EMAIL", allowed_sender_addresses: ["pkg@example.com"] },
         ]);
-        expect(sender(`"Mark's Apps" <Store@Example.com>`)).toEqual([
-            { name: "EMAIL", allowed_sender_addresses: ["Store@Example.com"] },
+        expect(sender(`"Mark's Apps" <Pkg@Example.com>`)).toEqual([
+            { name: "EMAIL", allowed_sender_addresses: ["Pkg@Example.com"] },
         ]);
         for (const from of [
-            "Example Store",
-            "Example Store <store>",
-            "store@",
+            "Example Apps",
+            "Example Apps <pkg>",
+            "pkg@",
             "<>",
             "a b@example.com",
         ]) {
-            expect(() => sender(from), from).toThrow(/STORE_EMAIL_FROM/);
+            expect(() => sender(from), from).toThrow(/PKG_SERVER_EMAIL_FROM/);
         }
     });
 
     test("refuses a preview origin that could claim another host", () => {
         for (const origin of [
-            "https://store.example.com",
-            "https://pkg-store.example-account.workers.dev",
-            "http://pkg-store-preview.example-account.workers.dev",
+            "https://pkg.example.com",
+            "https://pkg-server.example-account.workers.dev",
+            "http://pkg-server-preview.example-account.workers.dev",
         ]) {
             expect(
                 () =>
                     deployConfig(generated, {
                         ...preview,
-                        variables: { ...preview.variables, STORE_ORIGIN: origin },
+                        variables: { ...preview.variables, PKG_SERVER_ORIGIN: origin },
                     }),
                 origin,
             ).toThrow(/preview origin/);
@@ -168,15 +168,15 @@ describe("deployConfig", () => {
     });
 
     test("refuses a production origin that is not https or carries a path", () => {
-        for (const origin of ["http://store.example.com", "https://store.example.com/store"]) {
+        for (const origin of ["http://pkg.example.com", "https://pkg.example.com/pkg"]) {
             expect(
                 () =>
                     deployConfig(generated, {
                         ...production,
-                        variables: { ...production.variables, STORE_ORIGIN: origin },
+                        variables: { ...production.variables, PKG_SERVER_ORIGIN: origin },
                     }),
                 origin,
-            ).toThrow(/STORE_ORIGIN/);
+            ).toThrow(/PKG_SERVER_ORIGIN/);
         }
     });
 
@@ -195,7 +195,7 @@ describe("deployConfig", () => {
         expect(config).not.toHaveProperty("build");
         expect(config).not.toHaveProperty("kv_namespaces");
         expect(config.account_id).toBe(production.accountId);
-        expect(config.routes).toEqual([{ pattern: "store.example.com", custom_domain: true }]);
+        expect(config.routes).toEqual([{ pattern: "pkg.example.com", custom_domain: true }]);
         expect(config.vars).not.toHaveProperty("SECRET");
     });
 
@@ -212,9 +212,13 @@ describe("deployConfig", () => {
         expect(() =>
             deployConfig(generated, {
                 ...production,
-                variables: { ...production.variables, STORE_PKG_TEAM_ID: "", STORE_EMAIL_FROM: "" },
+                variables: {
+                    ...production.variables,
+                    PKG_SERVER_PKG_TEAM_ID: "",
+                    PKG_SERVER_EMAIL_FROM: "",
+                },
             }),
-        ).toThrow(/STORE_PKG_TEAM_ID, STORE_EMAIL_FROM/);
+        ).toThrow(/PKG_SERVER_PKG_TEAM_ID, PKG_SERVER_EMAIL_FROM/);
     });
 });
 

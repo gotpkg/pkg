@@ -10,19 +10,19 @@ use serde_json::{Value, json};
 pub enum ErrorCode {
     /// Input is missing or malformed.
     InvalidArgument,
-    /// A named package, tap, command, document, store app, or member does not exist.
+    /// A named package, tap, command, document, or app or member on a pkg server does not exist.
     NotFound,
     /// The machine or the config is not in a state the command can work with.
     PreconditionFailed,
-    /// A package catalog or a store could not be reached; retrying can succeed.
+    /// A package catalog or a pkg server could not be reached; retrying can succeed.
     Unavailable,
     /// mise ran and reported a failure.
     MiseFailed,
-    /// The store needs a login, or no longer accepts the saved one.
+    /// The pkg server needs a login, or no longer accepts the saved one.
     Unauthenticated,
-    /// The store's account or automation credential may not do this.
+    /// The pkg server's account or automation credential may not do this.
     PermissionDenied,
-    /// The store's state contradicts the request.
+    /// The pkg server's state contradicts the request.
     Conflict,
     /// A tool pkg runs to build or verify an app failed.
     BuildFailed,
@@ -85,34 +85,34 @@ impl ErrorCode {
                 "Input is missing or malformed; `details` names the argument and what it accepts."
             }
             ErrorCode::NotFound => {
-                "A named package, tap, command, document, store app, or member does not exist, or \
-                 is not declared."
+                "A named package, tap, command, document, or app or member on a pkg server does \
+                 not exist, or is not declared."
             }
             ErrorCode::PreconditionFailed => {
                 "The machine or the config is not ready: mise is missing, the package is declared \
                  in a config file pkg does not edit, or removing it would also uninstall packages \
-                 no config declares. For store commands: no store is chosen, the credential store \
-                 cannot be used, Xcode is missing, or the store would refuse the release."
+                 no config declares. For `pkg server` commands: no server is chosen, the credential \
+                 store cannot be used, Xcode is missing, or the server would refuse the release."
             }
             ErrorCode::Unavailable => {
-                "The Homebrew or App Store catalog, or the store, could not be reached; retry the \
-                 same command."
+                "The Homebrew or App Store catalog, or the pkg server, could not be reached; retry \
+                 the same command."
             }
             ErrorCode::MiseFailed => {
                 "mise reported a failure; `details.output` holds the end of its output, and \
                  anything pkg declared for the failed install was taken back out of the config."
             }
             ErrorCode::Unauthenticated => {
-                "The store needs a login: pkg has none for it, or the store no longer accepts it. \
-                 Log in again, or set PKG_STORE_TOKEN."
+                "The pkg server needs a login: pkg has none for it, or the server no longer \
+                 accepts it. Log in again, or set PKG_SERVER_TOKEN."
             }
             ErrorCode::PermissionDenied => {
-                "The store refused: the account or automation credential may not do this, such as \
-                 a member managing the allow list."
+                "The pkg server refused: the account or automation credential may not do this, \
+                 such as a member managing the allow list."
             }
             ErrorCode::Conflict => {
-                "The store's state contradicts the request: the app's current build changed, a \
-                 version and build were published with other bytes, or the last administrator \
+                "The pkg server's state contradicts the request: the app's current build changed, \
+                 a version and build were published with other bytes, or the last administrator \
                  would be removed; `details.reason` says which."
             }
             ErrorCode::BuildFailed => {

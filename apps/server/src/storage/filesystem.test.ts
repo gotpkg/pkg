@@ -11,7 +11,7 @@ import { filesystemStorage } from "./filesystem";
 const roots: string[] = [];
 
 async function freshRoot(): Promise<string> {
-    const root = await mkdtemp(join(tmpdir(), "store-artifacts-"));
+    const root = await mkdtemp(join(tmpdir(), "server-artifacts-"));
     roots.push(root);
     return root;
 }

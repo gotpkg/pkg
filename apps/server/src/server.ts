@@ -1,20 +1,20 @@
 import {
     drainNotifications,
-    parseStoreConfig,
+    parseServerConfig,
     runMaintenance,
-    type StoreContext,
-} from "@gotpkg/store-core";
+    type ServerContext,
+} from "@gotpkg/server-core";
 
-import { openStoreRuntime, type StoreRuntimeOptions } from "./runtime/store-runtime";
+import { openServerRuntime, type ServerRuntimeOptions } from "./runtime/server-runtime";
 import type { ScheduledTask } from "./scheduler";
-import { type RunningStore, type ServeStoreOptions, serveStore } from "./serve-store";
+import { type RunningServer, type ServeRuntimeOptions, serveRuntime } from "./serve-runtime";
 
 export type { PageContext, PageHandler } from "./http/request-handler";
-export type { RunningStore } from "./serve-store";
+export type { RunningServer } from "./serve-runtime";
 
-export interface StoreServerOptions
-    extends Omit<ServeStoreOptions, "config" | "tasks">, StoreRuntimeOptions {
-    /** STORE_*, PORT and STORE_DATA_DIR, validated with the store's shared schema. */
+export interface PkgServerOptions
+    extends Omit<ServeRuntimeOptions, "config" | "tasks">, ServerRuntimeOptions {
+    /** PKG_SERVER_*, PORT and PKG_SERVER_DATA_DIR, validated with the server's shared schema. */
     env: Readonly<Record<string, string | undefined>>;
 }
 
@@ -22,17 +22,17 @@ const NOTIFICATION_DRAIN_INTERVAL_MS = 15_000;
 const MAINTENANCE_INTERVAL_MS = 60 * 60_000;
 
 /**
- * The standalone store: validates configuration, migrates the database, then serves /api, /dl
+ * The standalone server: validates configuration, migrates the database, then serves /api, /dl
  * and the web app's pages while draining the notification outbox and running maintenance.
  */
-export async function startStoreServer(options: StoreServerOptions): Promise<RunningStore> {
-    const config = parseStoreConfig(options.env, "node");
-    const runtime = openStoreRuntime(config, options);
+export async function startPkgServer(options: PkgServerOptions): Promise<RunningServer> {
+    const config = parseServerConfig(options.env, "node");
+    const runtime = openServerRuntime(config, options);
     try {
-        return await serveStore(runtime, {
+        return await serveRuntime(runtime, {
             ...options,
             config,
-            tasks: storeTasks(runtime.context),
+            tasks: serverTasks(runtime.context),
         });
     } catch (error) {
         await runtime.close();
@@ -41,7 +41,7 @@ export async function startStoreServer(options: StoreServerOptions): Promise<Run
 }
 
 /** The same jobs the Workers scheduled handler runs; leases make overlapping drains safe. */
-function storeTasks(context: StoreContext): ScheduledTask[] {
+function serverTasks(context: ServerContext): ScheduledTask[] {
     return [
         {
             name: "notification delivery",

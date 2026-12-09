@@ -1,8 +1,8 @@
 // Small valid images for the profile-image and artwork cases, built rather than committed.
 
 /**
- * An RGBA PNG carrying a tEXt chunk (metadata the store must strip). Its header claims `width` by
- * `height`; the pixel data stays one row, since the store checks dimensions without decoding.
+ * An RGBA PNG carrying a tEXt chunk (metadata the server must strip). Its header claims `width` by
+ * `height`; the pixel data stays one row, since the server checks dimensions without decoding.
  */
 export async function pngWithText(
     text = "Comment\u0000taken at home",

@@ -1,10 +1,10 @@
 import Foundation
 
 extension UpdateController {
-    /// Checks the store now and returns after the result is applied to ``status``.
+    /// Checks the server now and returns after the result is applied to ``status``.
     ///
-    /// Concurrent checks share one request. While the app is inactive, or before the time the store gave in
-    /// `Retry-After`, this method returns without contacting the store. Cancelling the calling task stops its wait at
+    /// Concurrent checks share one request. While the app is inactive, or before the time the server gave in
+    /// `Retry-After`, this method returns without contacting the server. Cancelling the calling task stops its wait at
     /// once; the shared request is cancelled and its result discarded when nothing else waits for it.
     public func checkForUpdates() async {
         guard isActive, !backoff.isInEffect, !Task.isCancelled else { return }

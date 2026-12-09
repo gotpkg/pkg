@@ -1,6 +1,6 @@
-import type { StoreContext } from "@gotpkg/store-core";
+import type { ServerContext } from "@gotpkg/server-core";
 
-import { checkForUpdate, createUpdateGrant, recordLaunchReport } from "@gotpkg/store-core";
+import { checkForUpdate, createUpdateGrant, recordLaunchReport } from "@gotpkg/server-core";
 
 import type { ApiEnv } from "../env";
 import type { RouteHandlers } from "../generated/hono.gen";
@@ -9,7 +9,7 @@ import { updateCallerOf } from "../caller";
 
 /** Update protocol version 1: only an update credential reaches these. */
 export function updateHandlers(
-    context: StoreContext,
+    context: ServerContext,
 ): Pick<RouteHandlers<ApiEnv>, "checkForUpdate" | "createUpdateGrant" | "reportLaunch"> {
     return {
         async checkForUpdate(c) {

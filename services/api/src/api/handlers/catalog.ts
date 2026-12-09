@@ -1,4 +1,4 @@
-import type { StoreContext } from "@gotpkg/store-core";
+import type { ServerContext } from "@gotpkg/server-core";
 
 import {
     createInstallationGrant,
@@ -12,7 +12,7 @@ import {
     readAppArtwork,
     setCurrentArtifact,
     withdrawArtifact,
-} from "@gotpkg/store-core";
+} from "@gotpkg/server-core";
 
 import type { ApiEnv } from "../env";
 import type { RouteHandlers } from "../generated/hono.gen";
@@ -37,7 +37,7 @@ type CatalogOperations =
     | "deleteMyInstallation";
 
 export function catalogHandlers(
-    context: StoreContext,
+    context: ServerContext,
 ): Pick<RouteHandlers<ApiEnv>, CatalogOperations> {
     const { origin } = context.config.public;
     return {

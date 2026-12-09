@@ -7,7 +7,7 @@ import { authorizationContinuationPath, isAuthorizationRequest } from "./oauth-c
 const signed = new URLSearchParams([
     ["response_type", "code"],
     ["client_id", "pkg-ios"],
-    ["redirect_uri", "pkg-store://oauth/callback"],
+    ["redirect_uri", "pkg-server://oauth/callback"],
     ["state", "s1"],
     ["code_challenge", "abc"],
     ["code_challenge_method", "S256"],
@@ -23,13 +23,13 @@ const signed = new URLSearchParams([
 describe("authorizationContinuationPath", () => {
     test("rebuilds the original authorization request without the signature or a login prompt", () => {
         const path = authorizationContinuationPath(`?${signed}`);
-        const url = new URL(path!, "https://store.example");
+        const url = new URL(path!, "https://pkg.example");
 
         expect(url.pathname).toBe("/api/auth/oauth2/authorize");
         expect(Object.fromEntries(url.searchParams)).toEqual({
             response_type: "code",
             client_id: "pkg-ios",
-            redirect_uri: "pkg-store://oauth/callback",
+            redirect_uri: "pkg-server://oauth/callback",
             state: "s1",
             code_challenge: "abc",
             code_challenge_method: "S256",

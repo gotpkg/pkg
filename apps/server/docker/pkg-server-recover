@@ -1,0 +1,4 @@
+#!/bin/sh
+# Operator account recovery inside the server's container:
+#   docker compose exec server pkg-server-recover [--email <address>] [--dry-run]
+exec node /app/recover.js "$@"

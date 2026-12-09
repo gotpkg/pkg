@@ -2,14 +2,14 @@
 //! must never reach the machine's Keychain or Secret Service.
 //!
 //! Compiled only into debug builds, which the tests use and release archives are not, so the
-//! shipped pkg has no way to keep a store login in a plain file.
+//! shipped pkg has no way to keep a server login in a plain file.
 
 use std::path::PathBuf;
 
-use pkg_core::store::SecretStore;
+use pkg_core::server::SecretStore;
 
 /// The directory to keep test logins in.
-pub(crate) const VARIABLE: &str = "PKG_STORE_TEST_CREDENTIALS";
+pub(crate) const VARIABLE: &str = "PKG_SERVER_TEST_CREDENTIALS";
 
 pub(crate) struct DirectorySecrets {
     directory: PathBuf,

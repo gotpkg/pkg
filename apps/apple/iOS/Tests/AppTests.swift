@@ -1,10 +1,10 @@
 import Foundation
+import PkgDomain
+import PkgFeature
+import PkgServices
+import PkgTestSupport
+import PkgUIKit
 import Security
-import StoreDomain
-import StoreFeature
-import StoreServices
-import StoreTestSupport
-import StoreUIKit
 import Testing
 import UIKit
 
@@ -13,12 +13,12 @@ import UIKit
 @MainActor
 @Suite("The app's configuration")
 struct ConfigurationTests {
-    @Test("the pkg-store scheme is registered for links and the OAuth callback")
+    @Test("the pkg-server scheme is registered for links and the OAuth callback")
     func urlScheme() throws {
         let types = try #require(
             Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]]
         )
-        #expect(types.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] } == ["pkg-store"])
+        #expect(types.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] } == ["pkg-server"])
     }
 
     @Test("the bundle carries pkg's license and the third-party notices for Acknowledgements")
@@ -83,16 +83,16 @@ struct Screen {
             $0.apps["app-1"] = Fixtures.app()
         }
     }
-    let session: StoreSession
-    let root: StoreRootViewController
+    let session: ServerSession
+    let root: RootViewController
     let window: UIWindow
 
-    init(connection: StoreConnection? = nil, signedIn: Bool = false) throws {
+    init(connection: ServerConnection? = nil, signedIn: Bool = false) throws {
         connections = MemoryConnections(connection)
         if let connection, signedIn {
             try secrets.save(TokenSet(accessToken: "a", refreshToken: "r"), for: connection)
         }
-        session = StoreSession(
+        session = ServerSession(
             services: SessionServices(
                 connections: connections,
                 secrets: secrets,
@@ -103,9 +103,9 @@ struct Screen {
             ),
             webAuthentication: browser
         )
-        root = StoreRootViewController(
+        root = RootViewController(
             session: session,
-            dependencies: StoreRootViewController.Dependencies(
+            dependencies: RootViewController.Dependencies(
                 discovery: StubDiscovery([
                     Fixtures.discovery(), Fixtures.discovery("other.example"),
                 ]),
@@ -114,7 +114,7 @@ struct Screen {
                     notificationAuthorization: FakeNotificationAuthorization(),
                     pushRegistrar: FakePushRegistrar(),
                     pushEnvironment: nil,
-                    pushTopic: "dev.gotpkg.store",
+                    pushTopic: "dev.gotpkg.pkg",
                     osVersion: NumericVersion("27.0")!,
                     imageEncoder: FakeImageEncoder(),
                     now: { Fixtures.now }
@@ -155,20 +155,20 @@ extension UIViewController {
 @MainActor
 @Suite("Navigation", .serialized, .timeLimit(.minutes(1)))
 struct NavigationTests {
-    @Test("without a connection pkg asks for a store, confirms it, and opens its sign-in")
+    @Test("without a connection pkg asks for a server, confirms it, and opens its sign-in")
     func connectAndSignIn() async throws {
         let screen = try Screen()
         await wait { screen.find("root.connect") != nil }
         let field = try #require(screen.find("connect.address", as: UITextField.self))
-        field.text = "Store.Example/catalog"
+        field.text = "Server.Example/catalog"
         field.sendActions(for: .editingChanged)
         try #require(screen.find("connect.continue", as: UIButton.self)).sendActions(
             for: .primaryActionTriggered
         )
 
-        await wait { screen.find("connect.storeHost", as: UILabel.self)?.text == "store.example" }
+        await wait { screen.find("connect.serverHost", as: UILabel.self)?.text == "server.example" }
         #expect(
-            screen.find("connect.storeOrigin", as: UILabel.self)?.text == "https://store.example"
+            screen.find("connect.serverOrigin", as: UILabel.self)?.text == "https://server.example"
         )
         try #require(screen.find("connect.confirm", as: UIButton.self)).sendActions(
             for: .primaryActionTriggered
@@ -176,7 +176,7 @@ struct NavigationTests {
 
         await wait { screen.browser.isOpen }
         await wait { screen.find("root.signIn") != nil }
-        #expect(screen.find("signIn.store", as: UILabel.self)?.text == "store.example")
+        #expect(screen.find("signIn.server", as: UILabel.self)?.text == "server.example")
         let pending = try #require(screen.secrets.storedPending)
         screen.browser.complete(with: Fixtures.callback(answering: pending))
         await wait { screen.find("root.signedIn") != nil }
@@ -188,7 +188,7 @@ struct NavigationTests {
         let screen = try Screen()
         await wait { screen.find("connect.address") != nil }
         let field = try #require(screen.find("connect.address", as: UITextField.self))
-        field.text = "http://store.example"
+        field.text = "http://server.example"
         field.sendActions(for: .editingChanged)
         try #require(screen.find("connect.continue", as: UIButton.self)).sendActions(
             for: .primaryActionTriggered
@@ -198,7 +198,7 @@ struct NavigationTests {
         }
         #expect(
             screen.find("connect.status", as: UILabel.self)?.text
-                == "pkg connects only to stores at an https address."
+                == "pkg connects only to servers at an https address."
         )
 
         field.text = "unknown.example"
@@ -213,7 +213,7 @@ struct NavigationTests {
         #expect(screen.find("connect.confirm", as: UIButton.self)?.superview?.isHidden == true)
     }
 
-    @Test("signed in, the catalog lists the store's apps; signing out returns to sign-in")
+    @Test("signed in, the catalog lists the server's apps; signing out returns to sign-in")
     func catalogAndSignOut() async throws {
         let screen = try Screen(connection: Fixtures.connection(), signedIn: true)
         await wait { screen.find("catalog.app.app-1") != nil }
@@ -225,19 +225,19 @@ struct NavigationTests {
         #expect(screen.root.scope == nil)
     }
 
-    @Test("a link for another store asks before switching")
+    @Test("a link for another server asks before switching")
     func switchConfirmation() async throws {
         let connection = Fixtures.connection()
         let screen = try Screen(connection: connection, signedIn: true)
         await wait { screen.find("root.signedIn") != nil }
         await screen.session.handle(
-            URL(string: "pkg-store://connect?origin=https%3A%2F%2Fother.example&protocol=1")!
+            URL(string: "pkg-server://connect?origin=https%3A%2F%2Fother.example&protocol=1")!
         )
 
         await wait { screen.find("connect.replacing", as: UILabel.self)?.text != nil }
         #expect(
             screen.find("connect.replacing", as: UILabel.self)?.text
-                == "This signs you out of store.example on this iPhone."
+                == "This signs you out of server.example on this iPhone."
         )
         #expect(screen.session.state == .signedIn(connection))
         screen.root.dismiss(animated: false)
@@ -246,7 +246,7 @@ struct NavigationTests {
     @Test("a refused link is explained in an alert and changes nothing")
     func refusedLink() async throws {
         let screen = try Screen()
-        await screen.session.handle(URL(string: "pkg-store://connect?protocol=9")!)
+        await screen.session.handle(URL(string: "pkg-server://connect?protocol=9")!)
         await wait { screen.root.presentedViewController is UIAlertController }
         let alert = try #require(screen.root.presentedViewController as? UIAlertController)
         #expect(alert.title == "Link Not Opened")

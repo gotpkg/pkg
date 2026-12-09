@@ -1,6 +1,6 @@
-// Operator recovery on Workers (`mise run store:recover -- [--email <address>] [--dry-run]`, or
-// `store:recover:preview`): runs tools/recovery-worker.ts locally in workerd, bound to the
-// deployment's remote D1 database and R2 bucket and to Cloudflare Email Service, with the store's
+// Operator recovery on Workers (`mise run server:recover -- [--email <address>] [--dry-run]`, or
+// `server:recover:preview`): runs tools/recovery-worker.ts locally in workerd, bound to the
+// deployment's remote D1 database and R2 bucket and to Cloudflare Email Service, with the server's
 // configuration from the environment (Varlock supplies it). Needs Cloudflare credentials that can
 // read and write that D1 database. There is no HTTP route for this.
 //
@@ -39,8 +39,8 @@ export const USAGE =
 /**
  * The names of a deployment's resources. apps/web/tools/worker-config.ts (`resourceNames`) owns
  * this rule, and its deploy creates them; services/api cannot import the web app, so the rule is
- * repeated here: production's Worker, D1 database and R2 bucket share STORE_WORKER_NAME (default
- * pkg-store), and a preview's append `-preview`.
+ * repeated here: production's Worker, D1 database and R2 bucket share PKG_SERVER_WORKER_NAME
+ * (default pkg-server), and a preview's append `-preview`.
  */
 export function resourceNames(environment: RecoveryEnvironment, baseName: string) {
     const name = environment === "preview" ? `${baseName}-preview` : baseName;
@@ -82,13 +82,13 @@ export function resolveTarget(
     environment: RecoveryEnvironment,
     env: Readonly<Record<string, string | undefined>>,
 ): RecoveryTarget {
-    const sender = parseSender(env.STORE_EMAIL_FROM ?? "");
+    const sender = parseSender(env.PKG_SERVER_EMAIL_FROM ?? "");
     if (sender === null) {
         throw new Error(
-            "Set STORE_EMAIL_FROM to the store's sender, an address or Name <address>: the recovery emails a sign-in link from it",
+            "Set PKG_SERVER_EMAIL_FROM to the server's sender, an address or Name <address>: the recovery emails a sign-in link from it",
         );
     }
-    const names = resourceNames(environment, env.STORE_WORKER_NAME || "pkg-store");
+    const names = resourceNames(environment, env.PKG_SERVER_WORKER_NAME || "pkg-server");
     const listed = wrangler(["d1", "list", "--json"]);
     if (listed.status !== 0) {
         throw new Error(
@@ -102,7 +102,7 @@ export function resolveTarget(
         : undefined;
     if (id === undefined) {
         throw new Error(
-            `The account has no D1 database named ${names.database}; deploy the ${environment} store first, or set STORE_WORKER_NAME to the deployment's name`,
+            `The account has no D1 database named ${names.database}; deploy the ${environment} server first, or set PKG_SERVER_WORKER_NAME to the deployment's name`,
         );
     }
     return {
@@ -130,7 +130,7 @@ export function recoveryWorkerConfig(
     compatibility: { compatibility_date: string; compatibility_flags: string[] },
 ): Record<string, unknown> {
     return {
-        name: "pkg-store-recovery",
+        name: "pkg-server-recovery",
         main: join(toolsDirectory(), "recovery-worker.ts"),
         ...compatibility,
         d1_databases: [
@@ -170,7 +170,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const { rawConfig } = experimental_readRawConfig({
         config: resolve(toolsDirectory(), "../wrangler.jsonc"),
     });
-    const directory = mkdtempSync(join(tmpdir(), "pkg-store-recovery-"));
+    const directory = mkdtempSync(join(tmpdir(), "pkg-server-recovery-"));
     const config = join(directory, "wrangler.json");
     writeFileSync(
         config,
@@ -181,9 +181,17 @@ async function main(argv: readonly string[]): Promise<number> {
             }),
         ),
     );
+    // The command line's own variables share the prefix; its token must not reach the Worker.
+    const commandLine = new Set([
+        "PKG_SERVER_URL",
+        "PKG_SERVER_TOKEN",
+        "PKG_SERVER_TEST_CREDENTIALS",
+    ]);
     const variables = Object.entries(process.env).filter(
         (entry): entry is [string, string] =>
-            entry[0].startsWith("STORE_") && entry[1] !== undefined,
+            entry[0].startsWith("PKG_SERVER_") &&
+            !commandLine.has(entry[0]) &&
+            entry[1] !== undefined,
     );
     const worker = await unstable_startWorker({
         config,

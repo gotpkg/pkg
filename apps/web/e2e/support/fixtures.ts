@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 
 import { test as base, expect, type Page } from "@playwright/test";
 
-import { type Harness } from "./stores";
+import { type Harness } from "./servers";
 
 // Navigations the browser hands to another app: iOS installation, pkg's connection link and
 // authenticator apps. Chromium has no handler for them and logs that; iOS would open them.
-const EXTERNAL_SCHEMES = /Failed to launch '(itms-services|pkg-store|otpauth):/;
+const EXTERNAL_SCHEMES = /Failed to launch '(itms-services|pkg-server|otpauth):/;
 
 // Where each runtime learns the client's address: Cloudflare's header (miniflare keeps one the
 // client sends), or a trusted proxy's X-Forwarded-For on Node (its e2e server trusts 127.0.0.1).
@@ -15,7 +15,7 @@ const CLIENT_ADDRESS_HEADER: Record<Harness, string> = {
     node: "x-forwarded-for",
 };
 
-/** A private address of the test's own, so tests do not share the store's per-client rate limits. */
+/** A private address of the test's own, so tests do not share the server's per-client limits. */
 function clientAddress(testId: string): string {
     const digest = createHash("sha256").update(testId).digest();
     return `10.${digest[0]}.${digest[1]}.${digest[2]}`;

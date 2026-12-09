@@ -13,7 +13,7 @@ public protocol UpdatePromptStoring {
     func recordPrompt(for key: UpdatePromptKey)
 }
 
-/// Identifies one automatic prompt: a release of an app from a store.
+/// Identifies one automatic prompt: a release of an app from a server.
 public struct UpdatePromptKey: Hashable, Sendable {
     /// The release's artifact ID.
     public let artifactID: String
@@ -21,14 +21,14 @@ public struct UpdatePromptKey: Hashable, Sendable {
     /// The app's bundle identifier.
     public let bundleIdentifier: String
 
-    /// The store origin that offered the release.
-    public let storeOrigin: URL
+    /// The server origin that offered the release.
+    public let serverOrigin: URL
 
     /// Creates a prompt key.
-    public init(storeOrigin: URL, bundleIdentifier: String, artifactID: String) {
+    public init(serverOrigin: URL, bundleIdentifier: String, artifactID: String) {
         self.artifactID = artifactID
         self.bundleIdentifier = bundleIdentifier
-        self.storeOrigin = storeOrigin
+        self.serverOrigin = serverOrigin
     }
 }
 
@@ -53,7 +53,7 @@ public final class UserDefaultsUpdatePromptStore: UpdatePromptStoring {
     }
 
     private static func defaultsKey(for key: UpdatePromptKey) -> String {
-        let scope = [key.storeOrigin.absoluteString, key.bundleIdentifier, key.artifactID]
+        let scope = [key.serverOrigin.absoluteString, key.bundleIdentifier, key.artifactID]
             .map { Data($0.utf8).base64EncodedString() }
             .joined(separator: ".")
         return "dev.gotpkg.PkgAppUpdates.prompted.\(scope)"

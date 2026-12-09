@@ -3,7 +3,7 @@ import ProjectDescription
 // The source of truth for Pkg.xcodeproj. `tuist generate --path apps/apple` writes the project
 // and Pkg.xcworkspace here (both ignored by Git). Edit this file, never the generated project.
 //
-// `Pkg` is pkg's iOS app, a thin UIKit shell over packages/apple/Store. `UpdatesSample` and
+// `Pkg` is pkg's iOS app, a thin UIKit shell over packages/apple/PkgApp. `UpdatesSample` and
 // `PlainSample` are disposable apps for device evidence, with and without PkgAppUpdates. Bundle
 // IDs, the signing team and the push environment come from Config/Identity.xcconfig.
 
@@ -40,7 +40,7 @@ let sampleSources: SourceFilesList = ["UpdatesSample/Sources/**"]
 let project = Project(
     name: "Pkg",
     packages: [
-        .local(path: "../../packages/apple/Store"),
+        .local(path: "../../packages/apple/PkgApp"),
         .local(path: "../../packages/apple/PkgAppUpdates"),
     ],
     settings: .settings(
@@ -66,16 +66,16 @@ let project = Project(
             infoPlist: infoPlist(
                 displayName: "pkg",
                 [
-                    // Connection links and the OAuth callback; fixed across builds and stores.
+                    // Connection links and the OAuth callback; fixed across builds and servers.
                     "CFBundleURLTypes": [
                         [
-                            "CFBundleURLName": "dev.gotpkg.store",
-                            "CFBundleURLSchemes": ["pkg-store"],
+                            "CFBundleURLName": "dev.gotpkg.pkg",
+                            "CFBundleURLSchemes": ["pkg-server"],
                         ]
                     ],
                     "NSCameraUsageDescription": "pkg uses the camera to take your profile photo.",
                     "PkgKeychainGroup": "$(AppIdentifierPrefix)$(PKG_BUNDLE_ID)",
-                    "PkgUpdatesKeychainGroup": "$(AppIdentifierPrefix)dev.gotpkg.store.updates",
+                    "PkgUpdatesKeychainGroup": "$(AppIdentifierPrefix)dev.gotpkg.pkg.updates",
                 ]
             ),
             sources: ["iOS/Sources/**"],
@@ -83,10 +83,10 @@ let project = Project(
             resources: ["Resources/**", "../../LICENSE", "../../THIRD_PARTY_NOTICES.md"],
             entitlements: .file(path: "iOS/Pkg.entitlements"),
             dependencies: [
-                .package(product: "StoreDomain"),
-                .package(product: "StoreFeature"),
-                .package(product: "StoreServices"),
-                .package(product: "StoreUIKit"),
+                .package(product: "PkgDomain"),
+                .package(product: "PkgFeature"),
+                .package(product: "PkgServices"),
+                .package(product: "PkgUIKit"),
                 .package(product: "PkgAppUpdates"),
             ]
         ),
@@ -100,7 +100,7 @@ let project = Project(
             sources: ["iOS/Tests/**"],
             dependencies: [
                 .target(name: "Pkg"),
-                .package(product: "StoreTestSupport"),
+                .package(product: "PkgTestSupport"),
             ]
         ),
         .target(
@@ -111,7 +111,7 @@ let project = Project(
             deploymentTargets: deploymentTarget,
             infoPlist: infoPlist(
                 displayName: "Updates Sample",
-                ["PkgUpdatesKeychainGroup": "$(AppIdentifierPrefix)dev.gotpkg.store.updates"]
+                ["PkgUpdatesKeychainGroup": "$(AppIdentifierPrefix)dev.gotpkg.pkg.updates"]
             ),
             sources: sampleSources,
             entitlements: .file(path: "UpdatesSample/UpdatesSample.entitlements"),

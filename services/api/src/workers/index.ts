@@ -1,11 +1,11 @@
 // The Workers adapters, for the web app's Worker entry: D1 persistence, R2 storage and SHA-256
-// through DigestStream, composed with the runtime-neutral parts into store-core's StoreContext.
+// through DigestStream, composed with the runtime-neutral parts into server-core's ServerContext.
 import type {
     EmailSender,
     NotificationDelivery,
-    StoreConfig,
-    StoreContext,
-} from "@gotpkg/store-core";
+    ServerConfig,
+    ServerContext,
+} from "@gotpkg/server-core";
 
 import { authRevocation } from "../auth/revocation";
 import { d1Persistence } from "./d1-persistence";
@@ -17,16 +17,16 @@ export { r2Storage } from "./r2-storage";
 export { digestStreamSha256 } from "./sha256";
 
 export type WorkersContextOptions = {
-    config: StoreConfig;
+    config: ServerConfig;
     d1: D1Database;
     r2: R2Bucket;
     email: EmailSender;
-    /** The private APNs Container's sender, or null when the store has no APNs configuration. */
+    /** The private APNs Container's sender, or null when the server has no APNs configuration. */
     notifications: NotificationDelivery | null;
 };
 
-/** The store's dependencies on Workers. Creating it runs no query. */
-export function workersStoreContext(options: WorkersContextOptions): StoreContext {
+/** The server's dependencies on Workers. Creating it runs no query. */
+export function workersServerContext(options: WorkersContextOptions): ServerContext {
     const persistence = d1Persistence(options.d1);
     return {
         config: options.config,

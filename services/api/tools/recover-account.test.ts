@@ -8,8 +8,8 @@ import type { CommandResult, Wrangler } from "./recover-account.ts";
 import { parseRecoveryArguments, recoveryWorkerConfig, resolveTarget } from "./recover-account.ts";
 
 const DATABASES = [
-    { name: "pkg-store", uuid: "11111111-1111-1111-1111-111111111111" },
-    { name: "pkg-store-preview", uuid: "22222222-2222-2222-2222-222222222222" },
+    { name: "pkg-server", uuid: "11111111-1111-1111-1111-111111111111" },
+    { name: "pkg-server-preview", uuid: "22222222-2222-2222-2222-222222222222" },
     { name: "boxes", uuid: "33333333-3333-3333-3333-333333333333" },
     { name: "boxes-preview", uuid: "44444444-4444-4444-4444-444444444444" },
 ];
@@ -24,24 +24,24 @@ function listing(databases: unknown[], status = 0): Wrangler & { calls: string[]
     return Object.assign(wrangler, { calls });
 }
 
-const SENDER = { STORE_EMAIL_FROM: "Example Apps <store@example.com>" };
+const SENDER = { PKG_SERVER_EMAIL_FROM: "Example Apps <pkg@example.com>" };
 
 describe("recovery target", () => {
     it("finds production's and a preview's own database and bucket by the deploy's names", () => {
         const wrangler = listing(DATABASES);
         expect(resolveTarget(wrangler, "production", SENDER)).toEqual({
             environment: "production",
-            database: { name: "pkg-store", id: DATABASES[0]?.uuid },
-            bucket: "pkg-store",
-            senderAddress: "store@example.com",
+            database: { name: "pkg-server", id: DATABASES[0]?.uuid },
+            bucket: "pkg-server",
+            senderAddress: "pkg@example.com",
         });
         expect(
-            resolveTarget(wrangler, "preview", { ...SENDER, STORE_WORKER_NAME: "boxes" }),
+            resolveTarget(wrangler, "preview", { ...SENDER, PKG_SERVER_WORKER_NAME: "boxes" }),
         ).toEqual({
             environment: "preview",
             database: { name: "boxes-preview", id: DATABASES[3]?.uuid },
             bucket: "boxes-preview",
-            senderAddress: "store@example.com",
+            senderAddress: "pkg@example.com",
         });
         expect(wrangler.calls).toEqual([
             ["d1", "list", "--json"],
@@ -51,15 +51,20 @@ describe("recovery target", () => {
 
     it("refuses a deployment whose database does not exist, or a failed listing", () => {
         expect(() =>
-            resolveTarget(listing(DATABASES), "preview", { ...SENDER, STORE_WORKER_NAME: "other" }),
+            resolveTarget(listing(DATABASES), "preview", {
+                ...SENDER,
+                PKG_SERVER_WORKER_NAME: "other",
+            }),
         ).toThrow(/no D1 database named other-preview/);
         expect(() => resolveTarget(listing([], 1), "production", SENDER)).toThrow(/d1 list failed/);
     });
 
     it("refuses a missing sender, or one without a valid address, before asking Cloudflare", () => {
-        for (const env of [{}, { STORE_EMAIL_FROM: "Example Apps" }]) {
+        for (const env of [{}, { PKG_SERVER_EMAIL_FROM: "Example Apps" }]) {
             const wrangler = listing(DATABASES);
-            expect(() => resolveTarget(wrangler, "production", env)).toThrow(/STORE_EMAIL_FROM/);
+            expect(() => resolveTarget(wrangler, "production", env)).toThrow(
+                /PKG_SERVER_EMAIL_FROM/,
+            );
             expect(wrangler.calls).toEqual([]);
         }
     });
@@ -68,20 +73,20 @@ describe("recovery target", () => {
         const config = recoveryWorkerConfig(
             {
                 environment: "production",
-                database: { name: "pkg-store", id: "abc" },
-                bucket: "pkg-store",
-                senderAddress: "store@example.com",
+                database: { name: "pkg-server", id: "abc" },
+                bucket: "pkg-server",
+                senderAddress: "pkg@example.com",
             },
             { compatibility_date: "2026-11-01", compatibility_flags: ["nodejs_compat"] },
         );
         expect(config).toMatchObject({
             compatibility_date: "2026-11-01",
             d1_databases: [
-                { binding: "D1", database_name: "pkg-store", database_id: "abc", remote: true },
+                { binding: "D1", database_name: "pkg-server", database_id: "abc", remote: true },
             ],
-            r2_buckets: [{ binding: "R2", bucket_name: "pkg-store", remote: true }],
+            r2_buckets: [{ binding: "R2", bucket_name: "pkg-server", remote: true }],
             send_email: [
-                { name: "EMAIL", allowed_sender_addresses: ["store@example.com"], remote: true },
+                { name: "EMAIL", allowed_sender_addresses: ["pkg@example.com"], remote: true },
             ],
         });
     });

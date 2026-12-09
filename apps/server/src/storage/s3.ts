@@ -1,4 +1,4 @@
-import type { ArtifactStorage, CompletedPart } from "@gotpkg/store-core";
+import type { ArtifactStorage, CompletedPart } from "@gotpkg/server-core";
 import { createS3FileStorage } from "@remix-run/file-storage-s3";
 import { AwsClient } from "aws4fetch";
 
@@ -23,7 +23,7 @@ interface S3Request {
  * Artifact storage in an S3-compatible bucket, addressed path-style at `endpoint`. Small whole
  * objects go through Remix's S3 file storage; multipart writes, HEAD and (ranged) GET are signed
  * with aws4fetch and stream their bodies, because that package buffers whole objects on `get()`.
- * S3 refuses multipart parts below 5 MiB except the last, which the store's part size satisfies.
+ * S3 refuses multipart parts below 5 MiB except the last, which the server's part size satisfies.
  */
 export function s3Storage(settings: S3StorageSettings): ArtifactStorage {
     const aws = new AwsClient({

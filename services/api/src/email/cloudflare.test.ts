@@ -1,4 +1,4 @@
-import type { EmailMessage } from "@gotpkg/store-core";
+import type { EmailMessage } from "@gotpkg/server-core";
 
 import { describe, expect, it } from "vitest";
 
@@ -8,8 +8,8 @@ import { EmailDeliveryError } from "./delivery-error";
 const message: EmailMessage = {
     to: "sam@example.com",
     subject: "Join Example Apps",
-    text: "Open https://store.example.com/join#token=secret-token",
-    html: '<a href="https://store.example.com/join#token=secret-token">Join</a>',
+    text: "Open https://server.example.com/join#token=secret-token",
+    html: '<a href="https://server.example.com/join#token=secret-token">Join</a>',
 };
 
 /** A `send_email` binding that records what it was asked to send, or fails as told. */
@@ -43,12 +43,12 @@ async function rejection(sending: Promise<void>): Promise<EmailDeliveryError> {
 describe("cloudflareEmailSender", () => {
     it("sends from the named sender to the member, with both bodies", async () => {
         const { binding, sent } = fakeBinding();
-        await cloudflareEmailSender({ binding, from: "Example Apps <store@example.com>" }).send(
+        await cloudflareEmailSender({ binding, from: "Example Apps <pkg@example.com>" }).send(
             message,
         );
         expect(sent).toEqual([
             {
-                from: { name: "Example Apps", email: "store@example.com" },
+                from: { name: "Example Apps", email: "pkg@example.com" },
                 to: "sam@example.com",
                 subject: message.subject,
                 text: message.text,
@@ -59,14 +59,14 @@ describe("cloudflareEmailSender", () => {
 
     it("sends from a bare sender address as it is", async () => {
         const { binding, sent } = fakeBinding();
-        await cloudflareEmailSender({ binding, from: "store@example.com" }).send(message);
-        expect(sent).toEqual([expect.objectContaining({ from: "store@example.com" })]);
+        await cloudflareEmailSender({ binding, from: "pkg@example.com" }).send(message);
+        expect(sent).toEqual([expect.objectContaining({ from: "pkg@example.com" })]);
     });
 
     it("reports the provider's code, and never the message or its link", async () => {
         const { binding } = fakeBinding(failure("E_DAILY_LIMIT_EXCEEDED"));
         const error = await rejection(
-            cloudflareEmailSender({ binding, from: "store@example.com" }).send(message),
+            cloudflareEmailSender({ binding, from: "pkg@example.com" }).send(message),
         );
         expect(error.reason).toBe("E_DAILY_LIMIT_EXCEEDED");
         expect(error.message).toBe(
@@ -77,7 +77,7 @@ describe("cloudflareEmailSender", () => {
     it("reports a message the binding refused to take by its error's name", async () => {
         const { binding } = fakeBinding(new TypeError(`Invalid recipient: ${message.text}`));
         const error = await rejection(
-            cloudflareEmailSender({ binding, from: "store@example.com" }).send(message),
+            cloudflareEmailSender({ binding, from: "pkg@example.com" }).send(message),
         );
         expect(error.reason).toBe("TypeError");
         expect(error.message).not.toContain("secret-token");

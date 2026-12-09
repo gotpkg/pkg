@@ -1,4 +1,4 @@
-import type { NotificationDelivery } from "@gotpkg/store-core";
+import type { NotificationDelivery } from "@gotpkg/server-core";
 
 import { scriptedNotificationDelivery } from "./scripted-notification-delivery";
 

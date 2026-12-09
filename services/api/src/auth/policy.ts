@@ -1,7 +1,7 @@
-import type { StoreContext } from "@gotpkg/store-core";
+import type { ServerContext } from "@gotpkg/server-core";
 import type { BetterAuthPlugin } from "better-auth";
 
-import { ensureBootstrapAdministrator } from "@gotpkg/store-core";
+import { ensureBootstrapAdministrator } from "@gotpkg/server-core";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { deleteSessionCookie } from "better-auth/cookies";
 
@@ -24,7 +24,7 @@ const PASSWORD_SIGN_INS = new Set(["/sign-in/email", "/sign-in/username"]);
 const CALLBACK_FIELDS = ["callbackURL", "newUserCallbackURL", "errorCallbackURL"] as const;
 
 /**
- * The store's rules around Better Auth's own endpoints:
+ * The server's rules around Better Auth's own endpoints:
  *
  * - Password sign-in always needs TOTP. A correct password for an account without a verified
  *   authenticator is answered like a wrong one, on every password endpoint, so no session exists
@@ -32,14 +32,14 @@ const CALLBACK_FIELDS = ["callbackURL", "newUserCallbackURL", "errorCallbackURL"
  * - A TOTP challenge never marks the device trusted, so the next sign-in asks again.
  * - Adding, changing or removing a credential needs a recent sign-in; changing the password signs
  *   out every other session.
- * - Sign-in links return only to paths on the store's own origin. A sign-in link request is
- *   also where the bootstrap administrator comes from: while the store has no administrator,
+ * - Sign-in links return only to paths on the server's own origin. A sign-in link request is
+ *   also where the bootstrap administrator comes from: while the server has no administrator,
  *   the configured address is listed as an invited one before the request is decided.
  * - Consent is not remembered: each OAuth authorization asks the person again.
  */
-export function policyPlugin(context: StoreContext) {
+export function policyPlugin(context: ServerContext) {
     return {
-        id: "pkg-store-policy",
+        id: "pkg-server-policy",
         hooks: {
             before: [
                 {

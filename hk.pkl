@@ -11,8 +11,8 @@ amends "package://github.com/jdx/hk/releases/download/v2.8.1/hk@2.8.1#/Config.pk
 import "package://github.com/jdx/hk/releases/download/v2.8.1/hk@2.8.1#/Builtins.pkl"
 
 /// Files another tool owns and rewrites: `bd` regenerates `.beads/metadata.json` and
-/// `.beads/issues.jsonl`; the store's generators write the rest from services/api/openapi.json,
-/// Better Auth's configuration and wrangler.jsonc (`mise run store:generate` checks them); Icon
+/// `.beads/issues.jsonl`; the server's generators write the rest from services/api/openapi.json,
+/// Better Auth's configuration and wrangler.jsonc (`mise run server:generate` checks them); Icon
 /// Composer writes `.icon` bundles.
 exclude = List(
     ".beads/**",
@@ -23,7 +23,7 @@ exclude = List(
     "**/worker-configuration.d.ts",
     "apps/web/src/routeTree.gen.ts",
     "apps/web/src/api/generated/**",
-    "packages/apple/Store/Sources/StoreOpenAPI/**",
+    "packages/apple/PkgApp/Sources/ServerOpenAPI/**",
     "**/*.icon/**"
 )
 
@@ -32,18 +32,18 @@ exclude = List(
 local siteGenerated =
     List("dist/**", ".astro/**", ".wrangler/**", "test-results/**", "playwright-report/**")
 
-/// Build output and test state in the store's TypeScript packages, relative to each package.
-local storeGenerated =
+/// Build output and test state in the server's TypeScript packages, relative to each package.
+local serverGenerated =
     List("dist/**", ".astro/**", ".wrangler/**", "test-results/**", "playwright-report/**")
 
-/// The TypeScript and CSS the store's packages format with Oxfmt; dprint keeps JSON and Markdown.
-local storeSources = List("**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,css}")
+/// The TypeScript and CSS the server's packages format with Oxfmt; dprint keeps JSON and Markdown.
+local serverSources = List("**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,css}")
 
 /// The project's formatters and linters. `check`, `fix`, and `pre-commit` share this set, so a
 /// clean `hk check --all` in CI means a clean pre-commit locally. Ownership does not overlap:
 /// dprint formats Markdown, JSON, YAML, and TOML (dprint.json); rustfmt and Clippy own Rust; in
 /// the website, Oxfmt formats TypeScript, JavaScript, CSS and `.astro`, Oxlint lints TypeScript
-/// and `.astro` scripts, ESLint lints `.astro` templates, and MDX has no formatter; in the store's
+/// and `.astro` scripts, ESLint lints `.astro` templates, and MDX has no formatter; in the server's
 /// packages, Oxfmt and Oxlint own TypeScript with each package's own configuration, tsrs types
 /// it, and swift-format owns Swift.
 local linters = new Mapping<String, Step> {
@@ -94,62 +94,62 @@ local linters = new Mapping<String, Step> {
         exclusive = true
     }
 
-    // The store's TypeScript packages, each with its own Oxfmt and Oxlint configuration. Every
+    // The server's TypeScript packages, each with its own Oxfmt and Oxlint configuration. Every
     // package installs the same Oxfmt and Oxlint versions as the website (the workspace catalog),
     // so the copies on `_.path` are the right ones.
-    ["store-core-oxfmt"] = (Builtins.oxfmt) {
-        dir = "packages/store-core"
-        glob = storeSources
-        exclude = storeGenerated
+    ["server-core-oxfmt"] = (Builtins.oxfmt) {
+        dir = "packages/server-core"
+        glob = serverSources
+        exclude = serverGenerated
     }
-    ["store-core-oxlint"] = (Builtins.ox_lint) {
-        dir = "packages/store-core"
-        exclude = storeGenerated
+    ["server-core-oxlint"] = (Builtins.ox_lint) {
+        dir = "packages/server-core"
+        exclude = serverGenerated
     }
-    ["store-api-oxfmt"] = (Builtins.oxfmt) {
+    ["server-api-oxfmt"] = (Builtins.oxfmt) {
         dir = "services/api"
-        glob = storeSources
-        exclude = storeGenerated
+        glob = serverSources
+        exclude = serverGenerated
     }
-    ["store-api-oxlint"] = (Builtins.ox_lint) {
+    ["server-api-oxlint"] = (Builtins.ox_lint) {
         dir = "services/api"
-        exclude = storeGenerated
+        exclude = serverGenerated
     }
-    ["store-server-oxfmt"] = (Builtins.oxfmt) {
+    ["server-node-oxfmt"] = (Builtins.oxfmt) {
         dir = "apps/server"
-        glob = storeSources
-        exclude = storeGenerated
+        glob = serverSources
+        exclude = serverGenerated
     }
-    ["store-server-oxlint"] = (Builtins.ox_lint) {
+    ["server-node-oxlint"] = (Builtins.ox_lint) {
         dir = "apps/server"
-        exclude = storeGenerated
+        exclude = serverGenerated
     }
-    ["store-web-oxfmt"] = (Builtins.oxfmt) {
+    ["server-web-oxfmt"] = (Builtins.oxfmt) {
         dir = "apps/web"
         glob = List("**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,css,astro}")
-        exclude = storeGenerated
+        exclude = serverGenerated
     }
-    ["store-web-oxlint"] = (Builtins.ox_lint) {
+    ["server-web-oxlint"] = (Builtins.ox_lint) {
         dir = "apps/web"
-        exclude = storeGenerated
+        exclude = serverGenerated
     }
     // The site's ESLint on `_.path` is the same version, with the same plugins, as apps/web's.
-    ["store-web-eslint"] = (Builtins.eslint) {
+    ["server-web-eslint"] = (Builtins.eslint) {
         dir = "apps/web"
         glob = List("**/*.astro")
-        exclude = storeGenerated
+        exclude = serverGenerated
         check = "eslint --max-warnings 0 {{files}}"
         fix = "eslint --max-warnings 0 --fix {{files}}"
     }
-    ["store-typecheck"] {
+    ["server-typecheck"] {
         glob = List(
-            "packages/store-core/**/*.ts",
+            "packages/server-core/**/*.ts",
             "services/api/**/*.ts",
             "apps/server/**/*.ts",
             "apps/web/**/*.{ts,tsx,astro}",
             "**/tsconfig*.json"
         )
-        check = "mise run store:typecheck"
+        check = "mise run server:typecheck"
         exclusive = true
     }
 

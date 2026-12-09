@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import type { Clock, RandomSource, Sha256 } from "@gotpkg/store-core";
+import type { Clock, RandomSource, Sha256 } from "@gotpkg/server-core";
 
 export const systemClock: Clock = { now: () => new Date() };
 

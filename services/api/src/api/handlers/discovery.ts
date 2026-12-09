@@ -1,4 +1,4 @@
-import type { StoreContext } from "@gotpkg/store-core";
+import type { ServerContext } from "@gotpkg/server-core";
 
 import type { ApiEnv } from "../env";
 import type { RouteHandlers } from "../generated/hono.gen";
@@ -8,8 +8,8 @@ import { apiAudience, OAUTH_CLIENTS, OAUTH_SCOPES, oauthIssuer } from "../../aut
 
 /** Public metadata: nothing private, every value from configuration. */
 export function discoveryHandlers(
-    context: StoreContext,
-): Pick<RouteHandlers<ApiEnv>, "getHealth" | "getStore"> {
+    context: ServerContext,
+): Pick<RouteHandlers<ApiEnv>, "getHealth" | "getServer"> {
     const { origin, protocolVersions, updateProtocolVersions } = context.config.public;
     const issuer = oauthIssuer(origin);
     return {
@@ -17,7 +17,7 @@ export function discoveryHandlers(
             return c.json({ status: "ok", version }, 200);
         },
 
-        getStore(c) {
+        getServer(c) {
             return c.json(
                 {
                     origin,

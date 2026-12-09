@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import { createClientAddressResolver } from "./client-address";
 import { createRequestHandler, type PageHandler } from "./request-handler";
 
-const ORIGIN = "https://store.example";
-const ADDRESS_HEADER = "x-store-client-address";
-const store = {
+const ORIGIN = "https://server.example";
+const ADDRESS_HEADER = "x-pkg-server-client-address";
+const server = {
     origin: ORIGIN,
     pkgTeamId: "ABCDE12345",
-    pkgBundleId: "dev.gotpkg.store",
+    pkgBundleId: "dev.gotpkg.pkg",
 };
 
 function recorder() {
@@ -24,7 +24,7 @@ function handlerWith(options: { pages?: PageHandler; trustedProxies?: string[] }
     const api = recorder();
     const handler = createRequestHandler({
         origin: ORIGIN,
-        store,
+        server,
         api: api.handle,
         pages: options.pages,
         clientAddressHeader: ADDRESS_HEADER,
@@ -36,7 +36,7 @@ function handlerWith(options: { pages?: PageHandler; trustedProxies?: string[] }
 }
 
 describe("createRequestHandler", () => {
-    it.each(["/api", "/api/store", "/api/auth/sign-in", "/dl/token/app.ipa"])(
+    it.each(["/api", "/api/server", "/api/auth/sign-in", "/dl/token/app.ipa"])(
         "sends %s to the API",
         async path => {
             const { api, send } = handlerWith();
@@ -50,7 +50,7 @@ describe("createRequestHandler", () => {
     it("presents the configured origin whatever the client claims", async () => {
         const { api, send } = handlerWith();
         await send(
-            new Request("http://evil.example/api/store", {
+            new Request("http://evil.example/api/server", {
                 headers: {
                     host: "evil.example",
                     "x-forwarded-host": "evil.example",
@@ -61,8 +61,8 @@ describe("createRequestHandler", () => {
         );
 
         const seen = api.seen[0];
-        expect(seen?.url).toBe(`${ORIGIN}/api/store`);
-        expect(seen?.headers.get("host")).toBe("store.example");
+        expect(seen?.url).toBe(`${ORIGIN}/api/server`);
+        expect(seen?.headers.get("host")).toBe("server.example");
         for (const name of ["x-forwarded-host", "x-forwarded-proto", "forwarded"]) {
             expect(seen?.headers.get(name)).toBeNull();
         }
@@ -71,7 +71,7 @@ describe("createRequestHandler", () => {
     it("replaces any client-supplied address with the one it derived", async () => {
         const { api, send } = handlerWith();
         await send(
-            new Request(`${ORIGIN}/api/store`, {
+            new Request(`${ORIGIN}/api/server`, {
                 headers: {
                     [ADDRESS_HEADER]: "198.51.100.1",
                     "x-forwarded-for": "198.51.100.2",
@@ -88,7 +88,7 @@ describe("createRequestHandler", () => {
     it("uses the forwarded client only behind a trusted proxy", async () => {
         const { api, send } = handlerWith({ trustedProxies: ["172.16.0.0/12"] });
         const forwarded = () =>
-            new Request(`${ORIGIN}/api/store`, { headers: { "x-forwarded-for": "198.51.100.2" } });
+            new Request(`${ORIGIN}/api/server`, { headers: { "x-forwarded-for": "198.51.100.2" } });
 
         await send(forwarded(), "172.18.0.2");
         await send(forwarded(), "203.0.113.9");
@@ -110,7 +110,7 @@ describe("createRequestHandler", () => {
     it("hands every other path to the pages with an in-process API fetcher", async () => {
         const pages: PageHandler = async (request, context) => {
             const apiResponse = await context.fetchApi(
-                new Request(`${context.store.origin}/api/me`, {
+                new Request(`${context.server.origin}/api/me`, {
                     headers: { cookie: "session=1", [ADDRESS_HEADER]: "198.51.100.66" },
                 }),
             );

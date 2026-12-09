@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Checks a pkg store for newer builds of the running app, requests their installation, and reports launches.
+/// Checks a pkg server for newer builds of the running app, requests their installation, and reports launches.
 ///
 /// Keep one controller for the life of the app. It starts following the app's activity when it is created: it checks
 /// when the app becomes active and every ``UpdateConfiguration/checkInterval`` while it stays active, and it cancels
@@ -23,7 +23,7 @@ public final class UpdateController {
     /// Whether an installation request is in progress, from the eligibility recheck through the handoff to iOS.
     public internal(set) var isRequestingInstallation = false
 
-    /// Whether the store's most recent answer said the running build has been withdrawn; `false` until the store
+    /// Whether the server's most recent answer said the running build has been withdrawn; `false` until the server
     /// answers.
     ///
     /// A withdrawn build keeps running. The SDK only reports it; it never forces an update.
@@ -43,7 +43,7 @@ public final class UpdateController {
     let configuration: UpdateConfiguration
     let installationHandler: any InstallationHandling
     @ObservationIgnored var installationTask: Task<InstallationOutcome, Never>?
-    @ObservationIgnored var knownOrigin: StoreOrigin?
+    @ObservationIgnored var knownOrigin: ServerOrigin?
     let launchReporter: LaunchReporter
     @ObservationIgnored var lifecycle = 0
     @ObservationIgnored var pollingTask: Task<Void, Never>?

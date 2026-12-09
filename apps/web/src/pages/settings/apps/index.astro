@@ -21,13 +21,13 @@ const { data } = await listApps({
 
 <Settings title="Apps">
     <SettingsHeading title="Apps">
-        Every app published to this store. Members see and install them in pkg; here you manage
+        Every app published to this server. Members see and install them in pkg; here you manage
         their builds.
     </SettingsHeading>
     <ul aria-label="Apps" class="box m-0 list-none p-0">
         {data.items.length === 0 ? (
             <li class="box-empty">
-                No apps yet. Publish one with <code class="mono">pkg store publish</code>.
+                No apps yet. Publish one with <code class="mono">pkg server publish</code>.
             </li>
         ) : (
             data.items.map(app => <li class="box-row app-row">

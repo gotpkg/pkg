@@ -1,6 +1,6 @@
 # PkgAppUpdates
 
-`PkgAppUpdates` lets an iOS app offer its own updates from a private pkg store. It checks the store while the app is active, offers a newer eligible build, asks the store for a short-lived installation grant when the person (or the app) requests it, and hands the resulting `itms-services` URL to iOS. It also reports which build ran, so the store can show members and administrators what is actually running.
+`PkgAppUpdates` lets an iOS app offer its own updates from a pkg server. It checks the server while the app is active, offers a newer eligible build, asks the server for a short-lived installation grant when the person (or the app) requests it, and hands the resulting `itms-services` URL to iOS. It also reports which build ran, so the server can show members and administrators what is actually running.
 
 The SDK is optional. Publishing, the catalog, the website, pkg, and the CLI behave the same for apps that never embed it. This README and the DocC catalog in `Sources/PkgAppUpdates/PkgAppUpdates.docc` own the SDK's public API and lifecycle contract; the `/api/updates/v1` operations in [`services/api/openapi.json`](../../../services/api/openapi.json) own the wire contract. [Adding in-app updates](../../../guides/adding-in-app-updates.md) teaches adoption.
 
@@ -8,14 +8,14 @@ The SDK is optional. Publishing, the catalog, the website, pkg, and the CLI beha
 
 - iOS 17.0 or later. Every public release from iOS 17.0 through the newest public 27.x is supported; apps that adopt the SDK may use any deployment target in that range.
 - Swift 6 and the Swift Package Manager. No third-party dependencies.
-- pkg installed on the same device and signed in to the store.
-- The app signed by the same Apple development team as the operator's pkg build, with the keychain-sharing entitlement for pkg's update group, normally `$(AppIdentifierPrefix)dev.gotpkg.store.updates`.
+- pkg installed on the same device and signed in to the server.
+- The app signed by the same Apple development team as the operator's pkg build, with the keychain-sharing entitlement for pkg's update group, normally `$(AppIdentifierPrefix)dev.gotpkg.pkg.updates`.
 
 Add the package `https://github.com/gotpkg/pkg` and depend on its only library product, `PkgAppUpdates`. SDK releases follow pkg's version numbers and release notes; an incompatible change needs a new major version and a new update-protocol version.
 
 ## Shared update credential and trust
 
-While pkg is signed in, it keeps one generic-password keychain item in the shared access group: service `dev.gotpkg.store.updates`, account `update-credential`, readable after first unlock on this device only, never synchronized to iCloud Keychain. Its value is JSON with the store `origin`, the update `protocolVersion`, an opaque `credential`, and its `expiresAt` time. The SDK only reads this item; it never writes, deletes, or shows the store's login.
+While pkg is signed in, it keeps one generic-password keychain item in the shared access group: service `dev.gotpkg.pkg.updates`, account `update-credential`, readable after first unlock on this device only, never synchronized to iCloud Keychain. Its value is JSON with the server `origin`, the update `protocolVersion`, an opaque `credential`, and its `expiresAt` time. The SDK only reads this item; it never writes, deletes, or shows the server's login.
 
 The credential authorizes update checks, installation grants for the current eligible build of an app signed by pkg's team, and launch reports. Any app in the access group can read it, and the bundle identifier in a request is the app's claim rather than an authenticated identity. **Adding an app to the access group is therefore an operator trust decision**: only add apps you sign and trust as much as pkg itself.
 
@@ -23,7 +23,7 @@ The credential authorizes update checks, installation grants for the current eli
 
 ```swift
 let configuration = try UpdateConfiguration(
-    keychainAccessGroup: "ABCDE12345.dev.gotpkg.store.updates"
+    keychainAccessGroup: "ABCDE12345.dev.gotpkg.pkg.updates"
 )
 let updates = UpdateController(configuration: configuration)
 ```
@@ -31,7 +31,7 @@ let updates = UpdateController(configuration: configuration)
 | Option                | Default    | Contract                                                                                                                                                                                           |
 | --------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `keychainAccessGroup` | required   | Pkg's shared access group with the team prefix expanded. The prefix (before the first period) must be a 10-character team ID; the SDK sends it as the app's team.                                  |
-| `pinnedOrigin`        | `nil`      | When set, the SDK uses the shared credential only if it belongs to this store origin.                                                                                                              |
+| `pinnedOrigin`        | `nil`      | When set, the SDK uses the shared credential only if it belongs to this server origin.                                                                                                             |
 | `checkInterval`       | 15 minutes | How often to check while active. Shorter than 60 seconds is refused when the configuration is created.                                                                                             |
 | `installationMode`    | `.manual`  | `.manual` installs only on request. `.automatic(preparation:)` also asks iOS to prompt once per release, calling the optional preparation handler first.                                           |
 | `reportsLaunches`     | `true`     | `false` sends no launch reports and creates no installation ID.                                                                                                                                    |
@@ -46,7 +46,7 @@ The configuration initializer throws `UpdateConfigurationError` for an invalid a
 - **Checks only while active.** Becoming active checks immediately, then every `checkInterval` while the app stays active. `checkForUpdates()` checks on request. While the app is inactive, nothing is sent and `checkForUpdates()` returns without checking.
 - **Coalesced.** Concurrent checks, whoever starts them, share one request and return after its result is applied.
 - **Cancellation.** A cancelled caller stops waiting at once; the shared request is cancelled when no caller and no polling still wait for it, and its result is discarded. Resigning active cancels every check, installation request that has not reached iOS yet, and launch report in flight. A result that arrives after its lifecycle ended, even after the app became active again, is discarded.
-- **`Retry-After`.** A `429` or `503` response with `Retry-After` suspends every request to the store until that time. Checks requested before then return without contacting the store, and polling waits for whichever is later, the interval or the retry time.
+- **`Retry-After`.** A `429` or `503` response with `Retry-After` suspends every request to the server until that time. Checks requested before then return without contacting the server, and polling waits for whichever is later, the interval or the retry time.
 - **Bounded, strict responses.** A response larger than 256 KiB is rejected. Responses must be JSON with every required member of the documented type; duplicate member names are rejected, and unknown members are ignored. An offer that is not newer than the running build, by numeric version then build comparison, is rejected.
 
 A check sends the app's team, bundle identifier, version, build, and iOS version, with the shared credential as a bearer token. It never creates an installation grant.
@@ -55,37 +55,37 @@ A check sends the app's team, bundle identifier, version, build, and iOS version
 
 `status` is the latest settled result; it keeps its value while a new check runs (`isChecking`) and while installation is being requested (`isRequestingInstallation`). Every case is a state the app can show; none crashes.
 
-| `UpdateStatus`                      | Meaning                                                                                                                                                                                                   |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.notChecked`                       | No check has finished since the controller was created.                                                                                                                                                   |
-| `.keychainEntitlementMissing`       | The app lacks the keychain-sharing entitlement for the configured group.                                                                                                                                  |
-| `.credentialUnreadable`             | The shared item exists but could not be read or is not a valid update item.                                                                                                                               |
-| `.originMismatch(expected:actual:)` | The shared item belongs to a store other than `pinnedOrigin`.                                                                                                                                             |
-| `.teamMismatch`                     | The store says the app's team is not the team pkg is signed by.                                                                                                                                           |
-| `.pkgMustConnect(_:)`               | The shared credential is missing, expired, or revoked. pkg must connect; `openPkg()` opens it.                                                                                                            |
-| `.unknownApp`                       | The store has no app with this team and bundle identifier.                                                                                                                                                |
-| `.upToDate`                         | The running build is the newest eligible build.                                                                                                                                                           |
-| `.updateAvailable(_:)`              | A newer eligible release, with artifact ID, version, build, minimum iOS, publication time, provisioning expiry, notes, and store origin.                                                                  |
-| `.updateUnavailable(_:_:)`          | A newer release exists but is expired, needs a newer iOS, or is unavailable for a reason this SDK does not recognize.                                                                                     |
-| `.failed(_:)`                       | The check failed: no connection, the store is unavailable (with its retry time), the response was too large or invalid, or the store sent an unexpected status or an outcome this SDK does not recognize. |
+| `UpdateStatus`                      | Meaning                                                                                                                                                                                                     |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.notChecked`                       | No check has finished since the controller was created.                                                                                                                                                     |
+| `.keychainEntitlementMissing`       | The app lacks the keychain-sharing entitlement for the configured group.                                                                                                                                    |
+| `.credentialUnreadable`             | The shared item exists but could not be read or is not a valid update item.                                                                                                                                 |
+| `.originMismatch(expected:actual:)` | The shared item belongs to a server other than `pinnedOrigin`.                                                                                                                                              |
+| `.teamMismatch`                     | The server says the app's team is not the team pkg is signed by.                                                                                                                                            |
+| `.pkgMustConnect(_:)`               | The shared credential is missing, expired, or revoked. pkg must connect; `openPkg()` opens it.                                                                                                              |
+| `.unknownApp`                       | The server has no app with this team and bundle identifier.                                                                                                                                                 |
+| `.upToDate`                         | The running build is the newest eligible build.                                                                                                                                                             |
+| `.updateAvailable(_:)`              | A newer eligible release, with artifact ID, version, build, minimum iOS, publication time, provisioning expiry, notes, and server origin.                                                                   |
+| `.updateUnavailable(_:_:)`          | A newer release exists but is expired, needs a newer iOS, or is unavailable for a reason this SDK does not recognize.                                                                                       |
+| `.failed(_:)`                       | The check failed: no connection, the server is unavailable (with its retry time), the response was too large or invalid, or the server sent an unexpected status or an outcome this SDK does not recognize. |
 
-`isRunningBuildWithdrawn` reports whether the store's most recent answer said the running build has been withdrawn; it is `false` until the store answers. `runningBuild` holds the bundle identifier, version, build, and the embedded provisioning profile's expiry when the bundle contains a readable profile.
+`isRunningBuildWithdrawn` reports whether the server's most recent answer said the running build has been withdrawn; it is `false` until the server answers. `runningBuild` holds the bundle identifier, version, build, and the embedded provisioning profile's expiry when the bundle contains a readable profile.
 
 ## Installation
 
-Installation is manual by default. `requestInstallation()` rechecks, in order, that the offer is still the current status, that its provisioning profile has not expired, and that this iOS version meets its minimum. Only then does it ask the store for a fresh grant for exactly that artifact and hand the returned `itms-services` URL to iOS through the `InstallationHandling` handler. If the store refuses the grant because the offer is no longer current or eligible, the SDK checks again so `status` shows the new offer. It returns an `InstallationOutcome`; `.handedOff` means iOS accepted the URL, not that the app was installed. Once a URL reaches iOS, resigning active does not change the outcome.
+Installation is manual by default. `requestInstallation()` rechecks, in order, that the offer is still the current status, that its provisioning profile has not expired, and that this iOS version meets its minimum. Only then does it ask the server for a fresh grant for exactly that artifact and hand the returned `itms-services` URL to iOS through the `InstallationHandling` handler. If the server refuses the grant because the offer is no longer current or eligible, the SDK checks again so `status` shows the new offer. It returns an `InstallationOutcome`; `.handedOff` means iOS accepted the URL, not that the app was installed. Once a URL reaches iOS, resigning active does not change the outcome.
 
-In `.automatic` mode, after a check finds an eligible release while the app is active, the SDK asks iOS to prompt at most once per store origin, bundle identifier, and artifact ID. It records the attempt through `UpdatePromptStoring` (by default in the app's own `UserDefaults`) before calling the optional preparation handler. If the handler throws or is cancelled, or the app resigns active, nothing is handed to iOS. Dismissing the iOS prompt does not cause another automatic prompt; `requestInstallation()` stays available. `lastInstallationOutcome` reports the most recent outcome of either kind.
+In `.automatic` mode, after a check finds an eligible release while the app is active, the SDK asks iOS to prompt at most once per server origin, bundle identifier, and artifact ID. It records the attempt through `UpdatePromptStoring` (by default in the app's own `UserDefaults`) before calling the optional preparation handler. If the handler throws or is cancelled, or the app resigns active, nothing is handed to iOS. Dismissing the iOS prompt does not cause another automatic prompt; `requestInstallation()` stays available. `lastInstallationOutcome` reports the most recent outcome of either kind.
 
 The SDK never forces an update, exits the app, or deletes data. A withdrawn running build only sets `isRunningBuildWithdrawn`.
 
 ## Opening pkg
 
-When `status` is `.pkgMustConnect`, `openPkg()` hands iOS the pkg connection link `pkg-store://connect?origin=<percent-encoded origin>&protocol=1` for the origin in the shared item, or else `pinnedOrigin`. With neither known it opens `pkg-store://connect?protocol=1`. pkg then signs in or refreshes the shared item; the next check picks it up. It returns whether iOS accepted the URL.
+When `status` is `.pkgMustConnect`, `openPkg()` hands iOS the pkg connection link `pkg-server://connect?origin=<percent-encoded origin>&protocol=1` for the origin in the shared item, or else `pinnedOrigin`. With neither known it opens `pkg-server://connect?protocol=1`. pkg then signs in or refreshes the shared item; the next check picks it up. It returns whether iOS accepted the URL.
 
 ## Launch reports
 
-Unless `reportsLaunches` is `false`, the SDK reports the running build the first time each process becomes active, whenever its build differs from the last report, and otherwise at most once every 24 hours of activity. A report contains a random installation ID, the team, bundle identifier, version, build, and iOS version. The installation ID is created in the app's own `UserDefaults`, so it is regenerated after the app is deleted and reinstalled. A report that cannot be delivered (no connection, store unavailable, or no usable credential) stays pending and is retried when the app next becomes active or checks; only the newest pending report is kept. A report the store refuses as invalid is dropped. A report shows only that a build ran.
+Unless `reportsLaunches` is `false`, the SDK reports the running build the first time each process becomes active, whenever its build differs from the last report, and otherwise at most once every 24 hours of activity. A report contains a random installation ID, the team, bundle identifier, version, build, and iOS version. The installation ID is created in the app's own `UserDefaults`, so it is regenerated after the app is deleted and reinstalled. A report that cannot be delivered (no connection, server unavailable, or no usable credential) stays pending and is retried when the app next becomes active or checks; only the newest pending report is kept. A report the server refuses as invalid is dropped. A report shows only that a build ran.
 
 ## Integration helpers
 
@@ -96,7 +96,7 @@ The app owns copy and appearance. `UpdateAction` names the three actions (`.inst
 
 ## Testing seams
 
-`UpdateController.init(configuration:credentialSource:loader:installationHandler:promptStore:clock:activityObserver:)` accepts the shared-item source (`UpdateCredentialSource`), the HTTP loader (`UpdateServiceLoading`), the URL handoff (`InstallationHandling`), the prompt store (`UpdatePromptStoring`), the clock (`UpdateClock`), and the activity source (`AppActivityObserving`), so the lifecycle can be exercised without a device.
+`UpdateController.init(configuration:credentialSource:loader:installationHandler:promptStore:clock:activityObserver:)` accepts the shared-item source (`UpdateCredentialSource`), the HTTP loader (`UpdateServiceLoading`), the URL handoff (`InstallationHandling`), the prompt server (`UpdatePromptStoring`), the clock (`UpdateClock`), and the activity source (`AppActivityObserving`), so the lifecycle can be exercised without a device.
 
 ## Development
 

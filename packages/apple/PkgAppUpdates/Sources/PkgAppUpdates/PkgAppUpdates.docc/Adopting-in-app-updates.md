@@ -4,30 +4,30 @@ Let an app signed by pkg's team find, offer, and request its own updates.
 
 ## Overview
 
-An app can adopt PkgAppUpdates when it runs on iOS 17.0 or later and is signed by the same Apple development team as the operator's pkg build. Its first build with the SDK reaches the phone through pkg, the store's website, or Xcode; later builds can then update in place. Removing the SDK from a later build returns the app to updating through pkg.
+An app can adopt PkgAppUpdates when it runs on iOS 17.0 or later and is signed by the same Apple development team as the operator's pkg build. Its first build with the SDK reaches the phone through pkg, the server's website, or Xcode; later builds can then update in place. Removing the SDK from a later build returns the app to updating through pkg.
 
 ### Decide whether to trust the app
 
-pkg keeps one shared update credential in the keychain access group `dev.gotpkg.store.updates`. Every app with that access group can read the credential and use it to check for updates, request installation grants for current builds of apps signed by the team, and send launch reports. The store cannot tell which app sent a request: the bundle identifier in each request is the app's claim.
+pkg keeps one shared update credential in the keychain access group `dev.gotpkg.pkg.updates`. Every app with that access group can read the credential and use it to check for updates, request installation grants for current builds of apps signed by the team, and send launch reports. The server cannot tell which app sent a request: the bundle identifier in each request is the app's claim.
 
 Adding an app to the access group is therefore an operator trust decision. Only add apps you sign and would trust with the same update access as pkg itself.
 
 ### Add the keychain-sharing entitlement
 
-In Xcode, add the Keychain Sharing capability to the app target and add the group `$(AppIdentifierPrefix)dev.gotpkg.store.updates`. Xcode writes it to the entitlements file:
+In Xcode, add the Keychain Sharing capability to the app target and add the group `$(AppIdentifierPrefix)dev.gotpkg.pkg.updates`. Xcode writes it to the entitlements file:
 
 ```xml
 <key>keychain-access-groups</key>
 <array>
-    <string>$(AppIdentifierPrefix)dev.gotpkg.store.updates</string>
+    <string>$(AppIdentifierPrefix)dev.gotpkg.pkg.updates</string>
 </array>
 ```
 
-Swift code does not expand `$(AppIdentifierPrefix)`. Either write the expanded group, such as `ABCDE12345.dev.gotpkg.store.updates`, or copy it into the app's `Info.plist` under a key of your choice and read it from there:
+Swift code does not expand `$(AppIdentifierPrefix)`. Either write the expanded group, such as `ABCDE12345.dev.gotpkg.pkg.updates`, or copy it into the app's `Info.plist` under a key of your choice and read it from there:
 
 ```xml
 <key>PkgUpdatesAccessGroup</key>
-<string>$(AppIdentifierPrefix)dev.gotpkg.store.updates</string>
+<string>$(AppIdentifierPrefix)dev.gotpkg.pkg.updates</string>
 ```
 
 Without the entitlement, the controller's status is ``UpdateStatus/keychainEntitlementMissing``.
@@ -54,14 +54,14 @@ struct BoxieApp: App {
 
 extension UpdateConfiguration {
     static let boxie = try! UpdateConfiguration(
-        keychainAccessGroup: "ABCDE12345.dev.gotpkg.store.updates"
+        keychainAccessGroup: "ABCDE12345.dev.gotpkg.pkg.updates"
     )
 }
 ```
 
 ``UpdateConfiguration/init(keychainAccessGroup:pinnedOrigin:checkInterval:installationMode:reportsLaunches:bundle:)`` throws ``UpdateConfigurationError`` only for a malformed access group or pinned origin, an interval under 60 seconds, or a bundle without a numeric version and build. Each is a mistake in the app itself, so the example stops at launch rather than ship a build that cannot update; handle the error instead where that is unacceptable.
 
-Pass `pinnedOrigin` to accept only the credential of one store, `checkInterval` to check more or less often than every 15 minutes (never under 60 seconds), and `reportsLaunches: false` to send no launch reports.
+Pass `pinnedOrigin` to accept only the credential of one server, `checkInterval` to check more or less often than every 15 minutes (never under 60 seconds), and `reportsLaunches: false` to send no launch reports.
 
 ### Show the state
 
@@ -79,7 +79,7 @@ struct UpdateSection: View {
                 Text("Install")
             }
         case .pkgMustConnect:
-            Text("Open pkg to sign in to your store.")
+            Text("Open pkg to sign in to your server.")
             UpdateActionButton(.openPkg, controller: updates) {
                 Text("Open pkg")
             }

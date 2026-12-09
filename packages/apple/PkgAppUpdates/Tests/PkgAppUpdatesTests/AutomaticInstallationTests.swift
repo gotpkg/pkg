@@ -26,7 +26,7 @@ struct AutomaticInstallationTests {
         #expect(
             harness.promptStore.hasPrompted(
                 for: UpdatePromptKey(
-                    storeOrigin: Fixtures.origin,
+                    serverOrigin: Fixtures.origin,
                     bundleIdentifier: Fixtures.bundleIdentifier,
                     artifactID: "art_2"
                 )
@@ -67,7 +67,7 @@ struct AutomaticInstallationTests {
         #expect(harness.handler.openedURLs.count == 1)
     }
 
-    @Test("Prompts again for a different artifact or store origin")
+    @Test("Prompts again for a different artifact or server origin")
     func promptKeyScope() async throws {
         let harness = automaticHarness()
         try await harness.activate()

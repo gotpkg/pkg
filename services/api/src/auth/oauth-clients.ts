@@ -11,7 +11,7 @@ import { OAUTH_CLIENTS, OAUTH_SCOPES } from "./constants";
  */
 export function oauthClientsPlugin() {
     return {
-        id: "pkg-store-oauth-clients",
+        id: "pkg-server-oauth-clients",
         hooks: {
             before: [
                 {

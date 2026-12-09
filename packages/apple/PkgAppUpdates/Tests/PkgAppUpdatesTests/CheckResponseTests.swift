@@ -5,7 +5,7 @@ import Testing
 
 @Suite("Check response decoding")
 struct CheckResponseTests {
-    let origin = StoreOrigin(Fixtures.origin)!
+    let origin = ServerOrigin(Fixtures.origin)!
     let runningBuild = Fixtures.runningBuild(version: "1.0", build: "10")
 
     func decode(_ reply: StubReply) throws -> CheckResponse {
@@ -28,7 +28,7 @@ struct CheckResponseTests {
             notes: "Faster sync.",
             profileExpiresAt: Date(timeIntervalSince1970: 1_800_000_000 + 200 * 86_400),
             publishedAt: try #require(InternetDate.parse("2027-01-15T08:00:00Z")),
-            storeOrigin: Fixtures.origin,
+            serverOrigin: Fixtures.origin,
             version: "1.1"
         )
         #expect(response.outcome == .available(expected))

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { OpenStore } from "../index";
+import type { OpenServer } from "../index";
 
 import { pngWithText } from "../images";
 import { publish } from "../publishing";
-import { json } from "../store";
+import { json } from "../server";
 
 type App = {
     id: string;
@@ -12,12 +12,12 @@ type App = {
     caller: { lastRequest: { artifactId: string } | null };
 };
 
-export function catalogCases(open: OpenStore): void {
+export function catalogCases(open: OpenServer): void {
     describe("catalog", () => {
         it("lists published apps and their builds to members", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const member = await store.member(admin, "viewer@example.test");
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const member = await server.member(admin, "viewer@example.test");
             const first = await publish(admin.browser);
             const second = await publish(admin.browser, { build: "2" });
             expect(second.current).toEqual({ selected: true, artifactId: second.artifact.id });
@@ -48,8 +48,8 @@ export function catalogCases(open: OpenStore): void {
         });
 
         it("paginates with an opaque cursor and caps the page size", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             for (const bundle of ["a", "b", "c"]) {
                 await publish(admin.browser, {
                     bundleId: `com.example.${bundle}`,
@@ -75,8 +75,8 @@ export function catalogCases(open: OpenStore): void {
         });
 
         it("selects the current build only if it has not changed", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             const first = await publish(admin.browser);
             const second = await publish(admin.browser, { build: "2" });
             const stale = await admin.browser.put(`/api/apps/${first.app.id}/current`, {
@@ -97,9 +97,9 @@ export function catalogCases(open: OpenStore): void {
         });
 
         it("records an installation request and refuses grants for withdrawn builds", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const member = await store.member(admin, "installer@example.test");
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const member = await server.member(admin, "installer@example.test");
             const receipt = await publish(admin.browser);
             const granted = await member.browser.post(
                 `/api/artifacts/${receipt.artifact.id}/installation-grants`,
@@ -129,8 +129,8 @@ export function catalogCases(open: OpenStore): void {
         });
 
         it("refuses profile images over the size and dimension limits, judging format by content", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             const put = (bytes: Uint8Array, type: string) =>
                 admin.browser.request("PUT", "/api/me/image", {
                     body: bytes.slice(),
@@ -154,8 +154,8 @@ export function catalogCases(open: OpenStore): void {
         });
 
         it("serves profile images only to members, without metadata", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             const png = await pngWithText();
             const put = await admin.browser.request("PUT", "/api/me/image", {
                 body: png,
@@ -170,7 +170,7 @@ export function catalogCases(open: OpenStore): void {
             const stored = new TextDecoder("latin1").decode(await image.arrayBuffer());
             expect(stored).not.toContain("tEXt");
             expect(stored).not.toContain("taken at home");
-            expect((await store.anonymous().get(new URL(me.imageUrl ?? "").pathname)).status).toBe(
+            expect((await server.anonymous().get(new URL(me.imageUrl ?? "").pathname)).status).toBe(
                 401,
             );
 

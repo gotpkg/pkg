@@ -1,17 +1,17 @@
-import { uploadParts } from "@gotpkg/store-core/db";
+import { uploadParts } from "@gotpkg/server-core/db";
 import {
     fixtureEntitlements,
     fixtureExecutable,
     fixtureIpaEntries,
     buildZip,
     xmlPlist,
-} from "@gotpkg/store-core/testing";
+} from "@gotpkg/server-core/testing";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import type { OpenStore } from "../index";
+import type { OpenServer } from "../index";
 import type { UploadInfo } from "../publishing";
-import type { TestStore } from "../store";
+import type { TestServer } from "../server";
 
 import {
     APP_TEAM,
@@ -23,7 +23,7 @@ import {
     startUpload,
     uploadAll,
 } from "../publishing";
-import { json } from "../store";
+import { json } from "../server";
 
 const ICLOUD = { "com.apple.developer.icloud-container-identifiers": ["iCloud.com.example.boxie"] };
 const BOXIE = {
@@ -34,12 +34,12 @@ const BOXIE = {
     build: "1",
 };
 
-export function uploadCases(open: OpenStore): void {
+export function uploadCases(open: OpenServer): void {
     describe("uploads and publication", () => {
         it("resumes an interrupted multipart upload and publishes once", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const partSize = store.harness.context.config.limits.uploadPartBytes;
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const partSize = server.harness.context.config.limits.uploadPartBytes;
             const bytes = withPadding(fixtureIpa(), partSize + 1000);
             const created = await startUpload(admin.browser, bytes, "resume-key");
             expect(created.status).toBe(201);
@@ -80,8 +80,8 @@ export function uploadCases(open: OpenStore): void {
         });
 
         it("refuses parts that do not match their digest or length", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             const bytes = fixtureIpa();
             const upload = await json<UploadInfo>(await startUpload(admin.browser, bytes));
             const wrongDigest = await putPart(
@@ -113,8 +113,8 @@ export function uploadCases(open: OpenStore): void {
         });
 
         it("refuses an upload whose bytes do not match the declared digest", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             const bytes = fixtureIpa();
             const created = await admin.browser.post("/api/uploads", {
                 size: bytes.length,
@@ -129,8 +129,8 @@ export function uploadCases(open: OpenStore): void {
         });
 
         it("treats an idempotency key reused for other content as a conflict", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             expect((await startUpload(admin.browser, fixtureIpa(), "same-key")).status).toBe(201);
             const conflict = await startUpload(
                 admin.browser,
@@ -140,7 +140,7 @@ export function uploadCases(open: OpenStore): void {
             expect(conflict.status).toBe(409);
             expect(await conflict.json()).toMatchObject({ code: "upload.idempotency-conflict" });
             const tooLarge = await admin.browser.post("/api/uploads", {
-                size: store.harness.context.config.limits.ipaMaxBytes + 1,
+                size: server.harness.context.config.limits.ipaMaxBytes + 1,
                 sha256: "0".repeat(64),
                 idempotencyKey: "big",
             });
@@ -148,8 +148,8 @@ export function uploadCases(open: OpenStore): void {
         });
 
         it("refuses reused and older version/build pairs", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             await publish(admin.browser, { version: "1.2", build: "10" });
             const same = await publish(admin.browser, { version: "1.2", build: "10" });
             expect(same.outcome).toBe("existing");
@@ -185,8 +185,8 @@ export function uploadCases(open: OpenStore): void {
         });
 
         it("leaves an upload staged when the current build changed meanwhile", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             const first = await publish(admin.browser);
             const staged = await uploadAll(admin.browser, fixtureIpa({ build: "3" }));
             await publish(admin.browser, { build: "2" });
@@ -201,8 +201,8 @@ export function uploadCases(open: OpenStore): void {
         });
 
         it("refuses compatibility changes unless allowed and explained", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             const first = await publish(admin.browser, {
                 entitlements: {
                     ...ICLOUD,
@@ -234,8 +234,8 @@ export function uploadCases(open: OpenStore): void {
         });
 
         it("refuses unsafe and oversized archives without publishing anything", async () => {
-            const store = await open({ limits: { zipMaxEntries: 20 } });
-            const admin = await store.bootstrapAdministrator();
+            const server = await open({ limits: { zipMaxEntries: 20 } });
+            const admin = await server.bootstrapAdministrator();
             const cases: [Uint8Array, string][] = [
                 [
                     buildZip([
@@ -290,9 +290,9 @@ export function uploadCases(open: OpenStore): void {
             expect(apps.items).toHaveLength(0);
         });
 
-        it("refuses metadata beyond the store's limits", async () => {
-            const store = await open({ limits: { ipaMetadataMaxBytes: 200 } });
-            const admin = await store.bootstrapAdministrator();
+        it("refuses metadata beyond the server's limits", async () => {
+            const server = await open({ limits: { ipaMetadataMaxBytes: 200 } });
+            const admin = await server.bootstrapAdministrator();
             const upload = await uploadAll(admin.browser, fixtureIpa());
             const refused = await publication(admin.browser, upload.id);
             expect(refused.status).toBe(422);
@@ -300,8 +300,8 @@ export function uploadCases(open: OpenStore): void {
         });
 
         it("stores a part once while another request for it is told to retry", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             const bytes = fixtureIpa();
             const upload = await json<UploadInfo>(await startUpload(admin.browser, bytes));
             const { promise: released, resolve: release } = Promise.withResolvers<void>();
@@ -326,7 +326,7 @@ export function uploadCases(open: OpenStore): void {
                     "Content-Digest": await contentDigest(bytes),
                 },
             });
-            await partClaimed(store, upload.id);
+            await partClaimed(server, upload.id);
 
             const second = await putPart(admin.browser, upload.id, 1, bytes);
             expect(second.status).toBe(409);
@@ -340,8 +340,8 @@ export function uploadCases(open: OpenStore): void {
         });
 
         it("aborts a staged upload", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             const bytes = fixtureIpa();
             const upload = await json<UploadInfo>(await startUpload(admin.browser, bytes));
             expect((await admin.browser.delete(`/api/uploads/${upload.id}`)).status).toBe(204);
@@ -355,11 +355,11 @@ export function uploadCases(open: OpenStore): void {
 }
 
 /**
- * Waits until a request holds the claim on an upload's part, read from the store's database the
+ * Waits until a request holds the claim on an upload's part, read from the server's database the
  * way the server records it, so the next request deterministically finds it in progress.
  */
-async function partClaimed(store: TestStore, uploadId: string): Promise<void> {
-    const { db } = store.harness.context.persistence;
+async function partClaimed(server: TestServer, uploadId: string): Promise<void> {
+    const { db } = server.harness.context.persistence;
     for (let attempt = 0; attempt < 500; attempt++) {
         const claims = await db
             .select()

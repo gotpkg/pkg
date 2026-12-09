@@ -1,13 +1,13 @@
 import { adminApi, bearerApi } from "./support/clients";
 import { expect, test } from "./support/fixtures";
 import { publishFixture } from "./support/publish";
-import { STORE_SETTINGS } from "./support/stores";
+import { SERVER_SETTINGS } from "./support/servers";
 
-// Publishing credentials for `pkg store publish` in CI (README "Administration").
+// Publishing credentials for `pkg server publish` in CI (README "Administration").
 
 const APP = { name: "Scoped App", bundleId: "com.example.scoped" };
 const preflight = {
-    teamId: STORE_SETTINGS.STORE_PKG_TEAM_ID,
+    teamId: SERVER_SETTINGS.PKG_SERVER_PKG_TEAM_ID,
     bundleId: APP.bundleId,
     version: "9.0",
     build: "900",
@@ -19,7 +19,7 @@ test.use({
 
 test.beforeAll(async ({ baseURL }, testInfo) => {
     const admin = await adminApi(baseURL!, testInfo);
-    await publishFixture(admin, STORE_SETTINGS.STORE_PKG_TEAM_ID, {
+    await publishFixture(admin, SERVER_SETTINGS.PKG_SERVER_PKG_TEAM_ID, {
         ...APP,
         version: "1.0",
         build: "1",
@@ -39,7 +39,7 @@ test("a credential's secret shows once, publishing works with it, and revoking i
     await form.getByRole("button", { name: "Create credential" }).click();
 
     const issued = page.getByRole("status").filter({ hasText: "shown only once" });
-    await expect(issued).toContainText("PKG_STORE_TOKEN");
+    await expect(issued).toContainText("PKG_SERVER_TOKEN");
     const secret = (await issued
         .locator("code")
         .filter({ hasText: /^pkgp_/ })

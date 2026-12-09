@@ -1,7 +1,7 @@
 import { defineConfig } from "@hey-api/openapi-ts";
 import { defineConfig as hono } from "@roonieone/hey-api-hono";
 
-// The server side: `mise run store:generate` writes src/api/generated/ from the hand-written
+// The server side: `mise run server:generate` writes src/api/generated/ from the hand-written
 // openapi.json: its types, the Zod schemas the routes validate with, and the Hono routes the
 // handlers plug into. Responses are validated too, so the server cannot send a status, media type
 // or body the document does not allow.

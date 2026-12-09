@@ -1,12 +1,12 @@
 # ``PkgAppUpdates``
 
-Offer your app's own updates from a private pkg store.
+Offer your app's own updates from a pkg server.
 
 ## Overview
 
-PkgAppUpdates checks the store that pkg is signed in to while your app is active, offers a newer eligible build, and hands a short-lived installation URL to iOS when someone asks to install it. It also reports which build ran, so the store can show what is actually running.
+PkgAppUpdates checks the server that pkg is signed in to while your app is active, offers a newer eligible build, and hands a short-lived installation URL to iOS when someone asks to install it. It also reports which build ran, so the server can show what is actually running.
 
-The SDK uses the update credential that pkg shares with apps signed by the same development team. It never shows the store's login: when the credential is missing, expired, or revoked, it says that pkg must connect and offers to open pkg.
+The SDK uses the update credential that pkg shares with apps signed by the same development team. It never shows the server's login: when the credential is missing, expired, or revoked, it says that pkg must connect and offers to open pkg.
 
 A successful handoff means iOS accepted the installation URL. iOS then asks the person to confirm, downloads the build, validates it, and replaces the app; the SDK cannot observe those steps. The SDK never forces an update, exits your app, or deletes data.
 

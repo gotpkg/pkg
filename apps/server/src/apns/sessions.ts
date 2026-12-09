@@ -1,6 +1,6 @@
 import http2 from "node:http2";
 
-import type { PushEnvironment } from "@gotpkg/store-core";
+import type { PushEnvironment } from "@gotpkg/server-core";
 
 /** One reusable HTTP/2 connection per APNs environment, reopened after APNs retires it. */
 export interface SessionPool {

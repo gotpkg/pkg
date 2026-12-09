@@ -67,7 +67,7 @@ const [credentials, apps] = await Promise.all([
 ]);
 const appName = (id: string) => apps.data.items.find(app => app.id === id)?.name ?? id;
 const done = doneMessage(Astro.url, { revoked: "The credential was revoked." });
-// The secret of the credential just created, shown this once: the store never shows it again.
+// The secret of the credential just created, shown this once: the server never shows it again.
 const flashed =
     Astro.request.method === "GET" ? takeFlash(Astro.cookies, PAGE, "secret") : undefined;
 const secret = typeof flashed === "string" ? flashed : null;
@@ -75,7 +75,7 @@ const secret = typeof flashed === "string" ? flashed : null;
 
 <Settings title="Automation">
     <SettingsHeading title="Automation">
-        Publishing credentials for <code class="mono">pkg store publish</code> in CI or scripts. A
+        Publishing credentials for <code class="mono">pkg server publish</code> in CI or scripts. A
         credential can only publish, optionally only some apps, and expires.
     </SettingsHeading>
     {done === null ? null : <Notice tone="success">{done}</Notice>}
@@ -84,8 +84,8 @@ const secret = typeof flashed === "string" ? flashed : null;
             <div class="flex flex-col gap-2">
                 <span>
                     Copy this secret now: it’s shown only once. Store it as{" "}
-                    <code class="mono">PKG_STORE_TOKEN</code> where{" "}
-                    <code class="mono">pkg store publish</code> runs.
+                    <code class="mono">PKG_SERVER_TOKEN</code> where{" "}
+                    <code class="mono">pkg server publish</code> runs.
                 </span>
                 <code class="mono">{secret}</code>
                 <span><CopyButton client:load label="Copy secret" text={secret} /></span>

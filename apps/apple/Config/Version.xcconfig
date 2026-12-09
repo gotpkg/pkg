@@ -1,5 +1,5 @@
 // pkg's version, in one machine-writable place. MARKETING_VERSION follows pkg's release version;
-// CURRENT_PROJECT_VERSION is the build number, which `pkg store publish` replaces with a newer one
+// CURRENT_PROJECT_VERSION is the build number, which `pkg server publish` replaces with a newer one
 // on every publication.
 MARKETING_VERSION = 0.1.2
 CURRENT_PROJECT_VERSION = 1

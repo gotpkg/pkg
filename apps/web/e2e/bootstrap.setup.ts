@@ -1,13 +1,14 @@
 import { expect, photo, test, withVirtualAuthenticator } from "./support/fixtures";
 import { linkIn, mailCount, waitForMail } from "./support/mail";
 import { accountLink } from "./support/members";
-import { ADMIN_EMAIL, adminStatePath } from "./support/stores";
+import { ADMIN_EMAIL, adminStatePath } from "./support/servers";
 
-// A fresh store has no account. The operator's STORE_ADMIN_EMAIL becomes the first administrator
-// only by proving the mailbox: a sign-in link request sends it an invitation, and joining through
-// it creates the account. The administrator's browser state is saved for the other files.
+// A fresh server has no account. The operator's PKG_SERVER_ADMIN_EMAIL becomes the first
+// administrator only by proving the mailbox: a sign-in link request sends it an invitation, and
+// joining through it creates the account. The administrator's browser state is saved for the other
+// files.
 
-test("the operator joins a fresh store through a sign-in link, with a name, a photo and a passkey", async ({
+test("the operator joins a fresh server through a sign-in link, with a name, a photo and a passkey", async ({
     page,
     harness,
     baseURL,
@@ -25,13 +26,13 @@ test("the operator joins a fresh store through a sign-in link, with a name, a ph
     await linkForm.getByLabel("Email address").fill(stranger);
     await linkForm.getByRole("button", { name: "Email me a link" }).click();
     await expect(page.getByRole("status")).toHaveText(
-        `If ${stranger} is on this store’s list, a sign-in link is on its way. It works once, for 10 minutes.`,
+        `If ${stranger} is on this server’s list, a sign-in link is on its way. It works once, for 10 minutes.`,
     );
 
     await linkForm.getByLabel("Email address").fill(ADMIN_EMAIL);
     await linkForm.getByRole("button", { name: "Email me a link" }).click();
     await expect(page.getByRole("status")).toHaveText(
-        `If ${ADMIN_EMAIL} is on this store’s list, a sign-in link is on its way. It works once, for 10 minutes.`,
+        `If ${ADMIN_EMAIL} is on this server’s list, a sign-in link is on its way. It works once, for 10 minutes.`,
     );
     const invitation = await waitForMail(harness, ADMIN_EMAIL, 0);
     expect(await mailCount(harness, stranger)).toBe(0);
@@ -41,7 +42,7 @@ test("the operator joins a fresh store through a sign-in link, with a name, a ph
     expect(new URL(joinLink).hash).toMatch(/^#token=./);
     await page.goto(joinLink);
     await expect(
-        page.getByRole("heading", { name: `Join the store at ${new URL(baseURL!).host}` }),
+        page.getByRole("heading", { name: `Join the pkg server at ${new URL(baseURL!).host}` }),
     ).toBeVisible();
     await expect(page.getByText(`You were invited as ${ADMIN_EMAIL}.`)).toBeVisible();
     await expect(page.getByText(/Joining doesn’t register a device/)).toBeVisible();
@@ -76,7 +77,7 @@ test("the operator joins a fresh store through a sign-in link, with a name, a ph
     const image = await page.request.get((await avatar.getAttribute("src"))!);
     expect(image.headers()["content-type"]).toBe("image/jpeg");
 
-    // The account settings list the store's administration for an administrator.
+    // The account settings list the server's administration for an administrator.
     await accountLink(page, "Ada Admin").click();
     const settings = page.getByRole("navigation", { name: "Settings" });
     await expect(settings.getByRole("heading", { name: "Administration" })).toBeVisible();

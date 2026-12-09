@@ -1,4 +1,4 @@
-import type { EmailSender } from "@gotpkg/store-core";
+import type { EmailSender } from "@gotpkg/server-core";
 
 import { EmailDeliveryError } from "./delivery-error";
 import { parseSender } from "./sender";
@@ -6,7 +6,7 @@ import { parseSender } from "./sender";
 type EmailServiceAddress = string | { name: string; email: string };
 
 /**
- * What the store uses of a Worker's `send_email` binding (`SendEmail`), stated here so that Node,
+ * What the server uses of a Worker's `send_email` binding (`SendEmail`), stated here so that Node,
  * which imports this package without Workers' types, can type-check it.
  */
 export interface EmailServiceBinding {
@@ -22,7 +22,7 @@ export interface EmailServiceBinding {
 export type CloudflareEmailOptions = {
     /** The Worker's `send_email` binding, allowed to send from `from`'s address. */
     binding: EmailServiceBinding;
-    /** The sender, such as `pkg store <store@example.com>`, or a bare address. */
+    /** The sender, such as `pkg <pkg@example.com>`, or a bare address. */
     from: string;
 };
 

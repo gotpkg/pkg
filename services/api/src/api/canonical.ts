@@ -6,8 +6,8 @@ import { canonicalDocument, OpenApiDocument } from "./openapi";
 const METHODS = new Set(["get", "put", "post", "delete", "patch"]);
 
 /**
- * The canonical document: openapi.json merged with the Better Auth endpoints the store offers,
- * under /auth. Better Auth labels each of its operations with a `bearerAuth` scheme the store does
+ * The canonical document: openapi.json merged with the Better Auth endpoints the server offers,
+ * under /auth. Better Auth labels each of its operations with a `bearerAuth` scheme the server does
  * not accept; its endpoints take the session cookie when they need one and check it themselves,
  * so each says that (`[{}, { session: [] }]`), and Better Auth's own schemes are dropped. Its
  * model schemas also use `type: "json"` for free-form columns, which is not a JSON Schema type and
@@ -15,11 +15,11 @@ const METHODS = new Set(["get", "put", "post", "delete", "patch"]);
  */
 export async function buildCanonicalDocument(auth: Auth): Promise<OpenApiDocument> {
     const generated = OpenApiDocument.parse(await auth.api.generateOpenAPISchema());
-    const normalized = OpenApiDocument.parse(withoutJsonType(withStoreSecurity(generated)));
+    const normalized = OpenApiDocument.parse(withoutJsonType(withServerSecurity(generated)));
     return canonicalDocument(OpenApiDocument.parse(ownDocument), normalized, "/auth");
 }
 
-function withStoreSecurity(document: OpenApiDocument): OpenApiDocument {
+function withServerSecurity(document: OpenApiDocument): OpenApiDocument {
     const paths: Record<string, Record<string, unknown>> = {};
     for (const [path, item] of Object.entries(document.paths ?? {})) {
         paths[path] = Object.fromEntries(

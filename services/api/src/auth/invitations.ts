@@ -1,12 +1,12 @@
-import type { StoreContext } from "@gotpkg/store-core";
+import type { ServerContext } from "@gotpkg/server-core";
 import type { BetterAuthPlugin } from "better-auth";
 
-import { acceptInvitation, inspectInvitation, renewInvitation } from "@gotpkg/store-core";
+import { acceptInvitation, inspectInvitation, renewInvitation } from "@gotpkg/server-core";
 import { APIError, createAuthEndpoint, originCheckMiddleware } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { z } from "zod";
 
-import { withStoreErrors } from "./errors";
+import { withServerErrors } from "./errors";
 
 const token = z
     .string()
@@ -18,12 +18,12 @@ const invitationStates = ["valid", "expired", "used", "superseded", "withdrawn",
 
 /**
  * The invitation endpoints the website's join page calls, inside Better Auth so accepting one
- * sets Better Auth's own session cookie. store-core owns the rules: an invitation works only for
+ * sets Better Auth's own session cookie. server-core owns the rules: an invitation works only for
  * its address, once, until it expires, and a newer link replaces an older one.
  */
-export function invitationPlugin(context: StoreContext) {
+export function invitationPlugin(context: ServerContext) {
     return {
-        id: "pkg-store-invitations",
+        id: "pkg-server-invitations",
         endpoints: {
             inspectInvitation: createAuthEndpoint(
                 "/invitation/inspect",
@@ -90,7 +90,7 @@ export function invitationPlugin(context: StoreContext) {
                     metadata: {
                         openapi: {
                             operationId: "acceptInvitation",
-                            summary: "Join the store with an invitation link and sign in.",
+                            summary: "Join the server with an invitation link and sign in.",
                             description:
                                 "Creates the account for the invited address (or reactivates a re-invited one) and sets the session cookie. Works once per link, only before it expires and only while it is the newest link for its address. Errors carry the code invitation.not-found, invitation.expired, invitation.used, invitation.superseded, invitation.withdrawn or member.name-required.",
                             responses: {
@@ -114,7 +114,7 @@ export function invitationPlugin(context: StoreContext) {
                     },
                 },
                 async ctx => {
-                    const accepted = await withStoreErrors(() =>
+                    const accepted = await withServerErrors(() =>
                         acceptInvitation(context, { token: ctx.body.token, name: ctx.body.name }),
                     );
                     const { internalAdapter } = ctx.context;

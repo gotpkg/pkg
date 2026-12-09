@@ -12,8 +12,8 @@ import {
 } from "./apns-sender-container";
 
 const START: SenderStart = {
-    image: "registry.cloudflare.com/account/pkg-store-apnssender@sha256:abc",
-    env: { STORE_PKG_BUNDLE_ID: "com.example.pkg" },
+    image: "registry.cloudflare.com/account/pkg-server-apnssender@sha256:abc",
+    env: { PKG_SERVER_PKG_BUNDLE_ID: "com.example.pkg" },
 };
 
 /**

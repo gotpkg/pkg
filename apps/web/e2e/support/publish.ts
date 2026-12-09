@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { buildFixtureIpa } from "@gotpkg/store-core/testing";
+import { buildFixtureIpa } from "@gotpkg/server-core/testing";
 import type { APIRequestContext } from "@playwright/test";
 
 export interface FixtureRelease {
@@ -21,7 +21,7 @@ async function json<T>(response: Awaited<ReturnType<APIRequestContext["get"]>>):
 }
 
 /**
- * Publishes a tiny generated IPA through the store's own publishing API, as `pkg store publish`
+ * Publishes a tiny generated IPA through the server's own publishing API, as `pkg server publish`
  * would: upload, parts, then publication against the app's current build. `api` must carry an
  * administrator's session.
  */

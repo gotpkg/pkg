@@ -1,4 +1,4 @@
-import type { StoreContext } from "@gotpkg/store-core";
+import type { ServerContext } from "@gotpkg/server-core";
 
 import {
     createAutomationCredential,
@@ -9,7 +9,7 @@ import {
     preflightPublication,
     publishUpload,
     revokeAutomationCredential,
-} from "@gotpkg/store-core";
+} from "@gotpkg/server-core";
 
 import type { ApiEnv } from "../env";
 import type { RouteHandlers } from "../generated/hono.gen";
@@ -29,7 +29,7 @@ type PublishingOperations =
     | "revokeAutomationCredential";
 
 export function publishingHandlers(
-    context: StoreContext,
+    context: ServerContext,
 ): Pick<RouteHandlers<ApiEnv>, PublishingOperations> {
     return {
         async preflightPublication(c) {

@@ -9,7 +9,7 @@
 	<key>keychain-access-groups</key>
 	<array>
 		<string>$(AppIdentifierPrefix)$(PKG_BUNDLE_ID)</string>
-		<string>$(AppIdentifierPrefix)dev.gotpkg.store.updates</string>
+		<string>$(AppIdentifierPrefix)dev.gotpkg.pkg.updates</string>
 	</array>
 </dict>
 </plist>

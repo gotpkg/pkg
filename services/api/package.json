@@ -1,5 +1,5 @@
 {
-    "name": "@gotpkg/store-api",
+    "name": "@gotpkg/server-api",
     "version": "0.1.2",
     "private": true,
     "type": "module",
@@ -12,7 +12,7 @@
     "dependencies": {
         "@better-auth/oauth-provider": "catalog:",
         "@better-auth/passkey": "catalog:",
-        "@gotpkg/store-core": "workspace:*",
+        "@gotpkg/server-core": "workspace:*",
         "@hono/standard-validator": "^0.4.1",
         "@standard-schema/spec": "^1.1.0",
         "better-auth": "catalog:",

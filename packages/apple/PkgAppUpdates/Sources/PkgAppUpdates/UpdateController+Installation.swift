@@ -4,8 +4,8 @@ extension UpdateController {
     /// Requests installation of the offered release and hands its installation URL to iOS.
     ///
     /// The controller first confirms that the release is still the current offer, that its provisioning profile has
-    /// not expired, and that this iOS version meets its minimum. Then it asks the store for a fresh grant for exactly
-    /// that artifact and hands the returned `itms-services` URL to iOS. When the store refuses because the offer is
+    /// not expired, and that this iOS version meets its minimum. Then it asks the server for a fresh grant for exactly
+    /// that artifact and hands the returned `itms-services` URL to iOS. When the server refuses because the offer is
     /// no longer current, the controller checks again and returns ``InstallationOutcome/offerChanged``.
     ///
     /// Cancelling the calling task, or the app resigning active, cancels the request until the URL reaches iOS.
@@ -25,9 +25,9 @@ extension UpdateController {
         }
     }
 
-    /// Opens pkg so it can connect to the store, when ``status`` is ``UpdateStatus/pkgMustConnect(_:)``.
+    /// Opens pkg so it can connect to the server, when ``status`` is ``UpdateStatus/pkgMustConnect(_:)``.
     ///
-    /// The controller hands iOS pkg's connection link for the store named by the shared item or
+    /// The controller hands iOS pkg's connection link for the server named by the shared item or
     /// ``UpdateConfiguration/pinnedOrigin``. Pkg then signs in or refreshes the shared credential.
     ///
     /// - Returns: Whether iOS accepted the link; `false` when pkg is not installed or pkg does not need to connect.
@@ -46,7 +46,7 @@ extension UpdateController {
             return
         }
         let key = UpdatePromptKey(
-            storeOrigin: release.storeOrigin,
+            serverOrigin: release.serverOrigin,
             bundleIdentifier: runningBuild.bundleIdentifier,
             artifactID: release.artifactID
         )

@@ -1,23 +1,23 @@
-# A personal app store on one host: the store behind Caddy, which terminates TLS for the store's
-# public origin. Copy this file to compose.yaml and store.env.example to store.env, replace every
+# A pkg server on one host: the server behind Caddy, which terminates TLS for the server's
+# public origin. Copy this file to compose.yaml and server.env.example to server.env, replace every
 # placeholder, then `docker compose up -d`.
 #
-# SQLite allows one server per data volume: run a single `store` replica.
-name: pkg-store
+# SQLite allows one server process per data volume: run a single `server` replica.
+name: pkg-server
 
 services:
-    store:
+    server:
         # Pin the release you run.
-        image: ghcr.io/gotpkg/pkg-store:latest
+        image: ghcr.io/gotpkg/pkg-server:latest
         restart: unless-stopped
-        env_file: store.env
+        env_file: server.env
         environment:
-            # Only Caddy's forwarded client addresses are believed; the store is not published.
-            STORE_TRUSTED_PROXIES: 172.31.255.2
+            # Only Caddy's forwarded client addresses are believed; the server is not published.
+            PKG_SERVER_TRUSTED_PROXIES: 172.31.255.2
         volumes:
-            - store-data:/data
+            - server-data:/data
         networks:
-            store:
+            server:
                 ipv4_address: 172.31.255.3
         # Time for an upload being finalized when the container is stopped to finish.
         stop_grace_period: 2m
@@ -36,28 +36,28 @@ services:
             - caddy-data:/data
             - caddy-config:/config
         networks:
-            store:
+            server:
                 ipv4_address: 172.31.255.2
         depends_on:
-            - store
+            - server
 
 configs:
-    # Replace store.example.com with the host of STORE_ORIGIN. Caddy obtains its certificate and
+    # Replace pkg.example.com with the host of PKG_SERVER_ORIGIN. Caddy obtains its certificate and
     # sets X-Forwarded-For. Keep access logging off: download links carry short-lived capabilities.
     caddyfile:
         content: |
-            store.example.com {
-                reverse_proxy store:3000
+            pkg.example.com {
+                reverse_proxy server:3000
             }
 
 networks:
-    store:
+    server:
         ipam:
             config:
                 - subnet: 172.31.255.0/24
 
 volumes:
     # The database and every published artifact: back this volume up.
-    store-data:
+    server-data:
     caddy-data:
     caddy-config:

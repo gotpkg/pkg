@@ -1,10 +1,10 @@
 {
     "$schema": "node_modules/wrangler/config-schema.json",
-    // The store's one Worker: every page, the API at /api, downloads at /dl, the scheduled outbox
+    // The server's one Worker: every page, the API at /api, downloads at /dl, the scheduled outbox
     // drain, and the APNs sender Container. Nothing here names an operator: the deploy
     // configuration (tools/worker-config.ts) adds the account, route, database id and public
     // variables from the environment, for production or a preview.
-    "name": "pkg-store",
+    "name": "pkg-server",
     "compatibility_date": "2026-11-01",
     "compatibility_flags": ["nodejs_compat"],
     // The Cloudflare Vite plugin builds this entry into dist/ and writes the deployable config
@@ -14,38 +14,38 @@
     "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
     "workers_dev": false,
     "preview_urls": false,
-    // Public configuration. Empty values fail the store's configuration check with the name of
+    // Public configuration. Empty values fail the server's configuration check with the name of
     // each missing variable; deployments and local runs supply real ones.
     "vars": {
-        "STORE_ORIGIN": "",
-        "STORE_PKG_TEAM_ID": "",
-        "STORE_PKG_BUNDLE_ID": "",
-        "STORE_EMAIL_FROM": "",
-        "STORE_STORAGE": "r2"
+        "PKG_SERVER_ORIGIN": "",
+        "PKG_SERVER_PKG_TEAM_ID": "",
+        "PKG_SERVER_PKG_BUNDLE_ID": "",
+        "PKG_SERVER_EMAIL_FROM": "",
+        "PKG_SERVER_STORAGE": "r2"
     },
     "secrets": {
         "required": [
-            "STORE_AUTH_SECRET",
-            "STORE_ADMIN_EMAIL",
-            "STORE_APNS_KEY_ID",
-            "STORE_APNS_TEAM_ID",
-            "STORE_APNS_PRIVATE_KEY"
+            "PKG_SERVER_AUTH_SECRET",
+            "PKG_SERVER_ADMIN_EMAIL",
+            "PKG_SERVER_APNS_KEY_ID",
+            "PKG_SERVER_APNS_TEAM_ID",
+            "PKG_SERVER_APNS_PRIVATE_KEY"
         ]
     },
     "d1_databases": [
         {
             "binding": "D1",
-            "database_name": "pkg-store",
+            "database_name": "pkg-server",
             "migrations_dir": "../../services/api/drizzle",
             "migrations_pattern": "../../services/api/drizzle/*/migration.sql"
         }
     ],
     // Private: no public bucket access and no r2.dev URL; only this Worker reads it.
-    "r2_buckets": [{ "binding": "R2", "bucket_name": "pkg-store" }],
+    "r2_buckets": [{ "binding": "R2", "bucket_name": "pkg-server" }],
     // Invitations and sign-in links, through Cloudflare Email Service. Deployments allow only the
-    // address in STORE_EMAIL_FROM; local runs keep what they send on this machine.
+    // address in PKG_SERVER_EMAIL_FROM; local runs keep what they send on this machine.
     "send_email": [{ "name": "EMAIL" }],
-    // Drains the notification outbox and runs the store's maintenance.
+    // Drains the notification outbox and runs the server's maintenance.
     "triggers": { "crons": ["* * * * *"] },
     // The APNs sender: apps/server's Dockerfile, whose final stage the build argument selects. The
     // ApnsSender Durable Object starts it (`durable_object` scheduling), with its instance size,
@@ -58,7 +58,7 @@
                 "sender": {
                     "dockerfile": "../server/Dockerfile",
                     "build_context": "../..",
-                    "build_vars": { "STORE_IMAGE_ROLE": "apns-sender" }
+                    "build_vars": { "PKG_SERVER_IMAGE_ROLE": "apns-sender" }
                 }
             }
         }

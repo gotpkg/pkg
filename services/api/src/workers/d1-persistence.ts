@@ -1,4 +1,4 @@
-import type { AtomicStatement, Persistence } from "@gotpkg/store-core";
+import type { AtomicStatement, Persistence } from "@gotpkg/server-core";
 
 import { drizzle } from "drizzle-orm/d1";
 

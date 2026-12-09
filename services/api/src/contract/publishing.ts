@@ -1,12 +1,12 @@
-import type { FixtureIpaOptions } from "@gotpkg/store-core/testing";
+import type { FixtureIpaOptions } from "@gotpkg/server-core/testing";
 
-import { buildFixtureIpa } from "@gotpkg/store-core/testing";
+import { buildFixtureIpa } from "@gotpkg/server-core/testing";
 
-import type { Client } from "./store";
+import type { Client } from "./server";
 
-import { expectStatus, json } from "./store";
+import { expectStatus, json } from "./server";
 
-/** An app signed by a team other than the store's pkg team. */
+/** An app signed by a team other than the server's pkg team. */
 export const APP_TEAM = "APPTEAM123";
 
 /** One profile expiry for the whole run, so the same options always build the same bytes. */
@@ -132,7 +132,7 @@ export async function currentArtifactId(
 
 /**
  * Builds a fixture IPA, uploads it and publishes it against the app's current artifact, as
- * `pkg store publish` does; returns the receipt and the bytes.
+ * `pkg server publish` does; returns the receipt and the bytes.
  */
 export async function publish(
     publisher: Client,

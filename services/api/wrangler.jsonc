@@ -1,10 +1,10 @@
 {
     "$schema": "node_modules/wrangler/config-schema.json",
-    // A Worker for this package's tests (which call the store's app directly, over these D1 and
+    // A Worker for this package's tests (which call the server's app directly, over these D1 and
     // R2 bindings) and for `tools/export-openapi.ts`, which serves the canonical document. The
     // deployed Worker is the web app's (apps/web/wrangler.jsonc), which mounts this API; keep the
     // compatibility settings in step with it.
-    "name": "pkg-store-api",
+    "name": "pkg-server-api",
     "main": "tools/openapi-worker.ts",
     "compatibility_date": "2026-11-01",
     // Better Auth and passkey verification use Node's crypto and buffer modules.
@@ -12,10 +12,10 @@
     "d1_databases": [
         {
             "binding": "D1",
-            "database_name": "pkg-store-api",
+            "database_name": "pkg-server-api",
             "migrations_dir": "drizzle",
             "migrations_pattern": "drizzle/*/migration.sql"
         }
     ],
-    "r2_buckets": [{ "binding": "R2", "bucket_name": "pkg-store-api" }]
+    "r2_buckets": [{ "binding": "R2", "bucket_name": "pkg-server-api" }]
 }

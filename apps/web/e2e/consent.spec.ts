@@ -4,11 +4,11 @@ import { type Page, request as playwrightRequest } from "@playwright/test";
 
 import { expect, test } from "./support/fixtures";
 import { linkIn, mailCount, waitForMail } from "./support/mail";
-import { ADMIN_EMAIL } from "./support/stores";
+import { ADMIN_EMAIL } from "./support/servers";
 
 // The website's half of connecting pkg: the consent page, and a sign-in that continues an
 // authorization request, including from a sign-in link opened in another browser. The test plays
-// `pkg store login`: a loopback callback, PKCE, then the token exchange.
+// `pkg server login`: a loopback callback, PKCE, then the token exchange.
 
 const CALLBACK = "http://127.0.0.1:47613/callback";
 
@@ -18,23 +18,23 @@ function pkce() {
 }
 
 async function authorizationUrl(page: Page, challenge: string, state: string): Promise<string> {
-    const store = await (await page.request.get("/api/store")).json();
+    const discovery = await (await page.request.get("/api/server")).json();
     const query = new URLSearchParams({
         response_type: "code",
-        client_id: store.oauth.cli.clientId,
+        client_id: discovery.oauth.cli.clientId,
         redirect_uri: CALLBACK,
         state,
         code_challenge: challenge,
         code_challenge_method: "S256",
-        scope: store.oauth.scopes.join(" "),
-        resource: store.oauth.audience,
+        scope: discovery.oauth.scopes.join(" "),
+        resource: discovery.oauth.audience,
     });
-    return `${store.oauth.authorizationEndpoint}?${query}`;
+    return `${discovery.oauth.authorizationEndpoint}?${query}`;
 }
 
 /**
  * Catches the browser's arrival at the client's loopback callback and returns its query. The
- * store's consent page answers with a redirect there, which routing cannot intercept, so the test
+ * server's consent page answers with a redirect there, which routing cannot intercept, so the test
  * watches the request itself; nothing listens on the loopback port.
  */
 function catchCallback(page: Page): () => Promise<URLSearchParams> {
@@ -43,17 +43,17 @@ function catchCallback(page: Page): () => Promise<URLSearchParams> {
 }
 
 async function expectTokenWorks(page: Page, code: string, verifier: string) {
-    const store = await (await page.request.get("/api/store")).json();
+    const discovery = await (await page.request.get("/api/server")).json();
     // The CLI exchanges the code itself: no browser cookies, no browser headers.
     const cli = await playwrightRequest.newContext({ storageState: { cookies: [], origins: [] } });
-    const token = await cli.post(store.oauth.tokenEndpoint, {
+    const token = await cli.post(discovery.oauth.tokenEndpoint, {
         form: {
             grant_type: "authorization_code",
             code,
             redirect_uri: CALLBACK,
-            client_id: store.oauth.cli.clientId,
+            client_id: discovery.oauth.cli.clientId,
             code_verifier: verifier,
-            resource: store.oauth.audience,
+            resource: discovery.oauth.audience,
         },
     });
     expect(token.status(), await token.text()).toBe(200);
@@ -107,7 +107,7 @@ test("a sign-in link opened in another browser continues the original authorizat
     await expect(page).toHaveURL(/\/sign-in\?/);
     await expect(
         page.getByText(
-            `Sign in to connect pkg on the command line to the store at ${new URL(baseURL!).host}.`,
+            `Sign in to connect pkg on the command line to the server at ${new URL(baseURL!).host}.`,
         ),
     ).toBeVisible();
 

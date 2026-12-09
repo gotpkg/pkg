@@ -1,8 +1,8 @@
 import Foundation
 
-/// A build the store offers in place of the running one.
+/// A build the server offers in place of the running one.
 public struct UpdateRelease: Equatable, Identifiable, Sendable {
-    /// The store's identifier for the signed artifact; installation grants name exactly this artifact.
+    /// The server's identifier for the signed artifact; installation grants name exactly this artifact.
     public let artifactID: String
 
     /// The build number.
@@ -20,8 +20,8 @@ public struct UpdateRelease: Equatable, Identifiable, Sendable {
     /// When the release was published.
     public let publishedAt: Date
 
-    /// The origin of the store that offered the release.
-    public let storeOrigin: URL
+    /// The origin of the server that offered the release.
+    public let serverOrigin: URL
 
     /// The marketing version.
     public let version: String

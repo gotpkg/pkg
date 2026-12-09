@@ -1,25 +1,25 @@
 import { describe, expect, it } from "vitest";
 
-import type { OpenStore } from "../index";
+import type { OpenServer } from "../index";
 
 import { ADMIN_EMAIL } from "../harness";
 import { signInNative } from "../oauth";
-import { invitationToken } from "../store";
+import { invitationToken } from "../server";
 
 const DAY = 24 * 60 * 60 * 1000;
 const DEVICE_TOKEN = "a".repeat(64);
 
-export function membershipCases(open: OpenStore): void {
+export function membershipCases(open: OpenServer): void {
     describe("membership", () => {
         it("bootstraps only the configured administrator, through a mailed link", async () => {
-            const store = await open();
-            const stranger = await store
+            const server = await open();
+            const stranger = await server
                 .browser()
                 .post("/api/auth/sign-in/magic-link", { email: "first@visitor.test" });
             expect(stranger.status).toBe(200);
-            expect(store.emailsTo("first@visitor.test")).toHaveLength(0);
+            expect(server.emailsTo("first@visitor.test")).toHaveLength(0);
 
-            const admin = await store.bootstrapAdministrator("Ada Admin");
+            const admin = await server.bootstrapAdministrator("Ada Admin");
             const me = await admin.browser.get("/api/me");
             expect(me.status).toBe(200);
             expect(await me.json()).toMatchObject({
@@ -32,28 +32,28 @@ export function membershipCases(open: OpenStore): void {
         });
 
         it("answers sign-in link requests identically for listed and unlisted addresses", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            await store.member(admin, "listed@example.test");
-            const listed = await store
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            await server.member(admin, "listed@example.test");
+            const listed = await server
                 .browser()
                 .post("/api/auth/sign-in/magic-link", { email: "listed@example.test" });
-            const unlisted = await store
+            const unlisted = await server
                 .browser()
                 .post("/api/auth/sign-in/magic-link", { email: "unlisted@example.test" });
             expect(listed.status).toBe(unlisted.status);
             expect(await listed.json()).toEqual(await unlisted.json());
-            expect(store.emailsTo("listed@example.test").length).toBeGreaterThan(0);
-            expect(store.emailsTo("unlisted@example.test")).toHaveLength(0);
+            expect(server.emailsTo("listed@example.test").length).toBeGreaterThan(0);
+            expect(server.emailsTo("unlisted@example.test")).toHaveLength(0);
         });
 
         it("lets an invitation work only once, and only for its address", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const token = await store.invitationLink(admin, "once@example.test");
-            const first = await store.join(store.browser(), token, "Once");
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const token = await server.invitationLink(admin, "once@example.test");
+            const first = await server.join(server.browser(), token, "Once");
             expect(first.email).toBe("once@example.test");
-            const again = await store
+            const again = await server
                 .browser()
                 .post("/api/auth/invitation/accept", { token, name: "Twice" });
             expect(again.status).toBe(410);
@@ -61,12 +61,12 @@ export function membershipCases(open: OpenStore): void {
         });
 
         it("creates one account when two requests redeem one invitation at once", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const token = await store.invitationLink(admin, "race@example.test");
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const token = await server.invitationLink(admin, "race@example.test");
             const results = await Promise.all(
                 [1, 2, 3].map(() =>
-                    store.browser().post("/api/auth/invitation/accept", { token, name: "Racer" }),
+                    server.browser().post("/api/auth/invitation/accept", { token, name: "Racer" }),
                 ),
             );
             expect(results.filter(response => response.status === 200)).toHaveLength(1);
@@ -79,50 +79,50 @@ export function membershipCases(open: OpenStore): void {
         });
 
         it("expires invitations after 7 days and renews them only while the address is listed", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const token = await store.invitationLink(admin, "late@example.test");
-            store.harness.clock.advance(7 * DAY + 1000);
-            const expired = await store
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const token = await server.invitationLink(admin, "late@example.test");
+            server.harness.clock.advance(7 * DAY + 1000);
+            const expired = await server
                 .browser()
                 .post("/api/auth/invitation/accept", { token, name: "Late" });
             expect(expired.status).toBe(410);
             expect(await expired.json()).toMatchObject({ code: "invitation.expired" });
 
-            const renewed = await store.browser().post("/api/auth/invitation/renew", { token });
+            const renewed = await server.browser().post("/api/auth/invitation/renew", { token });
             expect(renewed.status).toBe(200);
-            const fresh = invitationToken(store.lastEmailTo("late@example.test"));
-            await store.join(store.browser(), fresh, "Late");
+            const fresh = invitationToken(server.lastEmailTo("late@example.test"));
+            await server.join(server.browser(), fresh, "Late");
 
-            const removedToken = await store.invitationLink(admin, "gone@example.test");
+            const removedToken = await server.invitationLink(admin, "gone@example.test");
             expect((await admin.browser.delete("/api/members/gone%40example.test")).status).toBe(
                 200,
             );
-            const before = store.emailsTo("gone@example.test").length;
-            const renewal = await store
+            const before = server.emailsTo("gone@example.test").length;
+            const renewal = await server
                 .browser()
                 .post("/api/auth/invitation/renew", { token: removedToken });
             expect(renewal.status).toBe(200);
             expect(await renewal.json()).toEqual({ status: true });
-            expect(store.emailsTo("gone@example.test")).toHaveLength(before);
+            expect(server.emailsTo("gone@example.test")).toHaveLength(before);
         });
 
         it("makes an older invitation link unusable when a newer one is created", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const older = await store.invitationLink(admin, "twice@example.test");
-            const newer = await store.invitationLink(admin, "twice@example.test");
-            const refused = await store
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const older = await server.invitationLink(admin, "twice@example.test");
+            const newer = await server.invitationLink(admin, "twice@example.test");
+            const refused = await server
                 .browser()
                 .post("/api/auth/invitation/accept", { token: older, name: "Old" });
             expect(refused.status).toBe(410);
             expect(await refused.json()).toMatchObject({ code: "invitation.superseded" });
-            await store.join(store.browser(), newer, "New");
+            await server.join(server.browser(), newer, "New");
         });
 
         it("matches addresses ignoring case and surrounding spaces, without duplicates", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             const first = await admin.browser.put(
                 `/api/members/${encodeURIComponent("  Bob@Example.TEST ")}`,
                 { delivery: "link" },
@@ -149,16 +149,16 @@ export function membershipCases(open: OpenStore): void {
                 items: { email: string }[];
             };
             expect(list.items.filter(entry => entry.email === "bob@example.test")).toHaveLength(1);
-            const link = await store
+            const link = await server
                 .browser()
                 .post("/api/auth/sign-in/magic-link", { email: " BOB@EXAMPLE.test " });
             expect(link.status).toBe(200);
-            expect(store.emailsTo("bob@example.test").length).toBeGreaterThanOrEqual(2);
+            expect(server.emailsTo("bob@example.test").length).toBeGreaterThanOrEqual(2);
         });
 
         it("emails an invitation by default and returns a link only when asked", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             const emailed = await admin.browser.put("/api/members/mail%40example.test", {
                 delivery: "email",
             });
@@ -167,13 +167,13 @@ export function membershipCases(open: OpenStore): void {
                 emailFailure: null,
                 invitationUrl: null,
             });
-            await store.join(
-                store.browser(),
-                invitationToken(store.lastEmailTo("mail@example.test")),
+            await server.join(
+                server.browser(),
+                invitationToken(server.lastEmailTo("mail@example.test")),
                 "Mail",
             );
 
-            store.harness.email.failing = true;
+            server.harness.email.failing = true;
             const failed = await admin.browser.put("/api/members/down%40example.test", {
                 delivery: "email",
             });
@@ -181,11 +181,11 @@ export function membershipCases(open: OpenStore): void {
         });
 
         it("disables a removed member and revokes everything they held", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const member = await store.member(admin, "leaving@example.test");
-            const tokens = await signInNative(store, member.browser, "ios");
-            const native = store.bearer(tokens.accessToken);
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const member = await server.member(admin, "leaving@example.test");
+            const tokens = await signInNative(server, member.browser, "ios");
+            const native = server.bearer(tokens.accessToken);
             const credential = await native.put("/api/clients/phone-1/update-credential");
             expect(credential.status).toBe(200);
             const { credential: updateCredential } = (await credential.json()) as {
@@ -196,7 +196,7 @@ export function membershipCases(open: OpenStore): void {
                     await native.put("/api/clients/phone-1/push-subscription", {
                         token: DEVICE_TOKEN,
                         environment: "production",
-                        topic: "dev.gotpkg.store",
+                        topic: "dev.gotpkg.pkg",
                     })
                 ).status,
             ).toBe(200);
@@ -215,16 +215,16 @@ export function membershipCases(open: OpenStore): void {
 
             expect((await member.browser.get("/api/me")).status).toBe(401);
             expect((await native.get("/api/me")).status).toBe(401);
-            const update = store.bearer(updateCredential);
+            const update = server.bearer(updateCredential);
             const check = await update.post("/api/updates/v1/check", {
                 teamId: "PKGTEAM123",
-                bundleId: "dev.gotpkg.store",
+                bundleId: "dev.gotpkg.pkg",
                 version: "1.0",
                 build: "1",
                 osVersion: "27.0",
             });
             expect(check.status).toBe(401);
-            const signIn = await store
+            const signIn = await server
                 .browser()
                 .post("/api/auth/sign-in/magic-link", { email: "leaving@example.test" });
             expect(signIn.status).toBe(200);
@@ -237,12 +237,12 @@ export function membershipCases(open: OpenStore): void {
         });
 
         it("withdraws a pending invitation when its address is removed", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const token = await store.invitationLink(admin, "never@example.test");
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const token = await server.invitationLink(admin, "never@example.test");
             const removal = await admin.browser.delete("/api/members/never%40example.test");
             expect(await removal.json()).toMatchObject({ outcome: "invitation-withdrawn" });
-            const accept = await store
+            const accept = await server
                 .browser()
                 .post("/api/auth/invitation/accept", { token, name: "Never" });
             expect(accept.status).toBe(410);
@@ -250,8 +250,8 @@ export function membershipCases(open: OpenStore): void {
         });
 
         it("keeps the last administrator", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             const removal = await admin.browser.delete(
                 `/api/members/${encodeURIComponent(ADMIN_EMAIL)}`,
             );
@@ -262,7 +262,7 @@ export function membershipCases(open: OpenStore): void {
                 { role: "member" },
             );
             expect(demotion.status).toBe(409);
-            const second = await store.member(admin, "second@example.test", "administrator");
+            const second = await server.member(admin, "second@example.test", "administrator");
             expect(
                 (await second.browser.delete(`/api/members/${encodeURIComponent(ADMIN_EMAIL)}`))
                     .status,
@@ -270,9 +270,9 @@ export function membershipCases(open: OpenStore): void {
         });
 
         it("lets only administrators manage the allow list", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
-            const member = await store.member(admin, "plain@example.test");
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const member = await server.member(admin, "plain@example.test");
             expect((await member.browser.get("/api/members")).status).toBe(403);
             expect(
                 (await member.browser.put("/api/members/x%40example.test", { delivery: "link" }))
@@ -286,15 +286,15 @@ export function membershipCases(open: OpenStore): void {
         });
 
         it("signs an invited address in with a sign-in link that accepts the invitation", async () => {
-            const store = await open();
-            const admin = await store.bootstrapAdministrator();
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
             await admin.browser.put("/api/members/lost%40example.test", { delivery: "link" });
-            await store
+            await server
                 .browser()
                 .post("/api/auth/sign-in/magic-link", { email: "lost@example.test" });
-            const joined = await store.join(
-                store.browser(),
-                invitationToken(store.lastEmailTo("lost@example.test")),
+            const joined = await server.join(
+                server.browser(),
+                invitationToken(server.lastEmailTo("lost@example.test")),
                 "Found",
             );
             expect(joined.email).toBe("lost@example.test");

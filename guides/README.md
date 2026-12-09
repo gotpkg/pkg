@@ -9,6 +9,6 @@ Name each file `<slug>.md`, using a unique kebab-case slug. Required frontmatter
 - [Set Up a New Machine](new-machine.md).
 - [Use pkg From Rust](rust-library.md).
 - [Point Agents at pkg with Shims](shims.md).
-- [Run a Personal App Store](personal-app-store.md).
+- [Run a pkg server](pkg-server.md).
 - [Publish iOS Apps](publishing-ios-apps.md).
 - [Add In-App Updates](adding-in-app-updates.md).

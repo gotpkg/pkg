@@ -5,37 +5,37 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
-import type { ContractHarness, HarnessFactory } from "@gotpkg/store-api/contract";
-import { parseStoreConfig } from "@gotpkg/store-core";
+import type { ContractHarness, HarnessFactory } from "@gotpkg/server-api/contract";
+import { parseServerConfig } from "@gotpkg/server-core";
 import {
     ManualClock,
     RecordingEmailSender,
     ScriptedNotificationDelivery,
-} from "@gotpkg/store-core/testing";
+} from "@gotpkg/server-core/testing";
 
-import { openStoreRuntime } from "../runtime/store-runtime";
-import { serveStore } from "../serve-store";
+import { openServerRuntime } from "../runtime/server-runtime";
+import { serveRuntime } from "../serve-runtime";
 
 const migrations = fileURLToPath(new URL("../../../../services/api/drizzle", import.meta.url));
 const LOOPBACK = "127.0.0.1";
 const DEFAULT_CLIENT_ADDRESS = "192.0.2.10";
 
 /**
- * Fresh Node stores for services/api's contract suite: SQLite and a data directory, plus whatever
+ * Fresh Node servers for services/api's contract suite: SQLite and a data directory, plus whatever
  * storage `variables` select, served over real HTTP by the same server the image runs. The
- * suite's `x-test-client-address` reaches the store as a trusted proxy's X-Forwarded-For.
+ * suite's `x-test-client-address` reaches the server as a trusted proxy's X-Forwarded-For.
  */
 export function nodeHarnessFactory(
     variables: Readonly<Record<string, string>> = {},
 ): HarnessFactory {
     return async setup => {
-        const dataDir = await mkdtemp(join(tmpdir(), "store-contract-"));
-        const config = parseStoreConfig(
+        const dataDir = await mkdtemp(join(tmpdir(), "server-contract-"));
+        const config = parseServerConfig(
             {
                 ...setup.variables,
                 ...variables,
-                STORE_DATA_DIR: dataDir,
-                STORE_TRUSTED_PROXIES: LOOPBACK,
+                PKG_SERVER_DATA_DIR: dataDir,
+                PKG_SERVER_TRUSTED_PROXIES: LOOPBACK,
             },
             "node",
             setup.limits,
@@ -43,14 +43,14 @@ export function nodeHarnessFactory(
         const clock = new ManualClock(setup.now);
         const email = new RecordingEmailSender();
         const notifications = new ScriptedNotificationDelivery();
-        const runtime = openStoreRuntime(config, {
+        const runtime = openServerRuntime(config, {
             migrations,
             clock,
             email,
             notifications,
             updateRateLimit: setup.updateRateLimit,
         });
-        const server = await serveStore(runtime, {
+        const server = await serveRuntime(runtime, {
             config,
             port: 0,
             hostname: LOOPBACK,

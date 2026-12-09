@@ -6,11 +6,11 @@ import type { AstroIntegration } from "astro";
  */
 export function nodePages(): AstroIntegration {
     return {
-        name: "@gotpkg/store-web/node-pages",
+        name: "@gotpkg/server-web/node-pages",
         hooks: {
             "astro:config:done": ({ setAdapter }) => {
                 setAdapter({
-                    name: "@gotpkg/store-web/node-pages",
+                    name: "@gotpkg/server-web/node-pages",
                     entrypointResolution: "auto",
                     serverEntrypoint: new URL("../node/entry.ts", import.meta.url),
                     adapterFeatures: { buildOutput: "server" },

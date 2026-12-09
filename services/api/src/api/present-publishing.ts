@@ -1,4 +1,4 @@
-import type { AutomationCredential, PublicationReceipt, Upload } from "@gotpkg/store-core";
+import type { AutomationCredential, PublicationReceipt, Upload } from "@gotpkg/server-core";
 
 import type {
     AutomationCredential as WireCredential,

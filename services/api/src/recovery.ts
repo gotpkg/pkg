@@ -1,6 +1,6 @@
-import type { StoreContext } from "@gotpkg/store-core";
+import type { ServerContext } from "@gotpkg/server-core";
 
-import { getActiveMember, normalizeEmail, StoreError } from "@gotpkg/store-core";
+import { getActiveMember, normalizeEmail, ServerError } from "@gotpkg/server-core";
 import {
     account,
     allowList,
@@ -10,7 +10,7 @@ import {
     twoFactor,
     updateCredentials,
     user,
-} from "@gotpkg/store-core/db";
+} from "@gotpkg/server-core/db";
 import { and, count, eq, isNull } from "drizzle-orm";
 
 import { createAuth } from "./auth/auth";
@@ -42,7 +42,7 @@ export interface RecoveryReceipt {
  * to the account's own address, which the operator put on the allow list.
  */
 export async function recoverAccount(
-    context: StoreContext,
+    context: ServerContext,
     options: { email?: string; dryRun: boolean },
 ): Promise<RecoveryReceipt> {
     const email = normalizeEmail(options.email ?? context.config.private.adminEmail);
@@ -53,7 +53,7 @@ export async function recoverAccount(
         .where(eq(allowList.email, email));
     const memberId = entry?.memberId ?? null;
     if (memberId === null || (await getActiveMember(context, memberId)) === null) {
-        throw new StoreError("member.inactive", `${email} has no active account to recover.`);
+        throw new ServerError("member.inactive", `${email} has no active account to recover.`);
     }
     const removed = await credentialCounts(context, memberId);
     const at = context.clock.now();
@@ -85,7 +85,7 @@ export async function recoverAccount(
             createdAt: at,
         }),
     ]);
-    // The ordinary sign-in link request: store-core sends the link to an active member's address.
+    // The ordinary sign-in link request: server-core sends the link to an active member's address.
     const auth = createAuth({ context, clientAddressHeader: "x-operator-recovery" });
     const sent = await auth.api.signInMagicLink({
         body: { email, callbackURL: "/" },
@@ -95,7 +95,7 @@ export async function recoverAccount(
 }
 
 async function credentialCounts(
-    context: StoreContext,
+    context: ServerContext,
     memberId: string,
 ): Promise<RecoveryReceipt["removed"]> {
     const { db } = context.persistence;
@@ -145,7 +145,7 @@ export interface RecoveryOutcome {
  * JSON on stdout; problems go to stderr.
  */
 export async function recoveryCommand(
-    context: StoreContext,
+    context: ServerContext,
     argv: readonly string[],
 ): Promise<RecoveryOutcome> {
     const options: { email?: string; dryRun: boolean } = { dryRun: false };

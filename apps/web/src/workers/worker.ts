@@ -1,26 +1,26 @@
 import { cf, finalize } from "@astrojs/cloudflare/fetch";
-import { createStoreApp } from "@gotpkg/store-api";
-import { workersStoreContext } from "@gotpkg/store-api/workers";
-import type { StoreConfig, StoreContext } from "@gotpkg/store-core";
+import { createServerApp } from "@gotpkg/server-api";
+import { workersServerContext } from "@gotpkg/server-api/workers";
+import type { ServerConfig, ServerContext } from "@gotpkg/server-core";
 import {
     ConfigError,
     drainNotifications,
-    parseStoreConfig,
+    parseServerConfig,
     runMaintenance,
-} from "@gotpkg/store-core";
+} from "@gotpkg/server-core";
 
 import { createEmailSender } from "#email-sender";
 import { createNotificationDelivery } from "#notification-delivery";
 
-import type { StoreInfo } from "../runtime/page-context";
+import type { ServerInfo } from "../runtime/page-context";
 import { renderPage } from "../runtime/render";
 
 const CLIENT_ADDRESS = "cf-connecting-ip";
 
 // One parse per isolate: `env` is the same object for every request an isolate serves.
-const configs = new WeakMap<Env, StoreConfig>();
+const configs = new WeakMap<Env, ServerConfig>();
 
-function storeConfig(env: Env): StoreConfig {
+function serverConfig(env: Env): ServerConfig {
     let config = configs.get(env);
     if (config === undefined) {
         const variables = Object.fromEntries(
@@ -28,15 +28,15 @@ function storeConfig(env: Env): StoreConfig {
                 (entry): entry is [string, string] => typeof entry[1] === "string",
             ),
         );
-        config = parseStoreConfig(variables, "workers");
+        config = parseServerConfig(variables, "workers");
         configs.set(env, config);
     }
     return config;
 }
 
-async function storeContext(env: Env): Promise<StoreContext> {
-    const config = storeConfig(env);
-    return workersStoreContext({
+async function serverContext(env: Env): Promise<ServerContext> {
+    const config = serverConfig(env);
+    return workersServerContext({
         config,
         d1: env.D1,
         r2: env.R2,
@@ -45,7 +45,7 @@ async function storeContext(env: Env): Promise<StoreContext> {
     });
 }
 
-function storeInfo(config: StoreConfig): StoreInfo {
+function serverInfo(config: ServerConfig): ServerInfo {
     return {
         origin: config.public.origin,
         pkgTeamId: config.public.pkgApp.teamId,
@@ -59,21 +59,21 @@ function isApiPath(pathname: string): boolean {
 
 /** Every request the Worker's assets do not answer: the API, downloads, and the pages. */
 export async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    let context: StoreContext;
+    let context: ServerContext;
     try {
-        context = await storeContext(env);
+        context = await serverContext(env);
     } catch (error) {
         if (error instanceof ConfigError) {
             // The issues name variables, never values.
             console.error(error.message);
             return new Response(
-                "This store is not configured yet. Its operator can see why in the Worker's logs.\n",
+                "This pkg server is not configured yet. Its operator can see why in the Worker's logs.\n",
                 { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } },
             );
         }
         throw error;
     }
-    const api = createStoreApp(context, { clientAddressHeader: CLIENT_ADDRESS });
+    const api = createServerApp(context, { clientAddressHeader: CLIENT_ADDRESS });
     if (isApiPath(new URL(request.url).pathname)) {
         return api.fetch(request, undefined, ctx);
     }
@@ -88,7 +88,7 @@ export async function serve(request: Request, env: Env, ctx: ExecutionContext): 
                 }
                 return api.fetch(inner, undefined, ctx);
             },
-            store: storeInfo(context.config),
+            server: serverInfo(context.config),
         },
         { before: state => cf(state, env, ctx), finish: finalize },
     );
@@ -96,7 +96,7 @@ export async function serve(request: Request, env: Env, ctx: ExecutionContext): 
 
 /** The cron trigger: deliver queued notifications, then expire and delete what is due. */
 export async function runScheduled(env: Env): Promise<void> {
-    const context = await storeContext(env);
+    const context = await serverContext(env);
     const delivered = await drainNotifications(context);
     const maintained = await runMaintenance(context);
     console.log(

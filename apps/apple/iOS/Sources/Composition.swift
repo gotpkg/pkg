@@ -1,13 +1,13 @@
-import StoreDomain
-import StoreFeature
-import StoreServices
-import StoreUIKit
+import PkgDomain
+import PkgFeature
+import PkgServices
+import PkgUIKit
 import UIKit
 
 /// The composition root: the one session and the services that outlive any screen.
 @MainActor
 final class Composition {
-    let session: StoreSession
+    let session: ServerSession
     let pushRegistrar = RemoteNotificationRegistrar()
     private let configuration: AppConfiguration
     private let webAuthentication: WebAuthenticationSession
@@ -17,13 +17,13 @@ final class Composition {
         self.configuration = configuration
         let webAuthentication = WebAuthenticationSession(anchor: Self.signInWindow)
         self.webAuthentication = webAuthentication
-        session = StoreSession(
+        session = ServerSession(
             services: SessionServices(
                 connections: DefaultsConnectionStore(),
                 secrets: KeychainSecrets(accessGroup: configuration.privateKeychainGroup),
                 sharedItems: KeychainSharedItems(accessGroup: configuration.updatesKeychainGroup),
                 tokenEndpoint: TokenEndpointService(),
-                apiFactory: OpenAPIStoreFactory()
+                apiFactory: OpenAPIServerFactory()
             ),
             webAuthentication: webAuthentication
         )
@@ -52,10 +52,10 @@ final class Composition {
             .joined(separator: "\n")
     }
 
-    func makeRootViewController() -> StoreRootViewController {
-        StoreRootViewController(
+    func makeRootViewController() -> RootViewController {
+        RootViewController(
             session: session,
-            dependencies: StoreRootViewController.Dependencies(
+            dependencies: RootViewController.Dependencies(
                 discovery: DiscoveryService(),
                 scopeServices: SignedInScope.Services(
                     urlHandoff: ApplicationURLHandoff(),

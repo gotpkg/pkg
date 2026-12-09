@@ -1,6 +1,6 @@
-import type { StoreDatabase } from "@gotpkg/store-core";
+import type { ServerDatabase } from "@gotpkg/server-core";
 
-import { rateLimit } from "@gotpkg/store-core/db";
+import { rateLimit } from "@gotpkg/server-core/db";
 import { sql } from "drizzle-orm";
 
 export type RateLimitRule = { windowMs: number; max: number };
@@ -10,11 +10,11 @@ export const UPDATE_RATE_LIMIT: RateLimitRule = { windowMs: 60_000, max: 60 };
 
 /**
  * Counts one request against a fixed window in the database, so every isolate and process of a
- * store shares the count. Uses Better Auth's rate-limit table under keys Better Auth never makes.
+ * server shares the count. Uses Better Auth's rate-limit table under keys Better Auth never makes.
  * Returns how many seconds to wait, or null when the request is within the budget.
  */
 export async function consumeRateLimit(
-    db: StoreDatabase,
+    db: ServerDatabase,
     key: string,
     now: Date,
     rule: RateLimitRule,

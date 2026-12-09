@@ -1,6 +1,6 @@
 import Observation
 import PkgAppUpdates
-import StoreFeature
+import PkgFeature
 
 /// pkg's own updates through the same SDK any app can embed, reading the shared item pkg keeps.
 @MainActor
@@ -31,7 +31,7 @@ final class SelfUpdate: SelfUpdating {
         case .keychainEntitlementMissing, .credentialUnreadable, .teamMismatch:
             return .unavailable("This build of pkg can't check for its own updates.")
         case .originMismatch, .unknownApp:
-            return .unavailable("This store doesn't offer this build of pkg.")
+            return .unavailable("This server doesn't offer this build of pkg.")
         case .updateUnavailable(let release, _):
             return .unavailable(
                 "Version \(release.version) (\(release.build)) exists but can't be installed on this iPhone."

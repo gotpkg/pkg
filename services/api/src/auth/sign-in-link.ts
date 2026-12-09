@@ -1,19 +1,19 @@
-import type { StoreContext } from "@gotpkg/store-core";
+import type { ServerContext } from "@gotpkg/server-core";
 
-import { requestSignInLink } from "@gotpkg/store-core";
-import { verification } from "@gotpkg/store-core/db";
+import { requestSignInLink } from "@gotpkg/server-core";
+import { verification } from "@gotpkg/server-core/db";
 import { and, like, ne, sql } from "drizzle-orm";
 
 import { sha256Hex } from "../crypto";
 import { signInLinkMessage } from "../email/messages";
 
 /**
- * Better Auth's magic link callback. store-core decides what the address gets: an active member
- * a sign-in link; an invited address a fresh invitation, which store-core sends itself; anyone
+ * Better Auth's magic link callback. server-core decides what the address gets: an active member
+ * a sign-in link; an invited address a fresh invitation, which server-core sends itself; anyone
  * else nothing. The caller sees the same answer in every case, including when delivery fails.
  */
 export async function sendSignInLink(
-    context: StoreContext,
+    context: ServerContext,
     link: { email: string; url: string; token: string },
 ): Promise<void> {
     const decision = await requestSignInLink(context, link.email);
@@ -31,7 +31,7 @@ export async function sendSignInLink(
 }
 
 /** A newer sign-in link makes every older one for the address unusable. */
-async function supersedeOlderLinks(context: StoreContext, email: string, token: string) {
+async function supersedeOlderLinks(context: ServerContext, email: string, token: string) {
     const current = `magic-link:${await sha256Hex(token)}`;
     await context.persistence.db
         .delete(verification)

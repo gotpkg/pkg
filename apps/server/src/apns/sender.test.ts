@@ -1,13 +1,13 @@
 import { generateKeyPairSync, type KeyObject, verify } from "node:crypto";
 
-import type { PushDelivery, PushDeliveryResult, PushPayload } from "@gotpkg/store-core";
+import type { PushDelivery, PushDeliveryResult, PushPayload } from "@gotpkg/server-core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createApnsSender } from "./sender";
 import { type ApnsTestServer, startApnsTestServer } from "./test-server";
 import type { ApnsSender } from "./types";
 
-const TOPIC = "dev.gotpkg.store";
+const TOPIC = "dev.gotpkg.pkg";
 const DEVICE_TOKEN = "a".repeat(64);
 const MINUTE = 60_000;
 
@@ -20,7 +20,7 @@ const credentials = {
 
 const payload: PushPayload = {
     aps: { alert: { title: "New build available", body: "Open pkg to see it." }, sound: "default" },
-    pkg: { origin: "https://store.example", app: "app_01", artifact: "art_02" },
+    pkg: { origin: "https://server.example", app: "app_01", artifact: "art_02" },
 };
 
 let development: ApnsTestServer;

@@ -1,13 +1,13 @@
-// The Worker `tools/export-openapi.ts` runs to build the canonical document exactly as the store
-// serves it at /api/openapi.json, from Better Auth over an offline store context.
+// The Worker `tools/export-openapi.ts` runs to build the canonical document exactly as the server
+// serves it at /api/openapi.json, from Better Auth over an offline server context.
 import { buildCanonicalDocument } from "../src/api/canonical";
 import { createAuth } from "../src/auth/auth";
-import { offlineStoreContext } from "./offline-context";
+import { offlineServerContext } from "./offline-context";
 
 export default {
     async fetch() {
         const auth = createAuth({
-            context: offlineStoreContext(),
+            context: offlineServerContext(),
             clientAddressHeader: "cf-connecting-ip",
         });
         return Response.json(await buildCanonicalDocument(auth));

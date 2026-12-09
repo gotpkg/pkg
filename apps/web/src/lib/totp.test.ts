@@ -6,7 +6,7 @@ describe("totpSetupKey", () => {
     test("reads the secret from an otpauth URI and groups it for typing", () => {
         expect(
             totpSetupKey(
-                "otpauth://totp/Store:me%40example.com?secret=JBSWY3DPEHPK3PXPJBSW&issuer=Store",
+                "otpauth://totp/pkg:me%40example.com?secret=JBSWY3DPEHPK3PXPJBSW&issuer=pkg",
             ),
         ).toBe("JBSW Y3DP EHPK 3PXP JBSW");
     });
