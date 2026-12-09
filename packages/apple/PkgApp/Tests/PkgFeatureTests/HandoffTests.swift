@@ -177,17 +177,58 @@ struct NotificationsModelTests {
         return (model, api)
     }
 
-    @Test("turning on subscribes the hex token with the build's environment and pkg's topic")
+    @Test(
+        "turning on subscribes the hex token with the build's environment, pkg's topic and a content key kept for the connection"
+    )
     func turnOn() async throws {
         let harness = harness()
         let (model, api) = try model(harness)
         await model.turnOn()
 
+        let origin = Fixtures.connection().origin
+        let key = try #require(try harness.secrets.notificationContentKey(for: origin))
         #expect(model.status == .on)
+        #expect(key.key.count == 32)
+        #expect(key.clientInstallationID == "client-1")
         #expect(
-            api.arguments(of: .subscribeToPush) == ["client-1 ab01 development dev.gotpkg.pkg"]
+            api.arguments(of: .subscribeToPush) == [
+                "client-1 ab01 development dev.gotpkg.pkg \(key.key.base64EncodedString())"
+            ]
         )
         #expect(harness.connections.saved?.notificationsEnabled == true)
+
+        await model.activate()
+        #expect(
+            api.arguments(of: .subscribeToPush).last == api.arguments(of: .subscribeToPush).first
+        )
+    }
+
+    @Test("a content key left by an earlier sign-in to the server is replaced")
+    func staleKey() async throws {
+        let harness = harness()
+        let origin = Fixtures.connection().origin
+        let stale = NotificationContentKey.random(for: "an-earlier-client")
+        try harness.secrets.save(stale, for: origin)
+        let (model, _) = try model(harness)
+        await model.turnOn()
+
+        let key = try #require(try harness.secrets.notificationContentKey(for: origin))
+        #expect(key.clientInstallationID == "client-1")
+        #expect(key.key != stale.key)
+    }
+
+    @Test("turning off unsubscribes and deletes the content key")
+    func turnOff() async throws {
+        let harness = harness()
+        let (model, api) = try model(harness)
+        await model.turnOn()
+        await model.turnOff()
+
+        #expect(model.status == .off)
+        #expect(api.arguments(of: .unsubscribeFromPush) == ["client-1"])
+        #expect(
+            try harness.secrets.notificationContentKey(for: Fixtures.connection().origin) == nil
+        )
     }
 
     @Test("denied permission subscribes nothing")

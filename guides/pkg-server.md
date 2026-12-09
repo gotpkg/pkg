@@ -89,7 +89,7 @@ The server has no registration page. Only the address in `PKG_SERVER_ADMIN_EMAIL
 
 Members install pkg from your website. Each operator signs pkg with their own team for their own registered iPhones, so there is no public build of pkg that would install on your members' phones.
 
-1. In your Apple developer account, register an explicit App ID for your pkg bundle identifier with the Push Notifications capability, and register the iPhones you will install on, as [Register a member's iPhone](#register-a-members-iphone) describes.
+1. In your Apple developer account, register an explicit App ID for your pkg bundle identifier with the Push Notifications capability, and one for the same identifier followed by `.notifications`, pkg's notification service extension, with no capabilities. Register the iPhones you will install on, as [Register a member's iPhone](#register-a-members-iphone) describes.
 2. In your checkout, copy `apps/apple/Config/Identity.local.xcconfig.example` to `apps/apple/Config/Identity.local.xcconfig` and set `DEVELOPMENT_TEAM` and `PKG_BUNDLE_ID` to the values of `PKG_SERVER_PKG_TEAM_ID` and `PKG_SERVER_PKG_BUNDLE_ID`. The [pkg app contract](../apps/apple/README.md) describes the other settings.
 3. Sign in from the Mac with `pkg server login https://pkg.example.com`.
 4. In `apps/apple`, run `pkg server publish --team ABCDE12345 --dry-run` with your team ID, then the same command without `--dry-run`. The directory's `pkg-server.toml` generates the Xcode workspace and archives the `Pkg` scheme; [Publish iOS Apps](publishing-ios-apps.md) explains the rest.
@@ -168,6 +168,7 @@ Sam accepts the invitation and sends Alex their iPhone's UDID. Alex registers it
 
 ### Notifications
 
+- Each notification names the app and build, such as "Boxie 2.4 (418)", over the first line of the release notes. The server encrypts these details for each iPhone with a key pkg sent when it turned notifications on, so Apple's push service carries only ciphertext. An iPhone whose pkg is signed out of your server shows only a generic "New build" alert.
 - Publishing a new build queues one notification for each member who turned them on. The server retries temporary failures with growing delays, drops subscriptions Apple reports as invalid, for example after pkg is deleted, and lists permanent failures for administrators on the website. A notification can arrive more than once, and Apple accepting it does not mean the iPhone showed it.
 - The receipt from `pkg server publish` reports the notification state. A delivery failure never undoes the publication: members still find the build in pkg.
 - When pkg cannot subscribe an iPhone, it says why. The usual causes are a push key from another team, a key limited to the other push environment, or a `PKG_SERVER_PKG_BUNDLE_ID` that differs from the bundle identifier you built pkg with. Browsing and installation keep working.

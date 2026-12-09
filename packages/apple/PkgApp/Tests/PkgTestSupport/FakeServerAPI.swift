@@ -188,11 +188,12 @@ public final class FakeServerAPI: ServerAPI {
         client: String,
         token: String,
         environment: PushEnvironment,
-        topic: String
+        topic: String,
+        contentKey: Data
     ) async throws {
-        try record(.subscribeToPush, "\(client) \(token) \(environment.rawValue) \(topic)") { _ in
-            ()
-        }
+        let arguments =
+            "\(client) \(token) \(environment.rawValue) \(topic) \(contentKey.base64EncodedString())"
+        try record(.subscribeToPush, arguments) { _ in () }
     }
 
     public func unsubscribeFromPush(client: String) async throws {

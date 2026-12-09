@@ -20,6 +20,7 @@ final class StubTransport: ClientTransport {
     let status: HTTPResponse.Status
     let body: Data
     let requests = Mutex<[HTTPRequest]>([])
+    let bodies = Mutex<[Data]>([])
 
     init(status: HTTPResponse.Status = .ok, body: Data) {
         self.status = status
@@ -33,6 +34,10 @@ final class StubTransport: ClientTransport {
         operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
         requests.withLock { $0.append(request) }
+        if let body {
+            let data = try await Data(collecting: body, upTo: 1 << 20)
+            bodies.withLock { $0.append(data) }
+        }
         var response = HTTPResponse(status: status)
         response.headerFields[.contentType] =
             status.code < 400 ? "application/json" : "application/problem+json"
@@ -59,6 +64,9 @@ struct NoSecrets: SessionSecrets {
     func pendingAuthorization() throws -> PendingAuthorization? { nil }
     func save(_ pending: PendingAuthorization) throws {}
     func deletePendingAuthorization() throws {}
+    func notificationContentKey(for origin: ServerOrigin) throws -> NotificationContentKey? { nil }
+    func save(_ key: NotificationContentKey, for origin: ServerOrigin) throws {}
+    func deleteNotificationContentKey(for origin: ServerOrigin) throws {}
 }
 
 func server(_ transport: StubTransport) throws -> OpenAPIServer {
@@ -113,6 +121,29 @@ struct OpenAPIServerTests {
         let request = try #require(transport.requests.withLock { $0.first })
         #expect(request.headerFields[.authorization] == "Bearer pkga_1")
         #expect(request.path == "/apps/app_1")
+    }
+
+    @Test("a push subscription sends the content key in base64")
+    func pushSubscription() async throws {
+        let transport = StubTransport(
+            body: Data(
+                #"{"clientInstallationId":"client_1","environment":"development","topic":"dev.gotpkg.pkg","createdAt":"2026-12-09T00:00:00.000Z","updatedAt":"2026-12-09T00:00:00.000Z"}"#
+                    .utf8
+            )
+        )
+        let key = Data((1...32).map { UInt8($0) })
+        try await server(transport).subscribeToPush(
+            client: "client_1",
+            token: "ab01",
+            environment: .development,
+            topic: "dev.gotpkg.pkg",
+            contentKey: key
+        )
+
+        let body = try #require(transport.bodies.withLock { $0.first })
+        let sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: String])
+        #expect(sent["contentKey"] == key.base64EncodedString())
+        #expect(sent["token"] == "ab01")
     }
 
     @Test("null values decode as absent, and unknown fields are ignored")

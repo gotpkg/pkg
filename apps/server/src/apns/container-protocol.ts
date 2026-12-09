@@ -12,8 +12,9 @@ import { z } from "zod";
  * /health` answers 200 without credentials.
  *
  * The Container takes no upstream URL and builds no payload of its own: it sends server-core's
- * generic alert to Apple's endpoint for each delivery's environment, and only for the topic it
- * was configured with.
+ * generic alert, with the build's details sealed for the recipient when its subscription has a
+ * content key, to Apple's endpoint for each delivery's environment, and only for the topic it was
+ * configured with.
  */
 export const DELIVERIES_PATH = "/v1/deliveries";
 export const HEALTH_PATH = "/health";
@@ -26,11 +27,14 @@ const pushPayload = z.strictObject({
     aps: z.strictObject({
         alert: z.strictObject({ title: z.string().max(200), body: z.string().max(500) }),
         sound: z.literal("default"),
+        "mutable-content": z.literal(1).optional(),
     }),
     pkg: z.strictObject({
         origin: z.url({ protocol: /^https$/ }).max(256),
         app: opaqueId,
         artifact: opaqueId,
+        // The sealed details: name, version, build and a line of notes, well under 2 KB.
+        sealed: z.base64().max(2048).optional(),
     }),
 });
 

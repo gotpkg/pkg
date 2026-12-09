@@ -501,7 +501,8 @@ export const zUpdateCredentialRevocation = z.object({
 export const zPushSubscriptionPut = z.object({
     token: z.string().min(1).max(512).regex(/^[0-9A-Fa-f]+$/),
     environment: z.enum(['development', 'production']),
-    topic: z.string().min(1).max(255)
+    topic: z.string().min(1).max(255),
+    contentKey: z.string().length(44).regex(/^[A-Za-z0-9+\/]{43}=$/).optional()
 });
 
 export const zPushSubscription = z.object({

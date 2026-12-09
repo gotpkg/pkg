@@ -901,6 +901,10 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/PushSubscriptionPut`.
         package struct PushSubscriptionPut: Codable, Hashable, Sendable {
+            /// 32 random bytes in base64: the AES-256-GCM key that seals each notification's details for this subscription. Without one, notifications carry only the generic alert.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PushSubscriptionPut/contentKey`.
+            package var contentKey: Swift.String?
             /// The APNs environment from the pkg build's aps-environment entitlement.
             ///
             /// - Remark: Generated from `#/components/schemas/PushSubscriptionPut/environment`.
@@ -923,19 +927,23 @@ extension Components {
             /// Creates a new `PushSubscriptionPut`.
             ///
             /// - Parameters:
+            ///   - contentKey: 32 random bytes in base64: the AES-256-GCM key that seals each notification's details for this subscription. Without one, notifications carry only the generic alert.
             ///   - environment: The APNs environment from the pkg build's aps-environment entitlement.
             ///   - token: The APNs device token, hexadecimal.
             ///   - topic: The pkg build's bundle identifier.
             package init(
+                contentKey: Swift.String? = nil,
                 environment: Components.Schemas.PushSubscriptionPut.EnvironmentPayload,
                 token: Swift.String,
                 topic: Swift.String
             ) {
+                self.contentKey = contentKey
                 self.environment = environment
                 self.token = token
                 self.topic = topic
             }
             package enum CodingKeys: String, CodingKey {
+                case contentKey
                 case environment
                 case token
                 case topic

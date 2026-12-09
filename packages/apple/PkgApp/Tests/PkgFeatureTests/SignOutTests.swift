@@ -14,9 +14,13 @@ struct SignOutTests {
         let made = try #require(harness.apis.last)
         let refresh = await made.tokens.current.refreshToken
 
+        let origin = made.connection.origin
+        try harness.secrets.save(.random(for: made.connection.clientInstallationID), for: origin)
+
         await harness.session.signOut()
 
         #expect(harness.secrets.allTokens.isEmpty)
+        #expect(try harness.secrets.notificationContentKey(for: origin) == nil)
         #expect(harness.sharedItems.current == nil)
         #expect(harness.session.api == nil)
         #expect(made.api.arguments(of: .deleteClient) == [made.connection.clientInstallationID])

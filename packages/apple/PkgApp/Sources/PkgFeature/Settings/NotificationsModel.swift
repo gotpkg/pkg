@@ -78,6 +78,7 @@ public final class NotificationsModel {
         status = .turningOff
         do {
             try await api.unsubscribeFromPush(client: client)
+            session.forgetNotificationContentKey()
             session.setNotificationsEnabled(false)
             status = .off
         } catch {
@@ -99,12 +100,14 @@ public final class NotificationsModel {
     }
 
     private func subscribe(client: String, environment: PushEnvironment) async throws {
+        guard let contentKey = try session.notificationContentKey() else { return }
         let token = try await registrar.register()
         try await api.subscribeToPush(
             client: client,
             token: token.map { String(format: "%02x", $0) }.joined(),
             environment: environment,
-            topic: topic
+            topic: topic,
+            contentKey: contentKey.key
         )
     }
 }

@@ -28,6 +28,8 @@ export async function putPushSubscription(
         readonly token: string;
         readonly environment: PushEnvironment;
         readonly topic: string;
+        /** 32 bytes in base64, validated at the API boundary. */
+        readonly contentKey?: string;
     },
 ): Promise<PushSubscription> {
     const clientId = parseClientInstallationId(clientInstallationId);
@@ -77,6 +79,7 @@ export async function putPushSubscription(
                 token,
                 environment: registration.environment,
                 topic: registration.topic,
+                contentKey: registration.contentKey ?? null,
                 createdAt: now,
                 updatedAt: now,
             })
@@ -86,6 +89,7 @@ export async function putPushSubscription(
                     token,
                     environment: registration.environment,
                     topic: registration.topic,
+                    contentKey: registration.contentKey ?? null,
                     updatedAt: now,
                 },
             }),

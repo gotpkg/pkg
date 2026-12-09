@@ -17,6 +17,14 @@ const delivery: PushDelivery = {
     },
 };
 
+const sealedDelivery: PushDelivery = {
+    ...delivery,
+    payload: {
+        aps: { ...delivery.payload.aps, "mutable-content": 1 },
+        pkg: { ...delivery.payload.pkg, sealed: btoa("n".repeat(12) + "sealed details") },
+    },
+};
+
 function recordingSender(): NotificationDelivery & { received: PushDelivery[][] } {
     const received: PushDelivery[][] = [];
     return {
@@ -52,6 +60,16 @@ describe("createContainerHandler", () => {
         expect(sender.received).toEqual([[delivery]]);
     });
 
+    it("sends a payload with sealed details", async () => {
+        const sender = recordingSender();
+        const handler = createContainerHandler({ sender, secret: SECRET });
+
+        const response = await handler(post({ deliveries: [sealedDelivery] }, { secret: SECRET }));
+
+        expect(response.status).toBe(200);
+        expect(sender.received).toEqual([[sealedDelivery]]);
+    });
+
     it.each([undefined, "", "wrong", `${SECRET}x`])(
         "refuses the shared secret %j without sending",
         async secret => {
@@ -71,6 +89,34 @@ describe("createContainerHandler", () => {
         [
             "a payload beyond the generic alert",
             { deliveries: [{ ...delivery, payload: { ...delivery.payload, grant: "x" } }] },
+        ],
+        [
+            "sealed details that are not base64",
+            {
+                deliveries: [
+                    {
+                        ...sealedDelivery,
+                        payload: {
+                            ...sealedDelivery.payload,
+                            pkg: { ...sealedDelivery.payload.pkg, sealed: "not base64!" },
+                        },
+                    },
+                ],
+            },
+        ],
+        [
+            "sealed details over 2 KB",
+            {
+                deliveries: [
+                    {
+                        ...sealedDelivery,
+                        payload: {
+                            ...sealedDelivery.payload,
+                            pkg: { ...sealedDelivery.payload.pkg, sealed: "A".repeat(2052) },
+                        },
+                    },
+                ],
+            },
         ],
         [
             "a non-https origin",

@@ -3,9 +3,10 @@ import ProjectDescription
 // The source of truth for Pkg.xcodeproj. `tuist generate --path apps/apple` writes the project
 // and Pkg.xcworkspace here (both ignored by Git). Edit this file, never the generated project.
 //
-// `Pkg` is pkg's iOS app, a thin UIKit shell over packages/apple/PkgApp. `UpdatesSample` and
-// `PlainSample` are disposable apps for device evidence, with and without PkgAppUpdates. Bundle
-// IDs, the signing team and the push environment come from Config/Identity.xcconfig.
+// `Pkg` is pkg's iOS app, a thin UIKit shell over packages/apple/PkgApp, with its notification
+// service extension `PkgNotificationService`. `UpdatesSample` and `PlainSample` are disposable
+// apps for device evidence, with and without PkgAppUpdates. Bundle IDs, the signing team and the
+// push environment come from Config/Identity.xcconfig.
 
 let deploymentTarget: DeploymentTargets = .iOS("27.0")
 
@@ -83,12 +84,35 @@ let project = Project(
             resources: ["Resources/**", "../../LICENSE", "../../THIRD_PARTY_NOTICES.md"],
             entitlements: .file(path: "iOS/Pkg.entitlements"),
             dependencies: [
+                .target(name: "PkgNotificationService"),
                 .package(product: "PkgDomain"),
                 .package(product: "PkgFeature"),
                 .package(product: "PkgServices"),
                 .package(product: "PkgUIKit"),
                 .package(product: "PkgAppUpdates"),
             ]
+        ),
+        // Opens a new-build notification's sealed details with the content key pkg keeps in its
+        // private keychain group, which this extension shares.
+        .target(
+            name: "PkgNotificationService",
+            destinations: [.iPhone, .iPad],
+            product: .appExtension,
+            bundleId: "$(PKG_BUNDLE_ID).notifications",
+            deploymentTargets: deploymentTarget,
+            infoPlist: .extendingDefault(with: [
+                "CFBundleDisplayName": "pkg",
+                "CFBundleShortVersionString": "$(MARKETING_VERSION)",
+                "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
+                "NSExtension": [
+                    "NSExtensionPointIdentifier": "com.apple.usernotifications.service",
+                    "NSExtensionPrincipalClass": "$(PRODUCT_MODULE_NAME).NotificationService",
+                ],
+                "PkgKeychainGroup": "$(AppIdentifierPrefix)$(PKG_BUNDLE_ID)",
+            ]),
+            sources: ["NotificationService/Sources/**"],
+            entitlements: .file(path: "NotificationService/NotificationService.entitlements"),
+            dependencies: [.package(product: "PkgServices")]
         ),
         // Hosted in the app: UIKit needs a window scene, and the keychain its entitlements.
         .target(

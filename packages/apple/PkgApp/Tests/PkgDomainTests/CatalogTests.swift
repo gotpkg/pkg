@@ -127,6 +127,65 @@ struct NotificationReferenceTests {
     }
 }
 
+@Suite("Sealed notification details")
+struct NotificationDetailsTests {
+    /// Sealed by server-core's `sealNotificationDetails` with this key and nonce bytes of 7.
+    let sealed =
+        "BwcHBwcHBwcHBwcHkeFHMgaOVtJ0N0gBEFC0r9awKby+PO3+0IzjIAgiBzgboHw/dmmvhzUi6rx4YnR8h1U2VgaM5s5DVLhILmSqwXWDa7vpfL8HpMc3oVxlf60NUqKa0d+R6FSYbQpw2kGoZIB1LFbuIfgCsZ/TEbQIKYp8"
+    let key = Data((1...32).map { UInt8($0) })
+
+    func userInfo(origin: String = "https://server.example", sealed: String? = nil) -> [String: Any]
+    {
+        [
+            "pkg": [
+                "origin": origin, "app": "app1", "artifact": "art1",
+                "sealed": sealed ?? self.sealed,
+            ]
+        ]
+    }
+
+    @Test("the server's sealed details open into a title and the notes' first line")
+    func opens() throws {
+        let details = try #require(NotificationDetails(userInfo: userInfo(), key: key))
+        #expect(details.title == "Boxie 2.4 (418)")
+        #expect(details.body == "Boxes open straight to the newest photos.")
+    }
+
+    @Test("details under another key, for another reference, or garbled do not open")
+    func refuses() {
+        #expect(
+            NotificationDetails(userInfo: userInfo(), key: Data(repeating: 0, count: 32)) == nil
+        )
+        #expect(
+            NotificationDetails(userInfo: userInfo(origin: "https://other.example"), key: key)
+                == nil
+        )
+        #expect(NotificationDetails(userInfo: userInfo(sealed: "not base64"), key: key) == nil)
+        #expect(
+            NotificationDetails(userInfo: ["pkg": ["origin": "https://server.example"]], key: key)
+                == nil
+        )
+    }
+
+    @Test("without notes the body says a new build is available")
+    func noNotes() throws {
+        let details = try JSONDecoder().decode(
+            NotificationDetails.self,
+            from: Data(#"{"name":"Tally","version":"1.0","build":"7"}"#.utf8)
+        )
+        #expect(details.title == "Tally 1.0 (7)")
+        #expect(details.body == "A new build is available.")
+    }
+
+    @Test("each content key is 32 fresh random bytes for its sign-in")
+    func randomKeys() {
+        let first = NotificationContentKey.random(for: "client-1")
+        #expect(first.key.count == 32)
+        #expect(first.clientInstallationID == "client-1")
+        #expect(first.key != NotificationContentKey.random(for: "client-1").key)
+    }
+}
+
 @Suite("Profile image crop")
 struct ProfileImageCropTests {
     @Test("a frame maps to the square of pixels it shows")

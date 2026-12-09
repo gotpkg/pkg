@@ -814,6 +814,10 @@ export type PushSubscriptionPut = {
      * The pkg build's bundle identifier.
      */
     topic: string;
+    /**
+     * 32 random bytes in base64: the AES-256-GCM key that seals each notification's details for this subscription. Without one, notifications carry only the generic alert.
+     */
+    contentKey?: string;
 };
 
 export type PushSubscription = {

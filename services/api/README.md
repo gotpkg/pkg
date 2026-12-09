@@ -103,7 +103,7 @@ A pkg installation identifies itself with a random `clientInstallationId`. With 
 
 - Issue or rotate its shared update credential (`PUT /api/clients/{id}/update-credential`). The credential is bound to the member, that client installation and the server's configured pkg team (`PKG_SERVER_PKG_TEAM_ID`).
 - Revoke a credential it found in the keychain from an earlier installation (`POST /api/update-credentials/revocation`); the answer never says whether it was valid.
-- Subscribe to notifications (`PUT /api/clients/{id}/push-subscription`) with the APNs token, the environment from its own signed `aps-environment`, and its bundle ID as topic. The server refuses (422 `push.unsupported`) a topic other than `PKG_SERVER_PKG_BUNDLE_ID` or any subscription when it has no APNs configuration; catalog access and installation still work.
+- Subscribe to notifications (`PUT /api/clients/{id}/push-subscription`) with the APNs token, the environment from its own signed `aps-environment`, its bundle ID as topic, and the content key that opens the notifications' details. The server refuses (422 `push.unsupported`) a topic other than `PKG_SERVER_PKG_BUNDLE_ID` or any subscription when it has no APNs configuration; catalog access and installation still work.
 - Revoke everything it holds (`DELETE /api/clients/{id}`).
 
 The update credential works only on `/api/updates/v1`. A check names the calling app's team, bundle identifier, version, build and OS version; the bundle identifier is the app's claim, not an authenticated identity, which is why any app in pkg's keychain access group is an operator trust decision. A check never creates a grant and its answer contains no URL. A grant is refused (409 `update.offer-stale`) unless the artifact is the current, available artifact of an app signed by the credential's team. Update operations are rate limited per credential and answer 429 or 503 with `Retry-After` in seconds. The server keeps the latest launch report per member and installation, with first and last seen times, and deletes reports unseen for 180 days.
@@ -112,18 +112,27 @@ The update credential works only on `/api/updates/v1`. A check names the calling
 
 A publication that creates a new artifact queues one outbox entry per opted-in active member's push subscription, in the same write as the artifact. Delivery is at least once: a drain leases entries, so concurrent drains and restarts never send an entry twice at the same time, and a deduplication key keeps a retried publication from queuing again. Transient APNs failures retry with bounded backoff; a token APNs reports invalid removes its subscription; permanent failures and exhausted retries are listed for administrators (`GET /api/notifications/failures`). An accepted delivery is not evidence that the phone showed the notification.
 
-The payload is a generic alert and opaque references, never a grant, token or URL:
+The payload carries a generic alert, opaque references and, for a subscription with a content key, the sealed details of the build. It never carries a grant, token or URL:
 
 ```json
 {
-    "aps": { "alert": { "title": "…", "body": "…" }, "sound": "default" },
+    "aps": {
+        "alert": { "title": "New build", "body": "A new build is available. Open pkg to see it." },
+        "sound": "default",
+        "mutable-content": 1
+    },
     "pkg": {
         "origin": "https://server.example.com",
         "app": "<App.id>",
-        "artifact": "<Artifact.id>"
+        "artifact": "<Artifact.id>",
+        "sealed": "<base64>"
     }
 }
 ```
+
+- **Content key.** pkg sends `contentKey`, 32 random bytes in base64, with each subscription, and keeps the same key until notifications are turned off or the connection ends. The server stores it with the subscription; a subscription without one gets the generic alert only, with neither `mutable-content` nor `sealed`.
+- **Sealed details.** `sealed` is the base64 of a 12-byte nonce, the ciphertext and the 16-byte tag of AES-256-GCM under the subscription's content key, with a fresh random nonce for every delivery. The additional authenticated data is the UTF-8 of `origin`, `app` and `artifact` joined by line feeds, so details cannot be moved to another notification. The plaintext is UTF-8 JSON `{"name", "version", "build", "notes"}`: the app's name, the artifact's version and build, and the first nonblank line of its release notes, at most 180 characters, omitted when there are none.
+- **Showing it.** pkg's notification service extension opens `sealed` with the key it keeps for `origin` and shows the details. Apple's push service sees only ciphertext. Without that key, or when the details do not open, the generic alert stays.
 
 pkg ignores a notification whose `origin` is not its active connection's canonical origin. Opening one fetches current availability, so a revoked account, a withdrawn build or an expired profile cannot be reached through an old notification.
 

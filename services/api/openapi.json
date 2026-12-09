@@ -1988,7 +1988,7 @@
             "put": {
                 "operationId": "putPushSubscription",
                 "summary": "Subscribe this pkg installation to new-build notifications.",
-                "description": "Replaces this installation's previous subscription. Notifications carry a generic alert and an opaque app and build reference, never a grant or token.\n\nProblem codes: push.unsupported (422), push.invalid-token (422).",
+                "description": "Replaces this installation's previous subscription. Notifications carry a generic alert, an opaque app and build reference and, with a content key, the build's details sealed under that key; never a grant or token.\n\nProblem codes: push.unsupported (422), push.invalid-token (422).",
                 "tags": [
                     "clients"
                 ],
@@ -5178,6 +5178,13 @@
                         "minLength": 1,
                         "maxLength": 255,
                         "description": "The pkg build's bundle identifier."
+                    },
+                    "contentKey": {
+                        "type": "string",
+                        "minLength": 44,
+                        "maxLength": 44,
+                        "pattern": "^[A-Za-z0-9+/]{43}=$",
+                        "description": "32 random bytes in base64: the AES-256-GCM key that seals each notification's details for this subscription. Without one, notifications carry only the generic alert."
                     }
                 }
             },

@@ -35,7 +35,8 @@ public enum OAuthTokenError: Error, Equatable, Sendable {
     case malformedResponse
 }
 
-/// pkg's own keychain items: each connection's tokens, and the one pending authorization.
+/// pkg's own keychain items: each connection's tokens and notification content key, and the one
+/// pending authorization.
 public protocol SessionSecrets: Sendable {
     func tokens(for connection: ServerConnection) throws -> TokenSet?
     func save(_ tokens: TokenSet, for connection: ServerConnection) throws
@@ -43,6 +44,9 @@ public protocol SessionSecrets: Sendable {
     func pendingAuthorization() throws -> PendingAuthorization?
     func save(_ pending: PendingAuthorization) throws
     func deletePendingAuthorization() throws
+    func notificationContentKey(for origin: ServerOrigin) throws -> NotificationContentKey?
+    func save(_ key: NotificationContentKey, for origin: ServerOrigin) throws
+    func deleteNotificationContentKey(for origin: ServerOrigin) throws
 }
 
 /// The shared update item in pkg's keychain access group.

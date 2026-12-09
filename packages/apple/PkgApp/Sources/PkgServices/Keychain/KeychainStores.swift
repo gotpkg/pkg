@@ -3,10 +3,12 @@ import PkgDomain
 import PkgFeature
 
 /// pkg's own keychain items: tokens keyed by server origin (service) and client installation
-/// (account), and the one pending authorization. They live in pkg's private group, never in
-/// the shared update group.
+/// (account), notification content keys by origin, and the one pending authorization. They live
+/// in pkg's private group, never in the shared update group; pkg's notification service
+/// extension reads them there too.
 public struct KeychainSecrets: SessionSecrets {
     static let pendingService = "dev.gotpkg.pkg.pending-authorization"
+    static let contentKeyService = "dev.gotpkg.pkg.notification-key"
 
     private let accessGroup: String?
 
@@ -28,6 +30,35 @@ public struct KeychainSecrets: SessionSecrets {
         try tokenItem(connection).delete()
     }
 
+    /// The access token of one sign-in, for the notification service extension, which knows the
+    /// sign-in only from the content key and never refreshes a token.
+    public func accessToken(origin: ServerOrigin, clientInstallationID: String) -> String? {
+        let item = KeychainItem(
+            service: origin.description,
+            account: clientInstallationID,
+            accessGroup: accessGroup,
+            accessibility: .afterFirstUnlockThisDeviceOnly
+        )
+        return (try? item.read())
+            .flatMap { $0 }
+            .flatMap { try? JSONDecoder().decode(TokenSet.self, from: $0) }?
+            .accessToken
+    }
+
+    public func notificationContentKey(for origin: ServerOrigin) throws -> NotificationContentKey? {
+        try contentKeyItem(origin).read().map {
+            try JSONDecoder().decode(NotificationContentKey.self, from: $0)
+        }
+    }
+
+    public func save(_ key: NotificationContentKey, for origin: ServerOrigin) throws {
+        try contentKeyItem(origin).write(try JSONEncoder().encode(key))
+    }
+
+    public func deleteNotificationContentKey(for origin: ServerOrigin) throws {
+        try contentKeyItem(origin).delete()
+    }
+
     public func pendingAuthorization() throws -> PendingAuthorization? {
         try pendingItem.read().map {
             try JSONDecoder().decode(PendingAuthorization.self, from: $0)
@@ -46,6 +77,15 @@ public struct KeychainSecrets: SessionSecrets {
         KeychainItem(
             service: connection.origin.description,
             account: connection.clientInstallationID,
+            accessGroup: accessGroup,
+            accessibility: .afterFirstUnlockThisDeviceOnly
+        )
+    }
+
+    private func contentKeyItem(_ origin: ServerOrigin) -> KeychainItem {
+        KeychainItem(
+            service: Self.contentKeyService,
+            account: origin.description,
             accessGroup: accessGroup,
             accessibility: .afterFirstUnlockThisDeviceOnly
         )

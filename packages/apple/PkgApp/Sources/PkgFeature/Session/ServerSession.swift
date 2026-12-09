@@ -275,6 +275,28 @@ public final class ServerSession {
         state = .signedIn(connection)
     }
 
+    /// The signed-in connection's notification content key, made on first use. A key left by an
+    /// earlier sign-in to the same server is replaced.
+    public func notificationContentKey() throws -> NotificationContentKey? {
+        guard case .signedIn(let connection) = state else { return nil }
+        let client = connection.clientInstallationID
+        if let key = try services.secrets.notificationContentKey(for: connection.origin),
+            key.clientInstallationID == client
+        {
+            return key
+        }
+        let key = NotificationContentKey.random(for: client)
+        try services.secrets.save(key, for: connection.origin)
+        return key
+    }
+
+    /// Deletes the connection's notification content key, so notifications already sent show
+    /// only their generic alert.
+    public func forgetNotificationContentKey() {
+        guard let connection else { return }
+        try? services.secrets.deleteNotificationContentKey(for: connection.origin)
+    }
+
     // MARK: Signing out
 
     /// Ends the signed-in connection and keeps the server selected for signing in again.
@@ -299,6 +321,7 @@ public final class ServerSession {
         for remove in [
             { try self.services.secrets.deleteTokens(for: connection) },
             { try self.services.secrets.deletePendingAuthorization() },
+            { try self.services.secrets.deleteNotificationContentKey(for: connection.origin) },
             { try self.services.sharedItems.delete() },
         ] {
             do { try remove() } catch { removed = false }

@@ -1,12 +1,13 @@
 import { and, asc, eq, inArray, isNull, lte, or } from "drizzle-orm";
 
 import type { ServerContext } from "../context";
-import { apps } from "../db/catalog";
+import { apps, artifacts } from "../db/catalog";
 import { notificationOutbox, pushSubscriptions } from "../db/delivery";
 import { allowList } from "../db/membership";
 import type { AtomicStatement, PushDelivery, PushDeliveryResult } from "../ports";
 import { newId } from "../tokens";
 import { retryDelayMs } from "./backoff";
+import { notificationDetails, sealNotificationDetails } from "./seal";
 
 export interface DrainSummary {
     readonly claimed: number;
@@ -84,7 +85,12 @@ async function loadRecipients(
 ): Promise<Map<string, PushDelivery>> {
     const { db } = context.persistence;
     const found = await db
-        .select({ row: notificationOutbox, subscription: pushSubscriptions, app: apps })
+        .select({
+            row: notificationOutbox,
+            subscription: pushSubscriptions,
+            app: apps,
+            artifact: artifacts,
+        })
         .from(notificationOutbox)
         .innerJoin(pushSubscriptions, eq(pushSubscriptions.id, notificationOutbox.subscriptionId))
         .innerJoin(
@@ -92,6 +98,7 @@ async function loadRecipients(
             and(eq(allowList.memberId, notificationOutbox.memberId), eq(allowList.state, "active")),
         )
         .innerJoin(apps, eq(apps.id, notificationOutbox.appId))
+        .innerJoin(artifacts, eq(artifacts.id, notificationOutbox.artifactId))
         .where(
             inArray(
                 notificationOutbox.id,
@@ -99,10 +106,19 @@ async function loadRecipients(
             ),
         );
     const { origin } = context.config.public;
-    return new Map(
-        found.map(({ row, subscription, app }) => [
-            row.id,
-            {
+    const deliveries = await Promise.all(
+        found.map(async ({ row, subscription, app, artifact }): Promise<PushDelivery> => {
+            const reference = { origin, app: app.id, artifact: row.artifactId };
+            const sealed =
+                subscription.contentKey === null
+                    ? null
+                    : await sealNotificationDetails(
+                          subscription.contentKey,
+                          notificationDetails(app.name, artifact),
+                          reference,
+                          context.random,
+                      );
+            return {
                 id: row.id,
                 token: subscription.token,
                 environment: subscription.environment,
@@ -114,12 +130,14 @@ async function loadRecipients(
                             body: "A new build is available. Open pkg to see it.",
                         },
                         sound: "default",
+                        ...(sealed === null ? {} : { "mutable-content": 1 }),
                     },
-                    pkg: { origin, app: app.id, artifact: row.artifactId },
+                    pkg: { ...reference, ...(sealed === null ? {} : { sealed }) },
                 },
-            },
-        ]),
+            };
+        }),
     );
+    return new Map(deliveries.map(delivery => [delivery.id, delivery]));
 }
 
 async function send(

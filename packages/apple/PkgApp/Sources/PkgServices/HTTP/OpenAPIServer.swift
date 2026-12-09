@@ -185,11 +185,13 @@ final class OpenAPIServer: ServerAPI {
         client installation: String,
         token: String,
         environment: PushEnvironment,
-        topic: String
+        topic: String,
+        contentKey: Data
     ) async throws {
         try await call("PUT /clients/{clientInstallationId}/push-subscription") {
             () async throws -> Void? in
             let body = Components.Schemas.PushSubscriptionPut(
+                contentKey: contentKey.base64EncodedString(),
                 environment: environment == .production ? .production : .development,
                 token: token,
                 topic: topic

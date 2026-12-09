@@ -49,11 +49,12 @@ pkg signs in with OAuth 2.0 authorization code and PKCE against the public clien
 
 Secrets live only in the keychain, as generic passwords that are never synchronized:
 
-| Item                  | Service                                | Account                    | Accessible                           | Access group                                   |
-| --------------------- | -------------------------------------- | -------------------------- | ------------------------------------ | ---------------------------------------------- |
-| OAuth tokens          | the server origin                      | the client installation ID | after first unlock, this device only | pkg's own                                      |
-| Pending authorization | `dev.gotpkg.pkg.pending-authorization` | `pending`                  | when unlocked, this device only      | pkg's own                                      |
-| Shared update item    | `dev.gotpkg.pkg.updates`               | `update-credential`        | after first unlock, this device only | `$(AppIdentifierPrefix)dev.gotpkg.pkg.updates` |
+| Item                     | Service                                | Account                    | Accessible                           | Access group                                   |
+| ------------------------ | -------------------------------------- | -------------------------- | ------------------------------------ | ---------------------------------------------- |
+| OAuth tokens             | the server origin                      | the client installation ID | after first unlock, this device only | pkg's own                                      |
+| Pending authorization    | `dev.gotpkg.pkg.pending-authorization` | `pending`                  | when unlocked, this device only      | pkg's own                                      |
+| Notification content key | `dev.gotpkg.pkg.notification-key`      | the server origin          | after first unlock, this device only | pkg's own                                      |
+| Shared update item       | `dev.gotpkg.pkg.updates`               | `update-credential`        | after first unlock, this device only | `$(AppIdentifierPrefix)dev.gotpkg.pkg.updates` |
 
 Because tokens are keyed by origin and client installation, a connection can never read another server's or another sign-in's tokens. Each connection uses its own ephemeral `URLSession`, so no cookie, cache entry, or credential reaches a different origin. pkg's private group (`$(AppIdentifierPrefix)$(PKG_BUNDLE_ID)`) is the first entry of its `keychain-access-groups` entitlement and is named explicitly on every private item, so no token can land in the shared group that other apps read.
 
@@ -81,7 +82,7 @@ Any app in the group can read the item, so adding an app to the group is the ope
 
 Signing out and switching both end the active connection. pkg does the local part first, so it completes even offline:
 
-1. Delete the connection's tokens and any pending authorization from the keychain.
+1. Delete the connection's tokens, any pending authorization, and its notification content key from the keychain.
 2. Delete the shared update item.
 3. Drop the private catalog, profile, and installation data held in memory, and invalidate the connection's `URLSession`.
 4. Forget the notification opt-in for that connection.
@@ -94,10 +95,11 @@ Signing out keeps the server selected, so the person can sign in again. Switchin
 
 Notifications are opt-in per connection, from the Account sheet that the person's avatar opens, and the person can turn them off there.
 
-- **Opting in.** pkg asks iOS for permission, registers for remote notifications, and subscribes the APNs token with `PUT /api/clients/{clientInstallationId}/push-subscription` and `{token, environment, topic}`. The topic is pkg's bundle ID. The environment is the `aps-environment` of the running build's embedded provisioning profile (`development` or `production`), which Xcode's export method sets. A build without a readable profile, such as a simulator build, cannot subscribe and says so.
+- **Opting in.** pkg asks iOS for permission, registers for remote notifications, and subscribes the APNs token with `PUT /api/clients/{clientInstallationId}/push-subscription` and `{token, environment, topic, contentKey}`. The topic is pkg's bundle ID. The environment is the `aps-environment` of the running build's embedded provisioning profile (`development` or `production`), which Xcode's export method sets. The content key is 32 random bytes that pkg creates the first time it subscribes for a connection and sends again with every later subscription. A build without a readable profile, such as a simulator build, cannot subscribe and says so.
 - **Refusals.** If iOS permission is denied, pkg explains how to allow it in Settings. If the server answers `push.unsupported`, pkg explains that this server cannot send notifications to this build of pkg. Catalog browsing and installation work either way.
-- **Opting out.** `DELETE /api/clients/{clientInstallationId}/push-subscription`. Signing out removes the subscription with the rest of the client's access.
-- **Opening one.** A notification's `pkg` dictionary carries the server's `origin` and opaque `app` and `artifact` IDs ([services/api/README.md](../../services/api/README.md) owns the payload). pkg acts on it only while signed in, and only when `origin` equals the active connection's origin exactly. It then fetches the app's current availability from the server and shows it; it never shows content from the notification itself. A notification for a previous connection, a withdrawn build, or an app the server no longer offers opens the catalog without disclosing anything.
+- **Opting out.** `DELETE /api/clients/{clientInstallationId}/push-subscription`, then pkg deletes the content key. Signing out removes the subscription with the rest of the client's access.
+- **Showing one.** pkg's notification service extension (`$(PKG_BUNDLE_ID).notifications`) reads the content key for the notification's `origin` from pkg's private group and opens the sealed details ([services/api/README.md](../../services/api/README.md) owns the payload and the sealing). It shows the app's name with the version and build as the title, for example "Boxie 2.4 (418)", and the release notes' first line as the body, or "A new build is available." when there is none. Notifications of one app share a thread. With no key for that origin, or details that do not open, the server's generic alert stays. When pkg holds tokens for that origin, the extension asks once for the app's artwork with the stored access token and attaches it; it never refreshes a token, and a refused or failed request leaves the notification without the image.
+- **Opening one.** A notification's `pkg` dictionary carries the server's `origin` and opaque `app` and `artifact` IDs. pkg acts on it only while signed in, and only when `origin` equals the active connection's origin exactly. It then fetches the app's current availability from the server and shows it; it never shows content from the notification itself. A notification for a previous connection, a withdrawn build, or an app the server no longer offers opens the catalog without disclosing anything.
 
 ## Catalog
 

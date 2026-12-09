@@ -13,6 +13,24 @@ import { listNotificationFailures } from "./failures";
 
 const token = "ab".repeat(32);
 const minute = 60 * 1000;
+const contentKeyBytes = new Uint8Array(32).map((_, index) => index + 1);
+const contentKey = btoa(String.fromCharCode(...contentKeyBytes));
+
+/** Opens `sealed` as pkg's notification service extension does. */
+async function openSealed(sealed: string, additionalData: string, key = contentKeyBytes) {
+    const bytes = Uint8Array.from(atob(sealed), character => character.charCodeAt(0));
+    const cryptoKey = await crypto.subtle.importKey("raw", key, "AES-GCM", false, ["decrypt"]);
+    const plaintext = await crypto.subtle.decrypt(
+        {
+            name: "AES-GCM",
+            iv: bytes.slice(0, 12),
+            additionalData: new TextEncoder().encode(additionalData),
+        },
+        cryptoKey,
+        bytes.slice(12),
+    );
+    return JSON.parse(new TextDecoder().decode(plaintext)) as unknown;
+}
 
 async function subscribed(limits = {}) {
     const context = await testContext({
@@ -132,6 +150,82 @@ describe("drainNotifications", () => {
         ]);
         expect((await outbox(context))[0]?.state).toBe("delivered");
         expect(await drainNotifications(context)).toMatchObject({ claimed: 0 });
+    });
+
+    it("seals the build's details for a subscription with a content key", async () => {
+        const context = await testContext({ uploadPartBytes: 4096 });
+        const admin = await seedMember(context, "admin@example.com", "administrator");
+        const member = await seedMember(context, "member@example.com");
+        await putPushSubscription(context, member.memberId, "client-1", {
+            token,
+            environment: "production",
+            topic: "dev.gotpkg.pkg",
+            contentKey,
+        });
+        const receipt = await publishFixture(
+            context,
+            asPublisher(admin),
+            { version: "2.4", build: "418" },
+            {
+                notes: "\n  Boxes open straight to the newest photos.\n- Share a box with one link.",
+            },
+        );
+        await drainNotifications(context);
+        const [delivery] = context.notifications.batches.flat();
+        const { aps, pkg } = delivery?.payload ?? {};
+        expect(aps).toEqual({
+            alert: { title: "New build", body: "A new build is available. Open pkg to see it." },
+            sound: "default",
+            "mutable-content": 1,
+        });
+        const reference = `https://server.example.com\n${receipt.app.id}\n${receipt.artifact.id}`;
+        expect(await openSealed(pkg?.sealed ?? "", reference)).toEqual({
+            name: "Boxie",
+            version: "2.4",
+            build: "418",
+            notes: "Boxes open straight to the newest photos.",
+        });
+        // Another reference or another key does not open them.
+        await expect(openSealed(pkg?.sealed ?? "", `${reference}x`)).rejects.toMatchObject({
+            name: "OperationError",
+        });
+        await expect(
+            openSealed(pkg?.sealed ?? "", reference, new Uint8Array(32)),
+        ).rejects.toMatchObject({ name: "OperationError" });
+    });
+
+    it("leaves out empty notes and shortens long ones", async () => {
+        const context = await testContext({ uploadPartBytes: 4096 });
+        const admin = await seedMember(context, "admin@example.com", "administrator");
+        const member = await seedMember(context, "member@example.com");
+        await putPushSubscription(context, member.memberId, "client-1", {
+            token,
+            environment: "production",
+            topic: "dev.gotpkg.pkg",
+            contentKey,
+        });
+        const first = await publishFixture(context, asPublisher(admin));
+        const second = await publishFixture(
+            context,
+            asPublisher(admin),
+            { build: "101" },
+            { notes: "x".repeat(400), expectedCurrentArtifactId: first.artifact.id },
+        );
+        await drainNotifications(context);
+        const opened = await Promise.all(
+            context.notifications.batches.flat().map(delivery => {
+                const { origin, app, artifact, sealed } = delivery.payload.pkg;
+                return openSealed(sealed ?? "", `${origin}\n${app}\n${artifact}`);
+            }),
+        );
+        expect(opened).toContainEqual({ name: "Boxie", version: "1.0", build: "100" });
+        expect(opened).toContainEqual({
+            name: "Boxie",
+            version: "1.0",
+            build: "101",
+            notes: `${"x".repeat(179)}…`,
+        });
+        expect(second.artifact.id).not.toBe(first.artifact.id);
     });
 
     it("never sends one row from two concurrent drains", async () => {

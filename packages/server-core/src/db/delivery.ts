@@ -125,6 +125,8 @@ export const pushSubscriptions = sqliteTable(
         token: text("token").notNull(),
         environment: text("environment", { enum: ["development", "production"] }).notNull(),
         topic: text("topic").notNull(),
+        /** Base64 AES-256 key the client sent; seals each notification's details for it. */
+        contentKey: text("content_key"),
         createdAt: timestamp("created_at").notNull(),
         updatedAt: timestamp("updated_at").notNull(),
     },

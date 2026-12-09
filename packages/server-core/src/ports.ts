@@ -127,9 +127,17 @@ export interface PushPayload {
     readonly aps: {
         readonly alert: { readonly title: string; readonly body: string };
         readonly sound: "default";
+        /** Present with `sealed`, so pkg's notification service extension can show the details. */
+        readonly "mutable-content"?: 1;
     };
-    /** The server's origin lets pkg ignore notifications from a server it no longer connects to. */
-    readonly pkg: { readonly origin: string; readonly app: string; readonly artifact: string };
+    readonly pkg: {
+        /** Lets pkg ignore notifications from a server it no longer connects to. */
+        readonly origin: string;
+        readonly app: string;
+        readonly artifact: string;
+        /** The build's details, sealed under the subscription's content key. */
+        readonly sealed?: string;
+    };
 }
 
 export interface PushDelivery {

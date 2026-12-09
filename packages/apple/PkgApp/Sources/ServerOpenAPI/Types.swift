@@ -61,7 +61,7 @@ package protocol APIProtocol: Sendable {
     func deleteClient(_ input: Operations.DeleteClient.Input) async throws -> Operations.DeleteClient.Output
     /// Subscribe this pkg installation to new-build notifications.
     ///
-    /// Replaces this installation's previous subscription. Notifications carry a generic alert and an opaque app and build reference, never a grant or token.
+    /// Replaces this installation's previous subscription. Notifications carry a generic alert, an opaque app and build reference and, with a content key, the build's details sealed under that key; never a grant or token.
     ///
     /// Problem codes: push.unsupported (422), push.invalid-token (422).
     ///
@@ -253,7 +253,7 @@ extension APIProtocol {
     }
     /// Subscribe this pkg installation to new-build notifications.
     ///
-    /// Replaces this installation's previous subscription. Notifications carry a generic alert and an opaque app and build reference, never a grant or token.
+    /// Replaces this installation's previous subscription. Notifications carry a generic alert, an opaque app and build reference and, with a content key, the build's details sealed under that key; never a grant or token.
     ///
     /// Problem codes: push.unsupported (422), push.invalid-token (422).
     ///

@@ -17,6 +17,7 @@ public final class MemorySecrets: SessionSecrets {
     }
 
     private let tokenItems = Mutex<[Key: TokenSet]>([:])
+    private let contentKeys = Mutex<[ServerOrigin: NotificationContentKey]>([:])
     private let pending = Mutex<PendingAuthorization?>(nil)
     /// When set, every write and delete throws.
     public let failing = Mutex(false)
@@ -38,6 +39,20 @@ public final class MemorySecrets: SessionSecrets {
     public func deleteTokens(for connection: ServerConnection) throws {
         try check()
         _ = tokenItems.withLock { $0.removeValue(forKey: Key(connection)) }
+    }
+
+    public func notificationContentKey(for origin: ServerOrigin) throws -> NotificationContentKey? {
+        contentKeys.withLock { $0[origin] }
+    }
+
+    public func save(_ key: NotificationContentKey, for origin: ServerOrigin) throws {
+        try check()
+        contentKeys.withLock { $0[origin] = key }
+    }
+
+    public func deleteNotificationContentKey(for origin: ServerOrigin) throws {
+        try check()
+        _ = contentKeys.withLock { $0.removeValue(forKey: origin) }
     }
 
     public func pendingAuthorization() throws -> PendingAuthorization? {

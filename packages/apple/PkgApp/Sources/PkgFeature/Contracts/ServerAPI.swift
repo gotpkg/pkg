@@ -24,11 +24,13 @@ public protocol ServerAPI: Sendable {
     func issueUpdateCredential(client: String) async throws -> IssuedUpdateCredential
     /// Revokes an update credential pkg found in the shared item from an earlier installation.
     func revokeFoundUpdateCredential(_ credential: String) async throws
+    /// - Parameter contentKey: The key the server seals each notification's details with.
     func subscribeToPush(
         client: String,
         token: String,
         environment: PushEnvironment,
-        topic: String
+        topic: String,
+        contentKey: Data
     ) async throws
     func unsubscribeFromPush(client: String) async throws
     /// Revokes everything the client installation holds: its update credential and push
