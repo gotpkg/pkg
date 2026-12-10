@@ -1,6 +1,6 @@
 import { adminApi } from "./support/clients";
 import { expect, test } from "./support/fixtures";
-import { appGroupIds, groupAddresses, setAppGroups } from "./support/groups";
+import { appGroupIds, createGroup, groupAddresses, setAppGroups } from "./support/groups";
 import { invitationLink, join } from "./support/members";
 import { publishFixture } from "./support/publish";
 import { SERVER_SETTINGS } from "./support/servers";
@@ -16,6 +16,8 @@ const INVITED = "sam@example.test";
 let lanternId: string;
 let kiteId: string;
 let groupId: string;
+// A second custom group, so an app can have a custom group other than the one under test.
+let owlsId: string;
 
 test.use({
     storageState: async ({}, use, testInfo) => use(testInfo.project.metadata.adminState as string),
@@ -36,6 +38,7 @@ test.beforeAll(async ({ baseURL }, testInfo) => {
         ...release,
     }));
     await invitationLink(admin, INVITED);
+    owlsId = await createGroup(admin, "Night Owls");
     await admin.dispose();
 });
 
@@ -146,41 +149,50 @@ test("an invited address joins a group before it joins the server, and leaves it
     expect(await groupAddresses(request, groupId)).toEqual([]);
 });
 
-test("a group's page adds an app and removes one, asking first when it's the app's only group", async ({
+test("a group's page adds apps, asking before it limits one all members have, and removes them", async ({
     page,
     request,
 }) => {
+    await setAppGroups(request, lanternId, [owlsId]);
     await page.goto(`/settings/groups/${groupId}`);
     const add = page.getByRole("form", { name: "Add an app" });
-    await add.getByRole("combobox", { name: "App" }).selectOption({ label: "Kite" });
+    const choice = add.getByRole("combobox", { name: "App" });
+
+    // Adding an app to a custom group keeps its other custom groups, without asking.
+    await expect(choice.getByRole("option", { name: "Lantern" })).toHaveCount(1);
+    await choice.selectOption({ label: "Lantern" });
     await add.getByRole("button", { name: "Add" }).click();
-
-    await expect(page.getByRole("status")).toContainText("Kite was added");
-    const apps = page.getByRole("list", { name: "Apps", exact: true });
-    const kite = apps.getByRole("listitem").filter({ hasText: "Kite" });
-    await expect(kite).toBeVisible();
-    // Adding keeps the app's other groups.
-    expect((await appGroupIds(request, kiteId)).sort()).toEqual(["all-members", groupId].sort());
+    await expect(page.getByRole("status")).toContainText("Lantern was added");
+    expect((await appGroupIds(request, lanternId)).sort()).toEqual([owlsId, groupId].sort());
     // An app already in the group is not offered again.
-    await expect(
-        add.getByRole("combobox", { name: "App" }).getByRole("option", { name: "Kite" }),
-    ).toHaveCount(0);
+    await expect(choice.getByRole("option", { name: "Lantern" })).toHaveCount(0);
 
-    // Kite keeps All members, so removing this group asks nothing.
-    await kite.getByRole("button", { name: "Remove" }).click();
-    await expect(page.getByRole("status")).toContainText("Kite was removed");
+    // Kite is all members': adding it asks first, then limits it to this group alone.
+    await choice.selectOption({ label: "Kite" });
+    await add.getByRole("button", { name: "Add" }).click();
+    const confirm = page.getByRole("region", { name: `Limit Kite to ${RENAMED}?` });
+    await expect(confirm).toContainText(`Members outside ${RENAMED} lose Kite`);
     expect(await appGroupIds(request, kiteId)).toEqual(["all-members"]);
+    await confirm.getByRole("button", { name: `Limit to ${RENAMED}` }).click();
+    await expect(page.getByRole("status")).toContainText("Kite was added");
+    await expect(confirm).toHaveCount(0);
+    expect(await appGroupIds(request, kiteId)).toEqual([groupId]);
 
-    // Lantern has no other group: removing this one asks first, saying who keeps it.
-    await setAppGroups(request, lanternId, [groupId]);
-    await page.reload();
+    // Lantern keeps Night Owls, so removing this group asks nothing.
+    const apps = page.getByRole("list", { name: "Apps", exact: true });
     const lantern = apps.getByRole("listitem").filter({ hasText: "Lantern" });
     await lantern.getByRole("button", { name: "Remove" }).click();
-    const dialog = page.getByRole("dialog", { name: `Remove Lantern from ${RENAMED}?` });
+    await expect(page.getByRole("status")).toContainText("Lantern was removed");
+    expect(await appGroupIds(request, lanternId)).toEqual([owlsId]);
+
+    // Kite has no other group: removing this one asks first, saying who keeps it.
+    const kite = apps.getByRole("listitem").filter({ hasText: "Kite" });
+    await kite.getByRole("button", { name: "Remove" }).click();
+    const dialog = page.getByRole("dialog", { name: `Remove Kite from ${RENAMED}?` });
     await expect(dialog).toContainText("administrators only");
     await dialog.getByRole("button", { name: "Remove" }).click();
-    await expect(page.getByRole("status")).toContainText("Lantern was removed");
-    expect(await appGroupIds(request, lanternId)).toEqual([]);
+    await expect(page.getByRole("status")).toContainText("Kite was removed");
+    expect(await appGroupIds(request, kiteId)).toEqual([]);
 });
 
 test("a group's page lists its apps and marks each one it is the only group of", async ({
@@ -188,7 +200,7 @@ test("a group's page lists its apps and marks each one it is the only group of",
     request,
 }) => {
     await setAppGroups(request, lanternId, [groupId]);
-    await setAppGroups(request, kiteId, ["all-members", groupId]);
+    await setAppGroups(request, kiteId, [owlsId, groupId]);
 
     await page.goto(`/settings/groups/${groupId}`);
     const apps = page.getByRole("list", { name: "Apps", exact: true });
@@ -222,12 +234,13 @@ test("deleting a group asks first and leaves the apps it was the only group of t
     await expect(page.getByRole("list", { name: "Groups" })).not.toContainText(RENAMED);
     // The app it was the only group of never falls back to All members.
     expect(await appGroupIds(request, lanternId)).toEqual([]);
-    expect(await appGroupIds(request, kiteId)).toEqual(["all-members"]);
+    expect(await appGroupIds(request, kiteId)).toEqual([owlsId]);
     expect((await request.get(`/settings/groups/${groupId}`)).status()).toBe(404);
 });
 
 test("All members lists every invited or active address and its apps, and only its apps change", async ({
     page,
+    request,
 }) => {
     await page.goto("/settings/groups");
     await page.getByRole("link", { name: /All members/ }).click();
@@ -242,7 +255,7 @@ test("All members lists every invited or active address and its apps, and only i
             .filter({ hasText: INVITED }),
     ).toContainText("Invited");
     const apps = page.getByRole("list", { name: "Apps", exact: true });
-    await expect(apps).toContainText("Kite");
+    await expect(apps).not.toContainText("Kite");
     await expect(apps).not.toContainText("Lantern");
     await expect(page.getByRole("form", { name: "Name and description" })).toHaveCount(0);
     await expect(page.getByRole("form", { name: "Add an address" })).toHaveCount(0);
@@ -250,8 +263,23 @@ test("All members lists every invited or active address and its apps, and only i
         page.getByRole("list", { name: "Addresses" }).getByRole("button", { name: "Remove" }),
     ).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Delete group" })).toHaveCount(0);
-    // Its apps can change: an app can be given to everyone, or taken from them, here too.
-    await expect(page.getByRole("form", { name: "Add an app" })).toBeVisible();
+
+    // Its apps change: an app with custom groups leaves them, after asking which.
+    const add = page.getByRole("form", { name: "Add an app" });
+    await add.getByRole("combobox", { name: "App" }).selectOption({ label: "Kite" });
+    await add.getByRole("button", { name: "Add" }).click();
+    const confirm = page.getByRole("region", { name: "Give Kite to all members?" });
+    await expect(confirm).toContainText("Night Owls");
+    expect(await appGroupIds(request, kiteId)).toEqual([owlsId]);
+    await confirm.getByRole("button", { name: "Give to all members" }).click();
+    await expect(page.getByRole("status")).toContainText("Kite was added");
+    expect(await appGroupIds(request, kiteId)).toEqual(["all-members"]);
+
+    // An app with no group joins at once.
+    await add.getByRole("combobox", { name: "App" }).selectOption({ label: "Lantern" });
+    await add.getByRole("button", { name: "Add" }).click();
+    await expect(page.getByRole("status")).toContainText("Lantern was added");
+    expect(await appGroupIds(request, lanternId)).toEqual(["all-members"]);
     await expect(
         apps
             .getByRole("listitem")

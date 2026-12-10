@@ -4355,7 +4355,7 @@ Result schema:
 
 Show or choose the groups that may download an app.
 
-Without --group or --clear, shows which groups may download the app, named by the server's app ID or its bundle identifier as `pkg server info` names it, and whether only administrators can; administrators always can. --group, repeatable, replaces the app's groups with the ones named, by ID or name: include --group "All members" to keep everyone. --clear leaves the app to administrators only. --group and --clear together are INVALID_ARGUMENT. Members outside every chosen group stop seeing the app and lose its download links, notifications, and updates at once; copies already installed keep working. The server's own pkg app must keep All members: CONFLICT. Groups the app already has exactly are left alone, and the receipt says `unchanged`. NOT_FOUND for an app or group the server does not have. Administrators only. --dry-run reads the app and the groups and changes nothing; it cannot tell which app is the server's pkg app.
+Without --group or --clear, shows which groups may download the app, named by the server's app ID or its bundle identifier as `pkg server info` names it, and whether only administrators can; administrators always can. --group, repeatable, replaces the app's groups with the ones named, by ID or name, and --group "All members" gives the app back to everyone. An app has All members alone, one or more custom groups, or no group: All members already includes everyone a custom group can, so naming it together with a custom group is INVALID_ARGUMENT, in a dry run too. --clear leaves the app to administrators only. --group and --clear together are INVALID_ARGUMENT. Members outside every chosen group stop seeing the app and lose its download links, notifications, and updates at once; copies already installed keep working. The server's own pkg app must keep All members: CONFLICT. Groups the app already has exactly are left alone, and the receipt says `unchanged`. NOT_FOUND for an app or group the server does not have. Administrators only. --dry-run reads the app and the groups and changes nothing; it cannot tell which app is the server's pkg app.
 
 - **Effect:** modifies which groups may download the app
 - **Requires:** `server`
@@ -4366,7 +4366,7 @@ Without --group or --clear, shows which groups may download the app, named by th
 | Argument | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `<app>` | string | yes | — | The app: the server's app ID, or its bundle identifier such as `com.example.boxie` |
-| `--group <string>` | string, repeatable | no | — | Let this group download the app, by ID or name; repeat for several. Replaces the app's groups |
+| `--group <string>` | string, repeatable | no | — | Let this group download the app, by ID or name; repeat for several custom groups. Replaces the app's groups; All members stands alone |
 | `--clear` | boolean | no | — | Leave the app to administrators only: no group may download it |
 | `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
 | `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
@@ -4378,8 +4378,10 @@ Examples:
 pkg server apps access com.example.boxie
 # Preview giving an app to one group only
 pkg server apps access com.example.boxie --group Family --dry-run
-# Let everyone and a group download an app
-pkg server apps access com.example.boxie --group 'All members' --group Family
+# Give an app to one group
+pkg server apps access com.example.boxie --group Family
+# Give an app back to every member
+pkg server apps access com.example.notes --group 'All members'
 # Leave an app to administrators only
 pkg server apps access com.example.boxie --clear
 ```
@@ -4501,7 +4503,7 @@ Result schema:
 
 Build an app with Xcode, or take an IPA, and publish it to the server.
 
-Without --ipa, reads `pkg-server.toml` in the current directory (workspace or project, scheme, configuration, team, export method, iCloud environment, catalog description, preparation command), which the options override, runs the preparation command, archives the scheme with `xcodebuild` at an automatic build number (the current Unix time, or one more than the newest published build when that is larger) or --build-number, stops if the archived Info.plist did not take it, and exports a development or ad hoc IPA. With --ipa, publishes that IPA as it is, on any operating system. Either way pkg checks the IPA's structure, profile, and entitlements, runs `codesign` and `security` where they exist, and asks the server whether it would accept the release before uploading: a version and build already published with other bytes is CONFLICT; a release that is not newer, a change of iCloud, push, app group, keychain, or associated-domain entitlements without --allow-compatibility-changes, or an iCloud app without an iCloud environment is PRECONDITION_FAILED. It uploads in parts, resumes an interrupted upload of the same IPA, and publishes the build as current only if the current build is still the one it saw or --expect-current names; otherwise CONFLICT, and nothing is published. A new app gets All members unless --group, repeatable, names the groups that may download it instead; --group is PRECONDITION_FAILED before anything is built or uploaded for an app the server already has, whose groups only `pkg server apps access` changes, and PERMISSION_DENIED with an automation credential. The receipt names the app, release, digest, outcome, current build, the groups a new app was given, and notification state, never a download link. Only --allow-provisioning-updates lets Xcode change provisioning profiles; pkg never registers devices or edits project files. --dry-run reads the configuration, the build settings or the IPA, the groups, and the server's preflight, reports the build number it would use and what it cannot know before building, and builds, uploads, and publishes nothing.
+Without --ipa, reads `pkg-server.toml` in the current directory (workspace or project, scheme, configuration, team, export method, iCloud environment, catalog description, preparation command), which the options override, runs the preparation command, archives the scheme with `xcodebuild` at an automatic build number (the current Unix time, or one more than the newest published build when that is larger) or --build-number, stops if the archived Info.plist did not take it, and exports a development or ad hoc IPA. With --ipa, publishes that IPA as it is, on any operating system. Either way pkg checks the IPA's structure, profile, and entitlements, runs `codesign` and `security` where they exist, and asks the server whether it would accept the release before uploading: a version and build already published with other bytes is CONFLICT; a release that is not newer, a change of iCloud, push, app group, keychain, or associated-domain entitlements without --allow-compatibility-changes, or an iCloud app without an iCloud environment is PRECONDITION_FAILED. It uploads in parts, resumes an interrupted upload of the same IPA, and publishes the build as current only if the current build is still the one it saw or --expect-current names; otherwise CONFLICT, and nothing is published. A new app gets All members unless --group, repeatable, names the groups that may download it instead; --group "All members" stands alone, and naming it together with a custom group is INVALID_ARGUMENT. Before anything is built or uploaded, --group is PRECONDITION_FAILED for an app the server already has, whose groups only `pkg server apps access` changes, and PERMISSION_DENIED with an automation credential. The receipt names the app, release, digest, outcome, current build, the groups a new app was given, and notification state, never a download link. Only --allow-provisioning-updates lets Xcode change provisioning profiles; pkg never registers devices or edits project files. --dry-run reads the configuration, the build settings or the IPA, the groups, and the server's preflight, reports the build number it would use and what it cannot know before building, and builds, uploads, and publishes nothing.
 
 - **Effect:** modifies the server's catalog: a new build, made current, and notifications
 - **Requires:** `server`, `xcode`
@@ -4524,7 +4526,7 @@ Without --ipa, reads `pkg-server.toml` in the current directory (workspace or pr
 | `--expect-current <string>` | string | no | — | Publish only if this artifact ID, or `none`, is the app's current build; by default the one the server reported when publishing began |
 | `--allow-compatibility-changes` | boolean | no | — | Publish even though iCloud, push, app group, keychain, or associated-domain entitlements changed since the current build; --notes must explain it |
 | `--allow-provisioning-updates` | boolean | no | — | Let Xcode create or update provisioning profiles while it archives and exports |
-| `--group <string>` | string, repeatable | no | — | Let this group, by ID or name, download the app instead of All members; repeat for several. Only for an app the server does not have yet |
+| `--group <string>` | string, repeatable | no | — | Let this group, by ID or name, download the app instead of All members; repeat for several custom groups. Only for an app the server does not have yet |
 | `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
 | `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
 

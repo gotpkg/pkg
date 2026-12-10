@@ -117,6 +117,20 @@ impl State {
         Ok(ids)
     }
 
+    /// Checks the `groupIds` an app is given: groups the server has, and All members alone or
+    /// not at all.
+    fn app_groups(&self, ids: &Value) -> Result<Vec<String>, Response> {
+        let ids = self.known_groups(ids)?;
+        if ids.iter().any(|id| id == ALL_MEMBERS) && ids.iter().any(|id| id != ALL_MEMBERS) {
+            return Err(Response::problem(
+                422,
+                "app.all-members-combined",
+                "All members can't be combined with other groups",
+            ));
+        }
+        Ok(ids)
+    }
+
     fn group_json(&self, id: &str) -> Option<Value> {
         let (name, description) = if id == ALL_MEMBERS {
             ("All members".to_string(), None)
@@ -128,7 +142,7 @@ impl State {
         let apps = self.apps.iter().filter(|app| app.groups.iter().any(|group| group == id));
         Some(json!({
             "appCount": apps.count(),
-            "builtIn": id == ALL_MEMBERS,
+            "builtIn": id == ALL_MEMBERS && !self.faults.all_members_listed_as_custom,
             "description": description,
             "id": id,
             "memberCount": members,
@@ -236,7 +250,7 @@ impl State {
     pub(super) fn set_app_groups(&mut self, request: &Request, id: &str) -> Answer {
         self.administrator(request)?;
         let app = self.app(id).ok_or_else(|| super::catalog::no_app(id))?;
-        let ids = self.known_groups(&request.json()["groupIds"])?;
+        let ids = self.app_groups(&request.json()["groupIds"])?;
         if self.is_pkg(&app.team_id, &app.bundle_id) && !ids.iter().any(|id| id == ALL_MEMBERS) {
             return Err(all_members_required());
         }
@@ -266,7 +280,7 @@ impl State {
                 "publishing never changes an existing app's groups",
             ));
         }
-        let ids = self.known_groups(ids)?;
+        let ids = self.app_groups(ids)?;
         if self.is_pkg(team, bundle_id) && !ids.iter().any(|id| id == ALL_MEMBERS) {
             return Err(all_members_required());
         }

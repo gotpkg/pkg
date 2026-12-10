@@ -140,6 +140,9 @@ pub(crate) struct Faults {
     pub(crate) release_after_preflight: Option<(String, String)>,
     /// Why invitation emails cannot be sent.
     pub(crate) email_failure: Option<String>,
+    /// List All members as if it were a custom group, so that only the server's own refusal stops
+    /// a client from naming it together with a custom group.
+    pub(crate) all_members_listed_as_custom: bool,
 }
 
 struct Grant {

@@ -1332,7 +1332,7 @@
             "put": {
                 "operationId": "setAppGroups",
                 "summary": "Choose the groups that may download an app.",
-                "description": "Replaces the app's groups. Members outside every chosen group stop seeing the app, and lose its builds, download links, notifications and updates, at once; an empty list leaves the app to administrators only. The server's pkg app, the app with PKG_SERVER_PKG_TEAM_ID and PKG_SERVER_PKG_BUNDLE_ID, must keep All members, because members install every other app through it.\n\nProblem codes: auth.forbidden (403), app.not-found (404), group.unknown (422), app.all-members-required (409).",
+                "description": "Replaces the app's groups. Members outside every chosen group stop seeing the app, and lose its builds, download links, notifications and updates, at once; an empty list leaves the app to administrators only. The server's pkg app, the app with PKG_SERVER_PKG_TEAM_ID and PKG_SERVER_PKG_BUNDLE_ID, must keep All members, because members install every other app through it. All members already holds every address a custom group can hold, so it is chosen alone or not at all: a list with both is refused.\n\nProblem codes: auth.forbidden (403), app.not-found (404), group.unknown (422), app.all-members-required (409), app.all-members-combined (422).",
                 "tags": [
                     "catalog"
                 ],
@@ -2132,7 +2132,7 @@
             "post": {
                 "operationId": "publishUpload",
                 "summary": "Validate a complete upload and publish it as an immutable artifact.",
-                "description": "Idempotent: repeating it after success returns the same artifact with outcome existing, and so does publishing identical bytes and metadata already published by another upload; neither changes the current build nor queues notifications again. The server verifies every part and the whole digest, then reads the IPA's real Info.plist and embedded provisioning profile; it trusts no filename or client-declared metadata. Publication of the artifact, its selection as current and the notification outbox entries, one for each opted-in subscriber who may access the app, happen in one transaction. A new app may be downloaded by All members unless groupIds names its groups; publishing to an app the server has never changes its groups. A refusal leaves the upload staged and publishes nothing.\n\nProblem codes: upload.not-found (404), upload.parts-missing (409), upload.closed (409), upload.expired (410), upload.length-mismatch (422), upload.digest-mismatch (422), ipa.invalid-archive (422), ipa.limits-exceeded (422), ipa.unsafe-path (422), ipa.app-bundle (422), ipa.metadata-invalid (422), ipa.unsigned (422), ipa.simulator (422), ipa.profile-unsupported (422), ipa.profile-mismatch (422), ipa.profile-expired (422), publication.version-build-reused (409), publication.metadata-conflict (409), publication.not-newer (409), publication.compatibility-change (409), publication.compatibility-notes-required (422), publication.current-changed (409), publication.app-not-in-scope (403), publication.text-too-long (422), auth.forbidden (403), group.unknown (422), publication.existing-app-groups (409), app.all-members-required (409).",
+                "description": "Idempotent: repeating it after success returns the same artifact with outcome existing, and so does publishing identical bytes and metadata already published by another upload; neither changes the current build nor queues notifications again. The server verifies every part and the whole digest, then reads the IPA's real Info.plist and embedded provisioning profile; it trusts no filename or client-declared metadata. Publication of the artifact, its selection as current and the notification outbox entries, one for each opted-in subscriber who may access the app, happen in one transaction. A new app may be downloaded by All members unless groupIds names its groups; publishing to an app the server has never changes its groups. A refusal leaves the upload staged and publishes nothing.\n\nProblem codes: upload.not-found (404), upload.parts-missing (409), upload.closed (409), upload.expired (410), upload.length-mismatch (422), upload.digest-mismatch (422), ipa.invalid-archive (422), ipa.limits-exceeded (422), ipa.unsafe-path (422), ipa.app-bundle (422), ipa.metadata-invalid (422), ipa.unsigned (422), ipa.simulator (422), ipa.profile-unsupported (422), ipa.profile-mismatch (422), ipa.profile-expired (422), publication.version-build-reused (409), publication.metadata-conflict (409), publication.not-newer (409), publication.compatibility-change (409), publication.compatibility-notes-required (422), publication.current-changed (409), publication.app-not-in-scope (403), publication.text-too-long (422), auth.forbidden (403), group.unknown (422), publication.existing-app-groups (409), app.all-members-required (409), app.all-members-combined (422).",
                 "tags": [
                     "publishing"
                 ],
@@ -3857,6 +3857,7 @@
                     "app.not-found",
                     "app.current-changed",
                     "app.all-members-required",
+                    "app.all-members-combined",
                     "artifact.not-found",
                     "artifact.wrong-app",
                     "artifact.withdrawn",
@@ -4675,7 +4676,7 @@
                             "$ref": "#/components/schemas/Id"
                         },
                         "maxItems": 100,
-                        "description": "all-members for every member, custom group IDs, or both. An empty list leaves the app to administrators only. The server's pkg app must keep all-members."
+                        "description": "all-members alone for every member, or custom group IDs, never both (422 app.all-members-combined). An empty list leaves the app to administrators only. The server's pkg app must keep all-members."
                     }
                 }
             },
@@ -5674,7 +5675,7 @@
                             "$ref": "#/components/schemas/Id"
                         },
                         "maxItems": 100,
-                        "description": "The groups that may download a new app, instead of All members: all-members, custom group IDs, or an empty list for administrators only. Only for an app the server does not have yet (409 publication.existing-app-groups otherwise), and only from an administrator (403 auth.forbidden for an automation credential). Omit it to keep the default, or an existing app's groups."
+                        "description": "The groups that may download a new app, instead of All members: all-members alone, custom group IDs (never both; 422 app.all-members-combined), or an empty list for administrators only. Only for an app the server does not have yet (409 publication.existing-app-groups otherwise), and only from an administrator (403 auth.forbidden for an automation credential). Omit it to keep the default, or an existing app's groups."
                     }
                 }
             },

@@ -55,6 +55,7 @@ Every app names the groups that may download it:
 - The apps of a server that predates groups start with All members, so upgrading changes nothing for anyone.
 - A newly published app gets All members, unless its first publication names other groups (`groupIds` on the publication). Publishing again never changes an app's groups, and naming groups for an app the server already has is refused (409 `publication.existing-app-groups`).
 - `PUT /api/apps/{appId}/groups` replaces an app's groups at any time. An empty list makes the app administrator-only. The server's pkg app, the app with `PKG_SERVER_PKG_TEAM_ID` and `PKG_SERVER_PKG_BUNDLE_ID`, must keep All members, because members install every other app through it: removing it is refused with 409 `app.all-members-required`, and so is a first publication of pkg that names other groups.
+- An app has All members alone, one or more custom groups, or no group. All members already holds every address a custom group can hold, so naming it together with a custom group is refused with 422 `app.all-members-combined`, both in `PUT /api/apps/{appId}/groups` and in a first publication.
 - Only administrators manage groups and app access. Automation credentials cannot, and a publication from one that names groups is refused (403 `auth.forbidden`). Every change is written with an audit receipt in the same atomic write.
 
 ### The app-access rule

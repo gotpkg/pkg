@@ -443,7 +443,7 @@ export type GroupDeletionReceipt = {
  */
 export type AppGroupsPut = {
     /**
-     * all-members for every member, custom group IDs, or both. An empty list leaves the app to administrators only. The server's pkg app must keep all-members.
+     * all-members alone for every member, or custom group IDs, never both (422 app.all-members-combined). An empty list leaves the app to administrators only. The server's pkg app must keep all-members.
      */
     groupIds: Array<Id>;
 };
@@ -830,7 +830,7 @@ export type PublicationRequest = {
      */
     allowCompatibilityChanges: boolean;
     /**
-     * The groups that may download a new app, instead of All members: all-members, custom group IDs, or an empty list for administrators only. Only for an app the server does not have yet (409 publication.existing-app-groups otherwise), and only from an administrator (403 auth.forbidden for an automation credential). Omit it to keep the default, or an existing app's groups.
+     * The groups that may download a new app, instead of All members: all-members alone, custom group IDs (never both; 422 app.all-members-combined), or an empty list for administrators only. Only for an app the server does not have yet (409 publication.existing-app-groups otherwise), and only from an administrator (403 auth.forbidden for an automation credential). Omit it to keep the default, or an existing app's groups.
      */
     groupIds?: Array<Id>;
 };

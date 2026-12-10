@@ -1,6 +1,6 @@
 import { adminApi } from "./support/clients";
 import { expect, test } from "./support/fixtures";
-import { appGroupIds } from "./support/groups";
+import { appGroupIds, createGroup } from "./support/groups";
 import { publishFixture } from "./support/publish";
 import { SERVER_SETTINGS } from "./support/servers";
 
@@ -94,9 +94,12 @@ test("pkg keeps All members, and its app page says why", async ({ page, request 
     );
     await page.goto(`/settings/apps/${pkg.id}`);
     const access = page.getByRole("region", { name: "Who can download" });
-    const allMembers = access.getByRole("checkbox", { name: "All members" });
+    const allMembers = access.getByRole("radio", { name: "All members", exact: true });
     await expect(allMembers).toBeChecked();
-    await expect(allMembers).toBeDisabled();
+    await expect(
+        access.getByRole("radio", { name: "Only members of these groups" }),
+    ).toBeDisabled();
+    await expect(access.getByRole("radio", { name: "Administrators only" })).toBeDisabled();
     await expect(access).toContainText("members install every other app through it");
 
     await access.getByRole("button", { name: "Save" }).click();
@@ -105,6 +108,14 @@ test("pkg keeps All members, and its app page says why", async ({ page, request 
     ).toBeVisible();
     await expect(allMembers).toBeChecked();
     expect(await appGroupIds(request, pkg.id)).toEqual(["all-members"]);
+
+    // A custom group can't have pkg, which keeps All members alone, so its page doesn't offer it.
+    const groupId = await createGroup(request, "Home Testers");
+    await page.goto(`/settings/groups/${groupId}`);
+    await expect(page.getByRole("region", { name: "Apps", exact: true })).toContainText(
+        "pkg keeps All members",
+    );
+    await expect(page.getByRole("option", { name: "pkg", exact: true })).toHaveCount(0);
 
     // All members' own page offers no way to take pkg off it either.
     await page.goto("/settings/groups/all-members");

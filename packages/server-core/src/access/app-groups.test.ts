@@ -31,15 +31,8 @@ describe("an app's groups", () => {
     it("are replaced by an administrator, and an empty list leaves the app to administrators", async () => {
         const { context, admin, member, beta } = await server();
         const receipt = await publishFixture(context, asPublisher(admin));
-        const app = await setAppGroups(context, admin, receipt.app.id, [
-            beta.id,
-            ALL_MEMBERS.id,
-            beta.id,
-        ]);
-        expect(app.groups).toEqual([
-            allMembers,
-            { id: beta.id, name: "Beta Testers", builtIn: false },
-        ]);
+        const app = await setAppGroups(context, admin, receipt.app.id, [beta.id, beta.id]);
+        expect(app.groups).toEqual([{ id: beta.id, name: "Beta Testers", builtIn: false }]);
         expect((await setAppGroups(context, admin, receipt.app.id, [])).groups).toEqual([]);
         expect(await code(getApp(context, member, receipt.app.id))).toBe("app.not-found");
         const audited = await context.persistence.db.select().from(auditReceipts);
@@ -71,8 +64,32 @@ describe("an app's groups", () => {
         expect(await code(setAppGroups(context, admin, receipt.app.id, []))).toBe(
             "app.all-members-required",
         );
-        const kept = await setAppGroups(context, admin, receipt.app.id, [ALL_MEMBERS.id, beta.id]);
-        expect(kept.groups?.map(group => group.id)).toEqual([ALL_MEMBERS.id, beta.id]);
+        const kept = await setAppGroups(context, admin, receipt.app.id, [ALL_MEMBERS.id]);
+        expect(kept.groups).toEqual([allMembers]);
+    });
+
+    it("never combine All members with a custom group", async () => {
+        const { context, admin, beta } = await server();
+        const receipt = await publishFixture(context, asPublisher(admin));
+        await setAppGroups(context, admin, receipt.app.id, [beta.id]);
+        expect(
+            await code(setAppGroups(context, admin, receipt.app.id, [beta.id, ALL_MEMBERS.id])),
+        ).toBe("app.all-members-combined");
+        // A refused change leaves the app's groups as they were.
+        expect(
+            (await getApp(context, admin, receipt.app.id)).groups?.map(group => group.id),
+        ).toEqual([beta.id]);
+        expect(
+            await code(
+                publishFixture(
+                    context,
+                    asPublisher(admin),
+                    { bundleId: "com.example.fresh" },
+                    { groupIds: [ALL_MEMBERS.id, beta.id] },
+                ),
+            ),
+        ).toBe("app.all-members-combined");
+        expect(await context.persistence.db.select().from(apps)).toHaveLength(1);
     });
 });
 

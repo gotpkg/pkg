@@ -238,5 +238,30 @@ export function groupCases(open: OpenServer): void {
             expect(again.status).toBe(409);
             expect(await again.json()).toMatchObject({ code: "publication.existing-app-groups" });
         });
+
+        it("refuses All members combined with a custom group, for an app and a first publication", async () => {
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const beta = await createGroup(admin, "Beta Testers");
+            const boxie = await publish(admin.browser);
+            const combined = await admin.browser.put(`/api/apps/${boxie.app.id}/groups`, {
+                groupIds: ["all-members", beta.id],
+            });
+            expect(combined.status).toBe(422);
+            expect(await combined.json()).toMatchObject({ code: "app.all-members-combined" });
+            const kept = await json<App>(await admin.browser.get(`/api/apps/${boxie.app.id}`));
+            expect(kept.groups?.map(group => group.id)).toEqual(["all-members"]);
+
+            const upload = await uploadAll(
+                admin.browser,
+                fixtureIpa({ bundleId: "com.example.fresh", name: "Fresh" }),
+            );
+            const refused = await publication(admin.browser, upload.id, {
+                expectedCurrentArtifactId: null,
+                groupIds: [beta.id, "all-members"],
+            });
+            expect(refused.status).toBe(422);
+            expect(await refused.json()).toMatchObject({ code: "app.all-members-combined" });
+        });
     });
 }

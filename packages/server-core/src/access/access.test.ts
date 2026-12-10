@@ -106,7 +106,9 @@ describe("the app-access rule", () => {
                     });
                     const choices = [ALL_MEMBERS.id, ...groupIds];
                     const chosen = [...new Set(picks.map(pick => choices[pick % choices.length]))];
-                    const groupsOfApp = chosen.filter((id): id is string => id !== undefined);
+                    const picked = chosen.filter((id): id is string => id !== undefined);
+                    // All members stands alone: it already holds every custom group's addresses.
+                    const groupsOfApp = picked.includes(ALL_MEMBERS.id) ? [ALL_MEMBERS.id] : picked;
                     await setAppGroups(context, admin, id, groupsOfApp);
                     assigned.set(id, groupsOfApp);
                 }

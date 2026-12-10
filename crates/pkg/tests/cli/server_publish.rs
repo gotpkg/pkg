@@ -468,3 +468,17 @@ fn group_for_an_app_the_server_has_is_refused_before_building() {
     assert_eq!(text.status, 3);
     assert!(text.stderr.contains("hint: "), "{}", text.stderr);
 }
+
+#[test]
+fn all_members_combined_with_a_custom_group_is_refused_before_building() {
+    let fixture = Fixture::seeded();
+    for dry_run in [&["--dry-run"][..], &[]] {
+        let args =
+            [&["server", "publish", "--group", "Family", "--group", "All members"][..], dry_run]
+                .concat();
+        let error = fixture.json(&args).assert_failed(2, "INVALID_ARGUMENT");
+        assert_eq!(error["details"]["reason"], "app.all-members-combined", "{error}");
+    }
+    assert!(calls(&fixture, "xcodebuild archive").is_empty());
+    assert!(fixture.server().requests_to("POST", "/api/publishing/preflight").is_empty());
+}

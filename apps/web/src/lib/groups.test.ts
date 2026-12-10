@@ -2,11 +2,14 @@ import { describe, expect, test } from "vitest";
 
 import {
     appGroups,
+    audienceGroupIds,
     audienceLabel,
+    audienceOf,
     audienceSentence,
     deletionReport,
     deletionWarning,
     groupRefusal,
+    groupsAfterAdding,
     groupSize,
 } from "./groups";
 
@@ -97,11 +100,70 @@ describe("groupRefusal", () => {
         expect(groupRefusal({ code: "app.all-members-required" })).toBe(
             "pkg must keep All members: members install every other app through it.",
         );
+        expect(groupRefusal({ code: "app.all-members-combined", title: "Conflict" })).toBe(
+            "All members can’t be combined with other groups: it already holds everyone in them.",
+        );
     });
 
     test("passes on any other problem's own words", () => {
         expect(groupRefusal({ code: "request.invalid", detail: "The name is too long." })).toBe(
             "The name is too long.",
         );
+    });
+});
+
+describe("choosing an app's audience", () => {
+    test("reads all members from any groups that include All members", () => {
+        expect(audienceOf([ALL_MEMBERS])).toBe("all-members");
+        expect(audienceOf([FAMILY, ALL_MEMBERS])).toBe("all-members");
+        expect(audienceOf([FAMILY])).toBe("groups");
+        expect(audienceOf([])).toBe("administrators");
+    });
+
+    test("sends All members alone, whatever groups are checked", () => {
+        expect(audienceGroupIds("all-members", ["g1"])).toEqual({ groupIds: ["all-members"] });
+    });
+
+    test("sends the checked custom groups, at least one", () => {
+        expect(audienceGroupIds("groups", ["g1", "g2"])).toEqual({ groupIds: ["g1", "g2"] });
+        expect(audienceGroupIds("groups", [])).toEqual({
+            error: "Check at least one group, or choose another option.",
+        });
+    });
+
+    test("sends no group for administrators only, whatever groups are checked", () => {
+        expect(audienceGroupIds("administrators", ["g1"])).toEqual({ groupIds: [] });
+    });
+
+    test("needs one of the three", () => {
+        expect(audienceGroupIds("", [])).toEqual({ error: "Choose who can download it." });
+    });
+});
+
+describe("adding an app to a group", () => {
+    test("to a custom group keeps the app's other custom groups", () => {
+        expect(groupsAfterAdding([FAMILY], TESTERS)).toEqual({
+            groupIds: ["g1", "g2"],
+            leaves: [],
+        });
+        expect(groupsAfterAdding([], TESTERS)).toEqual({ groupIds: ["g2"], leaves: [] });
+    });
+
+    test("to a custom group takes the app from All members", () => {
+        expect(groupsAfterAdding([ALL_MEMBERS], TESTERS)).toEqual({
+            groupIds: ["g2"],
+            leaves: [ALL_MEMBERS],
+        });
+    });
+
+    test("to All members takes the app out of its custom groups", () => {
+        expect(groupsAfterAdding([FAMILY, TESTERS], ALL_MEMBERS)).toEqual({
+            groupIds: ["all-members"],
+            leaves: [FAMILY, TESTERS],
+        });
+        expect(groupsAfterAdding([], ALL_MEMBERS)).toEqual({
+            groupIds: ["all-members"],
+            leaves: [],
+        });
     });
 });

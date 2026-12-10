@@ -35,6 +35,10 @@ export const serverErrors = {
         status: 409,
         title: "pkg must stay available to All members",
     },
+    "app.all-members-combined": {
+        status: 422,
+        title: "All members can't be combined with other groups",
+    },
     "artifact.not-found": { status: 404, title: "No such build" },
     "artifact.wrong-app": { status: 422, title: "The build belongs to another app" },
     "artifact.withdrawn": { status: 410, title: "The build was withdrawn" },

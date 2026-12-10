@@ -461,16 +461,72 @@ fn a_first_publication_of_the_servers_pkg_app_must_keep_all_members() {
         .json(&["server", "publish", "--ipa", "Cards.ipa", "--group", FAMILY])
         .assert_failed(3, "CONFLICT");
     assert_eq!(error["details"]["reason"], "app.all-members-required", "{error}");
-    fixture
-        .json(&[
-            "server",
-            "publish",
-            "--ipa",
-            "Cards.ipa",
-            "--group",
-            "All members",
-            "--group",
-            FAMILY,
-        ])
+    let receipt = fixture
+        .json(&["server", "publish", "--ipa", "Cards.ipa", "--group", "All members"])
         .success();
+    assert_eq!(
+        receipt["groups"],
+        json!([{ "id": "all-members", "name": "All members", "builtIn": true }])
+    );
+}
+
+/// Asserts the refusal of All members named together with a custom group, in both renderings.
+fn assert_all_members_combined_refused(fixture: &Fixture, args: &[&str]) {
+    let error = fixture.json(args).assert_failed(2, "INVALID_ARGUMENT");
+    assert_eq!(error["details"]["reason"], "app.all-members-combined", "{error}");
+    assert_eq!(error["details"]["argument"], "group", "{error}");
+    assert!(
+        error["message"].as_str().unwrap().contains("All members already includes everyone"),
+        "{error}"
+    );
+    assert!(
+        error["suggestions"].to_string().contains(r#"--group \"All members\" alone"#),
+        "{error}"
+    );
+    let text = fixture.run(args);
+    assert_eq!(text.status, 2, "{}", text.stderr);
+    assert!(text.stdout.is_empty(), "{}", text.stdout);
+    assert!(text.stderr.contains("error: ") && text.stderr.contains("hint: "), "{}", text.stderr);
+}
+
+#[test]
+fn all_members_is_never_combined_with_a_custom_group_for_a_new_app() {
+    let fixture = Fixture::seeded();
+    write_new_app(&fixture);
+    for dry_run in [&["--dry-run"][..], &[]] {
+        let args = [
+            &[
+                "server",
+                "publish",
+                "--ipa",
+                "Cards.ipa",
+                "--group",
+                "All members",
+                "--group",
+                FAMILY,
+            ][..],
+            dry_run,
+        ]
+        .concat();
+        assert_all_members_combined_refused(&fixture, &args);
+    }
+    let requests = fixture.server().requests();
+    assert!(requests.iter().all(|request| request.is("GET", "/api/groups")), "{requests:?}");
+    assert!(fixture.server().state().apps.iter().all(|app| app.bundle_id != "com.example.cards"));
+}
+
+#[test]
+fn the_servers_refusal_to_combine_all_members_reads_the_same_when_publishing() {
+    let fixture = Fixture::seeded();
+    write_new_app(&fixture);
+    fixture.server().state().faults.all_members_listed_as_custom = true;
+    assert_all_members_combined_refused(
+        &fixture,
+        &["server", "publish", "--ipa", "Cards.ipa", "--group", "All members", "--group", FAMILY],
+    );
+    assert!(
+        !fixture.server().requests_to("POST", "/api/uploads/").is_empty(),
+        "the server refused"
+    );
+    assert!(fixture.server().state().apps.iter().all(|app| app.bundle_id != "com.example.cards"));
 }

@@ -14,10 +14,15 @@ import NextPage from "../../../components/NextPage.astro";
 import Notice from "../../../components/Notice.astro";
 import Settings from "../../../layouts/Settings.astro";
 import { allApps } from "../../../lib/all-apps";
-import { memberStateLabel } from "../../../lib/format";
-import { deletionWarning, type GroupDeletion, groupRefusal } from "../../../lib/groups";
+import { formatList, memberStateLabel } from "../../../lib/format";
+import {
+    ALL_MEMBERS,
+    deletionWarning,
+    type GroupDeletion,
+    groupRefusal,
+} from "../../../lib/groups";
 import { hasProblemCode, problemMessage } from "../../../lib/problems";
-import { changeAppGroup } from "../../../server/app-groups";
+import { type AppGroupChange, changeAppGroup } from "../../../server/app-groups";
 import { setFlash } from "../../../server/flash";
 import { afterChange, doneMessage, textField } from "../../../server/forms";
 import { isAdministrator, signedInMember } from "../../../server/member";
@@ -35,6 +40,8 @@ let nameError: string | null = null;
 let newAddress = "";
 let addError: string | null = null;
 let error: { email: string | null; message: string } | null = null;
+// An app the administrator is adding that would leave other groups, until they confirm.
+let confirming: Extract<AppGroupChange, { outcome: "confirm" }> | null = null;
 
 if (Astro.request.method === "POST") {
     const form = await Astro.request.formData();
@@ -67,12 +74,22 @@ if (Astro.request.method === "POST") {
     } else if (intent === "add-app" || intent === "remove-app") {
         const appId = textField(form, "app");
         const added = intent === "add-app";
-        const failure = await changeAppGroup(client, appId, groupId, added ? "add" : "remove");
-        if (failure === undefined) {
+        const change = await changeAppGroup(
+            client,
+            appId,
+            { id: groupId, builtIn: groupId === ALL_MEMBERS },
+            added ? "add" : "remove",
+            textField(form, "confirmed") === "yes",
+        );
+        if (change.outcome === "saved") {
             const changed = `${page}?app=${encodeURIComponent(appId)}`;
             return afterChange(changed, added ? "app-added" : "app-removed");
         }
-        error = { email: null, message: groupRefusal(failure) };
+        if (change.outcome === "confirm") {
+            confirming = change;
+        } else {
+            error = { email: null, message: groupRefusal(change.problem) };
+        }
     } else if (intent === "delete") {
         const { data, error: failure } = await deleteGroup({ client, path: { groupId } });
         if (data !== undefined) {
@@ -107,8 +124,10 @@ const pkgAppId =
     catalog.find(app => app.teamId === server.pkgTeamId && app.bundleId === server.pkgBundleId)
         ?.id ?? null;
 const inGroup = new Set(apps.map(app => app.id));
+// pkg keeps All members alone, so a custom group can never have it.
+const pkgLeftOut = !builtIn && pkgAppId !== null;
 const addable = catalog
-    .filter(app => !inGroup.has(app.id))
+    .filter(app => !inGroup.has(app.id) && !(pkgLeftOut && app.id === pkgAppId))
     .sort((left, right) => left.name.localeCompare(right.name));
 const audience = builtIn ? "Every member" : "Every member of this group";
 const changedApp =
@@ -137,6 +156,35 @@ const done = doneMessage(Astro.url, {
     </header>
     {done === null ? null : <Notice tone="success">{done}</Notice>}
     {error === null || error.email !== null ? null : <Notice tone="danger">{error.message}</Notice>}
+    {confirming === null ? null : (
+        <section
+            aria-labelledby="confirm-app"
+            class:list={["box box-body flex flex-col gap-3", !builtIn && "box-danger"]}
+        >
+            <h2 class="section-title" id="confirm-app">
+                {builtIn
+                    ? `Give ${confirming.app.name} to all members?`
+                    : `Limit ${confirming.app.name} to ${name}?`}
+            </h2>
+            <p class="muted max-w-[64ch]">
+                {builtIn
+                    ? `${confirming.app.name} leaves ${formatList(confirming.leaves.map(group => group.name))}, because All members is never combined with other groups. Every member can then see and download it.`
+                    : `Every member can download ${confirming.app.name} now. Members outside ${name} lose ${confirming.app.name}, its download links and its updates at once; administrators keep it.`}
+            </p>
+            <form class="flex flex-wrap gap-3" method="post">
+                <input name="intent" type="hidden" value="add-app" />
+                <input name="app" type="hidden" value={confirming.app.id} />
+                <input name="confirmed" type="hidden" value="yes" />
+                <button
+                    class:list={["button", builtIn ? "button-primary" : "button-danger"]}
+                    type="submit"
+                >
+                    {builtIn ? "Give to all members" : `Limit to ${name}`}
+                </button>
+                <a class="button button-secondary" href={page}>Cancel</a>
+            </form>
+        </section>
+    )}
 
     {builtIn ? (
         <Notice>
@@ -203,13 +251,24 @@ const done = doneMessage(Astro.url, {
     <section aria-labelledby="group-apps" class="settings-section">
         <h2 class="section-title" id="group-apps">Apps</h2>
         <p class="muted small max-w-[64ch]">
-            {audience} can see and download these apps. Adding an app keeps its other groups. “Only
-            group” marks an app no other group has: without this group, only administrators could
-            download it.
+            {audience} can see and download these apps.{" "}
+            {builtIn
+                ? "An app added here leaves its custom groups, after you confirm."
+                : "An app added here keeps its other custom groups; an app all members have is limited to this group, after you confirm."}{
+                " "
+            }
+            “Only group” marks an app no other group has: without this group, only administrators
+            could download it.
         </p>
+        {pkgLeftOut ? (
+            <p class="muted small max-w-[64ch]">
+                pkg isn’t offered here: pkg keeps All members, because members install every other
+                app through it.
+            </p>
+        ) : null}
         {addable.length === 0 ? (
             catalog.length === 0 ? null : (
-                <p class="muted small">Every app is in this group.</p>
+                <p class="muted small">There’s no other app to add.</p>
             )
         ) : (
             <form aria-label="Add an app" class="box box-body flex flex-col gap-4" method="post">

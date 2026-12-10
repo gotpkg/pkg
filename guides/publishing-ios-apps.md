@@ -85,7 +85,7 @@ pkg server publish --group "Beta Testers" --dry-run
 pkg server publish --group "Beta Testers"
 ```
 
-`--group` takes a group's name or ID and can be repeated; members of any of the groups, and administrators, can then see and download the app. It applies only when the server does not have the app yet. For an app it already has, pkg refuses before building or uploading anything and points you to `pkg server apps access`, which changes an app's groups at any time, so publishing never changes who can download an app. Only an administrator's login can choose groups; an automation credential cannot. [Run a pkg server](pkg-server.md#choose-who-can-download-each-app) explains groups.
+`--group` takes a group's name or ID and can be repeated; members of any of the groups, and administrators, can then see and download the app. `--group "All members"` stands alone, since it already includes everyone. It applies only when the server does not have the app yet. For an app it already has, pkg refuses before building or uploading anything and points you to `pkg server apps access`, which changes an app's groups at any time, so publishing never changes who can download an app. Only an administrator's login can choose groups; an automation credential cannot. [Run a pkg server](pkg-server.md#choose-who-can-download-each-app) explains groups.
 
 ### Build numbers
 

@@ -392,7 +392,7 @@ pub(crate) struct App {
 /// The groups that may download an app, replacing the ones it has.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct AppGroupsPut {
-    /// all-members for every member, custom group IDs, or both. An empty list leaves the app to administrators only. The server's pkg app must keep all-members.
+    /// all-members alone for every member, or custom group IDs, never both (422 app.all-members-combined). An empty list leaves the app to administrators only. The server's pkg app must keep all-members.
     #[serde(rename = "groupIds")]
     pub(crate) group_ids: Vec<String>,
 }
@@ -849,7 +849,7 @@ pub(crate) struct PublicationRequest {
     /// The app's current artifact as the publisher last saw it (null for none, including a new app). Publication selects the new artifact as current only if it still is; otherwise it answers 409 publication.current-changed and leaves the upload staged.
     #[serde(rename = "expectedCurrentArtifactId")]
     pub(crate) expected_current_artifact_id: Option<String>,
-    /// The groups that may download a new app, instead of All members: all-members, custom group IDs, or an empty list for administrators only. Only for an app the server does not have yet (409 publication.existing-app-groups otherwise), and only from an administrator (403 auth.forbidden for an automation credential). Omit it to keep the default, or an existing app's groups.
+    /// The groups that may download a new app, instead of All members: all-members alone, custom group IDs (never both; 422 app.all-members-combined), or an empty list for administrators only. Only for an app the server does not have yet (409 publication.existing-app-groups otherwise), and only from an administrator (403 auth.forbidden for an automation credential). Omit it to keep the default, or an existing app's groups.
     #[serde(rename = "groupIds", default, skip_serializing_if = "Option::is_none")]
     pub(crate) group_ids: Option<Vec<String>>,
     /// Release notes; may be empty. Must explain a compatibility change.

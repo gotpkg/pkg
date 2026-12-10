@@ -96,5 +96,62 @@ export function groupRefusal(problem: unknown, address = "This address"): string
     if (hasProblemCode(problem, "app.all-members-required")) {
         return "pkg must keep All members: members install every other app through it.";
     }
+    if (hasProblemCode(problem, "app.all-members-combined")) {
+        return "All members can’t be combined with other groups: it already holds everyone in them.";
+    }
     return problemMessage(problem);
+}
+
+/** The built-in group's ID, which the API fixes. */
+export const ALL_MEMBERS = "all-members";
+
+/**
+ * Who may download an app: all members, the members of its custom groups, or administrators
+ * alone. An app whose groups include All members is all members', whatever else they include.
+ */
+export type Audience = "all-members" | "groups" | "administrators";
+
+export function audienceOf(groups: readonly GroupReference[]): Audience {
+    if (groups.some(group => group.builtIn)) {
+        return "all-members";
+    }
+    return groups.length === 0 ? "administrators" : "groups";
+}
+
+/**
+ * The groups an app gets for the audience chosen on its page: All members alone, the checked
+ * custom groups, or none. Groups still checked under another choice count for nothing, so All
+ * members is never combined with a custom group.
+ */
+export function audienceGroupIds(
+    audience: string,
+    checked: readonly string[],
+): { groupIds: string[] } | { error: string } {
+    switch (audience) {
+        case "all-members":
+            return { groupIds: [ALL_MEMBERS] };
+        case "groups":
+            return checked.length === 0
+                ? { error: "Check at least one group, or choose another option." }
+                : { groupIds: [...checked] };
+        case "administrators":
+            return { groupIds: [] };
+        default:
+            return { error: "Choose who can download it." };
+    }
+}
+
+/**
+ * An app's groups after adding it to `group`, and the groups it leaves. All members is never
+ * combined with a custom group: adding an app to All members takes it out of its custom groups,
+ * and adding an app to a custom group takes it from All members. Otherwise it keeps its groups.
+ */
+export function groupsAfterAdding(
+    current: readonly GroupReference[],
+    group: Pick<GroupReference, "id" | "builtIn">,
+): { groupIds: string[]; leaves: GroupReference[] } {
+    const others = current.filter(other => other.id !== group.id);
+    const leaves = others.filter(other => group.builtIn || other.builtIn);
+    const keeps = others.filter(other => !leaves.includes(other));
+    return { groupIds: [...keeps.map(other => other.id), group.id], leaves };
 }

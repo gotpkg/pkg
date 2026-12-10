@@ -313,29 +313,39 @@ fn apps_access_shows_and_replaces_an_apps_groups() {
         "Notes (com.example.notes) can be downloaded by administrators and Family.\n"
     );
 
+    let testers = fixture.server().state().add_group("Beta Testers", None);
     let changed = fixture
-        .json(&["server", "apps", "access", BOXIE, "--group", "All members", "--group", "family"])
+        .json(&["server", "apps", "access", BOXIE, "--group", "family", "--group", "Beta Testers"])
         .success();
     assert_eq!(changed["outcome"], "changed");
     assert_eq!(changed["previousGroups"][0]["id"], "all-members");
     let names: Vec<&str> =
         changed["groups"].as_array().unwrap().iter().map(|g| g["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["All members", FAMILY]);
+    assert_eq!(names, ["Beta Testers", FAMILY]);
     let put = fixture.server().requests_to("PUT", "/api/apps/").remove(0);
-    assert_eq!(put.json(), json!({ "groupIds": ["all-members", id] }));
-    assert_eq!(app_groups(&fixture, BOXIE), ["all-members".to_string(), id.clone()]);
+    assert_eq!(put.json(), json!({ "groupIds": [id, testers] }));
+    assert_eq!(app_groups(&fixture, BOXIE), [id.clone(), testers.clone()]);
 
     let again = fixture
-        .json(&["server", "apps", "access", BOXIE, "--group", &id, "--group", "all-members"])
+        .json(&["server", "apps", "access", BOXIE, "--group", &testers, "--group", FAMILY])
         .success();
     assert_eq!(again["outcome"], "unchanged");
     assert_eq!(fixture.server().requests_to("PUT", "/api/apps/").len(), 1);
+
+    let everyone = fixture.run(&["server", "apps", "access", BOXIE, "--group", "All members"]);
+    assert_eq!(
+        everyone.text(),
+        "Administrators and All members can download Boxie (com.example.boxie) now; before, \
+         administrators, Beta Testers and Family.\n"
+    );
+    let put = fixture.server().requests_to("PUT", "/api/apps/").pop().unwrap();
+    assert_eq!(put.json(), json!({ "groupIds": ["all-members"] }));
 
     let text = fixture.run(&["server", "apps", "access", BOXIE, "--clear"]);
     assert_eq!(
         text.text(),
         "Only administrators can see and download Boxie (com.example.boxie) now; before, All \
-         members and Family could.\n"
+         members could.\n"
     );
     let put = fixture.server().requests_to("PUT", "/api/apps/").pop().unwrap();
     assert_eq!(put.json(), json!({ "groupIds": [] }));
@@ -344,6 +354,59 @@ fn apps_access_shows_and_replaces_an_apps_groups() {
         (shown["administratorOnly"].as_bool(), shown["groups"].clone()),
         (Some(true), json!([]))
     );
+}
+
+/// Asserts the refusal of All members named together with a custom group, in both renderings.
+fn assert_all_members_combined_refused(fixture: &Fixture, args: &[&str]) {
+    let error = fixture.json(args).assert_failed(2, "INVALID_ARGUMENT");
+    assert_eq!(error["details"]["reason"], "app.all-members-combined", "{error}");
+    assert_eq!(error["details"]["argument"], "group", "{error}");
+    assert!(
+        error["message"].as_str().unwrap().contains("All members already includes everyone"),
+        "{error}"
+    );
+    assert!(
+        error["suggestions"].to_string().contains(r#"--group \"All members\" alone"#),
+        "{error}"
+    );
+    let text = fixture.run(args);
+    assert_eq!(text.status, 2, "{}", text.stderr);
+    assert!(text.stdout.is_empty(), "{}", text.stdout);
+    assert!(text.stderr.contains("error: ") && text.stderr.contains("hint: "), "{}", text.stderr);
+}
+
+#[test]
+fn all_members_is_never_combined_with_a_custom_group() {
+    let fixture = Fixture::seeded();
+    for dry_run in [&["--dry-run"][..], &[]] {
+        let boxie = [
+            &["server", "apps", "access", BOXIE, "--group", "All members", "--group", FAMILY][..],
+            dry_run,
+        ]
+        .concat();
+        assert_all_members_combined_refused(&fixture, &boxie);
+        let notes = [
+            &["server", "apps", "access", NOTES, "--group", "family", "--group", "all-members"][..],
+            dry_run,
+        ]
+        .concat();
+        assert_all_members_combined_refused(&fixture, &notes);
+    }
+    assert!(only_read(&fixture), "{:?}", fixture.server().requests());
+    assert_eq!(app_groups(&fixture, BOXIE), ["all-members".to_string()]);
+    assert_eq!(app_groups(&fixture, NOTES), [family(&fixture)]);
+}
+
+#[test]
+fn the_servers_refusal_to_combine_all_members_reads_the_same() {
+    let fixture = Fixture::seeded();
+    fixture.server().state().faults.all_members_listed_as_custom = true;
+    assert_all_members_combined_refused(
+        &fixture,
+        &["server", "apps", "access", BOXIE, "--group", "All members", "--group", FAMILY],
+    );
+    assert_eq!(fixture.server().requests_to("PUT", "/api/apps/").len(), 2, "the server refused");
+    assert_eq!(app_groups(&fixture, BOXIE), ["all-members".to_string()]);
 }
 
 #[test]
@@ -393,9 +456,7 @@ fn the_servers_pkg_app_keeps_all_members() {
         assert_eq!(error["details"]["reason"], "app.all-members-required", "{error}");
     }
     assert_eq!(app_groups(&fixture, BOXIE), ["all-members".to_string()]);
-    fixture
-        .json(&["server", "apps", "access", BOXIE, "--group", "All members", "--group", FAMILY])
-        .success();
+    fixture.json(&["server", "apps", "access", BOXIE, "--group", "All members"]).success();
 }
 
 #[test]

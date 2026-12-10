@@ -23,14 +23,17 @@ pub static COMMANDS: &[CommandSpec] = &[CommandSpec {
     description: "Without --group or --clear, shows which groups may download the app, named by \
         the server's app ID or its bundle identifier as `pkg server info` names it, and whether \
         only administrators can; administrators always can. --group, repeatable, replaces the \
-        app's groups with the ones named, by ID or name: include --group \"All members\" to keep \
-        everyone. --clear leaves the app to administrators only. --group and --clear together are \
-        INVALID_ARGUMENT. Members outside every chosen group stop seeing the app and lose its \
-        download links, notifications, and updates at once; copies already installed keep \
-        working. The server's own pkg app must keep All members: CONFLICT. Groups the app already \
-        has exactly are left alone, and the receipt says `unchanged`. NOT_FOUND for an app or \
-        group the server does not have. Administrators only. --dry-run reads the app and the \
-        groups and changes nothing; it cannot tell which app is the server's pkg app.",
+        app's groups with the ones named, by ID or name, and --group \"All members\" gives the \
+        app back to everyone. An app has All members alone, one or more custom groups, or no \
+        group: All members already includes everyone a custom group can, so naming it together \
+        with a custom group is INVALID_ARGUMENT, in a dry run too. --clear leaves the app to \
+        administrators only. --group and --clear together are INVALID_ARGUMENT. Members outside \
+        every chosen group stop seeing the app and lose its download links, notifications, and \
+        updates at once; copies already installed keep working. The server's own pkg app must \
+        keep All members: CONFLICT. Groups the app already has exactly are left alone, and the \
+        receipt says `unchanged`. NOT_FOUND for an app or group the server does not have. \
+        Administrators only. --dry-run reads the app and the groups and changes nothing; it \
+        cannot tell which app is the server's pkg app.",
     arguments: &[
         ArgumentSpec {
             name: "app",
@@ -43,8 +46,8 @@ pub static COMMANDS: &[CommandSpec] = &[CommandSpec {
                       `com.example.boxie`",
         },
         group_option(
-            "Let this group download the app, by ID or name; repeat for several. Replaces the \
-             app's groups",
+            "Let this group download the app, by ID or name; repeat for several custom groups. \
+             Replaces the app's groups; All members stands alone",
         ),
         ArgumentSpec {
             name: "clear",
@@ -89,17 +92,12 @@ pub static COMMANDS: &[CommandSpec] = &[CommandSpec {
             ],
         },
         Example {
-            summary: "Let everyone and a group download an app",
-            args: &[
-                "server",
-                "apps",
-                "access",
-                "com.example.boxie",
-                "--group",
-                "All members",
-                "--group",
-                "Family",
-            ],
+            summary: "Give an app to one group",
+            args: &["server", "apps", "access", "com.example.boxie", "--group", "Family"],
+        },
+        Example {
+            summary: "Give an app back to every member",
+            args: &["server", "apps", "access", "com.example.notes", "--group", "All members"],
         },
         Example {
             summary: "Leave an app to administrators only",

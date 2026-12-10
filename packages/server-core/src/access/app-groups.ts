@@ -49,14 +49,21 @@ export async function setAppGroups(
 }
 
 /**
- * Validated groups for an app: existing custom groups and All members, without repeats, keeping
- * All members on the server's pkg app.
+ * Validated groups for an app: All members alone, or existing custom groups, without repeats,
+ * keeping All members on the server's pkg app. All members already holds every address a custom
+ * group can, so a list naming both is refused rather than stored with an audience it hides.
  */
 export async function appGroupIds(
     context: ServerContext,
     app: { readonly teamId: string; readonly bundleId: string },
     groupIds: readonly string[],
 ): Promise<string[]> {
+    if (groupIds.includes(ALL_MEMBERS.id) && groupIds.some(id => id !== ALL_MEMBERS.id)) {
+        throw new ServerError(
+            "app.all-members-combined",
+            "All members already includes everyone in a custom group: choose All members alone, or only custom groups.",
+        );
+    }
     const chosen = await existingGroupIds(context, groupIds, { allowAllMembers: true });
     if (isPkgApp(context.config, app) && !chosen.includes(ALL_MEMBERS.id)) {
         throw new ServerError(

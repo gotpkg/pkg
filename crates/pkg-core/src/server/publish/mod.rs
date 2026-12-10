@@ -38,11 +38,12 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// `InvalidArgument` for malformed inputs or an IPA the server would refuse; `NotFound` for a
-    /// missing IPA; `PreconditionFailed` for a release that is not newer, a refused compatibility
-    /// change, a missing iCloud environment, or a build number Xcode did not use; `Conflict` for
-    /// reused version/build numbers or a current build that changed; `BuildFailed` when a tool
-    /// fails; `PermissionDenied`, `Unauthenticated`, and `Unavailable` from the server.
+    /// `InvalidArgument` for malformed inputs, All members named together with a custom group, or
+    /// an IPA the server would refuse; `NotFound` for a missing IPA or group; `PreconditionFailed`
+    /// for a release that is not newer, a refused compatibility change, a missing iCloud
+    /// environment, a build number Xcode did not use, or groups for an app the server has;
+    /// `Conflict` for reused version/build numbers or a current build that changed; `BuildFailed`
+    /// when a tool fails; `PermissionDenied`, `Unauthenticated`, and `Unavailable` from the server.
     pub fn server_publish(
         &mut self,
         request: PublishRequest,
@@ -358,7 +359,9 @@ impl Run<'_> {
             }));
         }
         let all = groups::all_groups(session)?;
-        self.groups = Some(groups::find_all(session, &all, &self.requested_groups)?);
+        let found = groups::find_all(session, &all, &self.requested_groups)?;
+        groups::refuse_combined(session, &found)?;
+        self.groups = Some(found);
         Ok(())
     }
 
@@ -426,8 +429,10 @@ impl Run<'_> {
                 .as_ref()
                 .map(|groups| groups.iter().map(|group| group.id.clone()).collect()),
         };
-        let published = upload::publish(session, &staged, &publication, progress)
-            .map_err(|error| checks::explain_conflict(error, session, ipa))?;
+        let published =
+            upload::publish(session, &staged, &publication, progress).map_err(|error| {
+                checks::explain_conflict(groups::explain_combined(session, error), session, ipa)
+            })?;
         let receipt = published.receipt;
         let notifications = if published.recovered {
             self.warnings.push(

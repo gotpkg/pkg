@@ -64,10 +64,11 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// `InvalidArgument` for an empty list of groups or a bundle identifier several apps share;
-    /// `NotFound` for an app or group the server does not have; `PermissionDenied` for anyone but
-    /// an administrator; `Conflict` when the change would take All members off the server's pkg
-    /// app; otherwise as [`Client::server_apps`].
+    /// `InvalidArgument` for an empty list of groups, All members named together with a custom
+    /// group, or a bundle identifier several apps share; `NotFound` for an app or group the server
+    /// does not have; `PermissionDenied` for anyone but an administrator; `Conflict` when the
+    /// change would take All members off the server's pkg app; otherwise as
+    /// [`Client::server_apps`].
     pub fn server_app_access(
         &mut self,
         request: AppAccessRequest,
@@ -101,7 +102,9 @@ impl Client {
             AccessChange::AdministratorsOnly => Some(Vec::new()),
             AccessChange::Groups(names) => {
                 let all = groups::all_groups(&session)?;
-                Some(groups::find_all(&session, &all, names)?)
+                let found = groups::find_all(&session, &all, names)?;
+                groups::refuse_combined(&session, &found)?;
+                Some(found)
             }
         };
         let status = if request.mode.is_dry_run() {
@@ -140,7 +143,7 @@ impl Client {
         let body =
             AppGroupsPut { group_ids: wanted.iter().map(|group| group.id.clone()).collect() };
         let changed = session.api().set_app_groups(&app.id, &body).map_err(|error| {
-            let error = session.error(error);
+            let error = groups::explain_combined(&session, session.error(error));
             if error.details.reason.as_deref() == Some("app.all-members-required") {
                 Error {
                     message: format!(

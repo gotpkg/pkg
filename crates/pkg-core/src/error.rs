@@ -174,6 +174,8 @@ pub enum Recovery {
     ServerGroups,
     /// Change which groups may download the app with this bundle identifier or ID.
     ServerAppAccess(String),
+    /// Name All members alone, for every member, or only custom groups.
+    AllMembersAlone,
     /// Read one app's releases.
     ServerInfo(String),
     /// Publish this IPA, conditional on this current artifact (`None` for none).

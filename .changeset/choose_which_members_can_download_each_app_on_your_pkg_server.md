@@ -4,7 +4,7 @@ default: minor
 
 # Choose which members can download each app on your pkg server
 
-A pkg server can now give each app to a different group of people. Every server has the group All members, which always holds everyone you have invited, and you can add your own groups, such as Family or Beta Testers. Each app names the groups that may see and download it; members outside them never see the app in pkg, get no notifications about it, cannot install it, and get no in-app updates for it. Administrators always see every app.
+A pkg server can now give each app to a different group of people. Every server has the group All members, which always holds everyone you have invited, and you can add your own groups, such as Family or Beta Testers. Each app is available to All members, to the custom groups you choose, or to administrators only; members outside its groups never see the app in pkg, get no notifications about it, cannot install it, and get no in-app updates for it. Administrators always see every app.
 
 Nothing changes when you upgrade: every existing app starts with All members, and so does each new app unless its first `pkg server publish --group <group>` names other groups. pkg itself always stays with All members, and an app left without any group is available to administrators only rather than to everyone. Taking someone out of a group, or a group off an app, applies at once, even to download links they already have; apps already on their iPhone keep working until their profiles expire.
 

@@ -154,9 +154,12 @@
 //! address to custom groups in the same write as the invitation. `PublishRequest::groups` chooses
 //! a new app's groups: it is refused with `PermissionDenied` for an automation credential, and,
 //! before anything is built or uploaded, with `PreconditionFailed` and `Recovery::ServerAppAccess`
-//! when the preflight shows the server already has the app. Every dry run makes only reads; a dry
-//! run of `server_app_access` cannot tell which app is the server's pkg app, which must keep All
-//! members.
+//! when the preflight shows the server already has the app. An app has All members alone, custom
+//! groups, or no group: `server_app_access` and `server_publish` refuse All members named
+//! together with a custom group with `InvalidArgument`, reason `app.all-members-combined`, and
+//! `Recovery::AllMembersAlone` before any write, in a dry run too, and report the server's own
+//! refusal of it the same way. Every dry run makes only reads; a dry run of `server_app_access`
+//! cannot tell which app is the server's pkg app, which must keep All members.
 //!
 //! `server_publish` takes either an IPA path or Xcode build inputs (`pkg-server.toml` in the request's
 //! directory, overridden field by field by the request). Building runs the configured `prepare`

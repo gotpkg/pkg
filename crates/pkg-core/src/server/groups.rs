@@ -551,6 +551,41 @@ pub(crate) fn sort(groups: &mut [GroupReference]) {
     groups.sort_by_key(|group| (!group.built_in, group.name.to_lowercase()));
 }
 
+/// The server's code for All members named together with a custom group.
+const ALL_MEMBERS_COMBINED: &str = "app.all-members-combined";
+
+/// Refuses the groups an app is to have when they name All members together with a custom group:
+/// All members already holds everyone a custom group can, so an app has it alone or not at all.
+pub(crate) fn refuse_combined(session: &Session, groups: &[GroupReference]) -> Result<(), Error> {
+    if groups.iter().any(|group| group.built_in) && groups.iter().any(|group| !group.built_in) {
+        return Err(all_members_combined(session));
+    }
+    Ok(())
+}
+
+/// The server's refusal of All members named together with a custom group, worded as pkg's own.
+pub(crate) fn explain_combined(session: &Session, error: Error) -> Error {
+    if error.details.reason.as_deref() == Some(ALL_MEMBERS_COMBINED) {
+        all_members_combined(session)
+    } else {
+        error
+    }
+}
+
+fn all_members_combined(session: &Session) -> Error {
+    Error::invalid_argument(
+        "All members already includes everyone a custom group can, so it is never combined with a \
+         custom group",
+    )
+    .with_details(ErrorDetails {
+        server: Some(session.origin().to_string()),
+        argument: Some("group".into()),
+        reason: Some(ALL_MEMBERS_COMBINED.into()),
+        ..Default::default()
+    })
+    .recover(Recovery::AllMembersAlone)
+}
+
 /// Refuses to change All members.
 pub(crate) fn refuse_built_in(
     session: &Session,
