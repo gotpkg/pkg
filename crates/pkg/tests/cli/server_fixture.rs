@@ -26,6 +26,8 @@ pub(crate) const NEW_DEVICE: &str = "00008120-001A2B3C4D5E6F70";
 pub(crate) const CURRENT_BUILD: &str = "1700000000";
 /// The build of the seeded `Boxie.ipa`, version 1.2.
 pub(crate) const IPA_BUILD: &str = "1800000000";
+/// The seeded custom group: the member is in it, and it is the only group that may download Notes.
+pub(crate) const FAMILY: &str = "Family";
 /// The address the registry's examples name; tests run them against the fake server instead.
 pub(crate) const SERVER_EXAMPLE: &str = "https://server.example.com";
 /// The seeded `pkg-server.toml`.
@@ -244,10 +246,11 @@ impl Fixture {
 
     /// What `seeded` adds: a server with an administrator (who is logged in, and whose server is
     /// the default), a member, an invited address, Boxie 1.1 and 1.2 (current, with a widget
-    /// extension) and Notes 2.0, whose current IPAs can be downloaded, the administrator's
-    /// enabled [`DEVICE`], which every build covers, and the member's enabled [`NEW_DEVICE`],
-    /// which none does, and two members subscribed to notifications; `pkg-server.toml` for Boxie
-    /// and `Boxie.ipa` at [`IPA_BUILD`] in the directory pkg runs in.
+    /// extension) for All members and Notes 2.0 for the group [`FAMILY`] alone, which lists the
+    /// member, whose current IPAs can be downloaded, the administrator's enabled [`DEVICE`], which
+    /// every build covers, and the member's enabled [`NEW_DEVICE`], which none does, and two
+    /// members subscribed to notifications; `pkg-server.toml` for Boxie and `Boxie.ipa` at
+    /// [`IPA_BUILD`] in the directory pkg runs in.
     pub(crate) fn seed_server(&self) {
         let server = self.server();
         {
@@ -264,6 +267,9 @@ impl Fixture {
             let notes = state.add_app(TEAM, NOTES, "Notes");
             let current = state.add_release(&notes, "2.0", "1700000000");
             state.attach_ipa(&current, notes_ipa().bytes(), &[]);
+            let family = state.add_group(FAMILY, Some("Everyone at home"));
+            state.add_to_group(&family, MEMBER);
+            state.apps.iter_mut().find(|app| app.id == notes).expect("Notes").groups = vec![family];
             state.add_device(ADMIN, DEVICE, "Mark's iPhone", "enabled");
             state.add_device(MEMBER, NEW_DEVICE, "Noah's iPhone", "enabled");
         }

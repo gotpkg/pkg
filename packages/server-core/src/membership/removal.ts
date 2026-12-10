@@ -1,5 +1,6 @@
 import { and, count, eq, gt, isNull } from "drizzle-orm";
 
+import { leaveAllGroups } from "../access/memberships";
 import { auditStatement } from "../audit";
 import type { ActiveMember, ServerContext } from "../context";
 import {
@@ -17,7 +18,8 @@ import { ServerError } from "../errors";
 import { commit } from "../persistence/atomic";
 import type { AtomicStatement } from "../ports";
 import { memberActor, requireAdministrator } from "./authorization";
-import { anotherAdministratorGuard, lastAdministrator, parseMemberEmail } from "./members";
+import { parseMemberEmail } from "./entries";
+import { anotherAdministratorGuard, lastAdministrator } from "./members";
 
 export interface RevocationCounts {
     readonly sessions: number;
@@ -47,8 +49,8 @@ const nothingRevoked: RevocationCounts = {
  * Removes an address. Without an account, it leaves the allow list and its invitation stops
  * working. An account is disabled and, in the same atomic unit, loses its sessions, OAuth tokens,
  * update credentials, download grants, push subscriptions, pending notifications, launch reports,
- * installation records, profile image, enrolled devices and unfinished device enrollments. The last
- * active administrator cannot be removed.
+ * installation records, profile image, enrolled devices and unfinished device enrollments. Either
+ * way the address leaves every custom group. The last active administrator cannot be removed.
  */
 export async function removeMember(
     context: ServerContext,
@@ -81,6 +83,7 @@ export async function removeMember(
     if (!entry.memberId) {
         await context.persistence.atomic([
             withdrawInvitations,
+            leaveAllGroups(context, email),
             db.delete(allowList).where(and(eq(allowList.email, email), isNull(allowList.memberId))),
             audit,
         ]);
@@ -99,6 +102,7 @@ export async function removeMember(
             .set({ state: "disabled", updatedAt: now })
             .where(eq(allowList.email, email)),
         withdrawInvitations,
+        leaveAllGroups(context, email),
         ...context.authRevocation.memberStatements(memberId),
         ...revocationStatements(context, memberId, now),
         audit,

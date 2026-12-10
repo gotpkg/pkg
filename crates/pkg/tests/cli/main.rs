@@ -31,6 +31,8 @@ mod server_devices;
 #[cfg(unix)]
 mod server_fixture;
 #[cfg(unix)]
+mod server_groups;
+#[cfg(unix)]
 mod server_login;
 #[cfg(unix)]
 mod server_members;

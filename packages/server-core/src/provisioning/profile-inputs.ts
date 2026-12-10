@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm";
 
+import { loadAppAccess } from "../access/rule";
 import type { ServerContext } from "../context";
 import { devices } from "../db/provisioning";
 import { ServerError } from "../errors";
 import type { SigningMode } from "../ipa/inspection";
 import type { AppleDeveloper } from "../ports";
 import type { CurrentBuild } from "./coverage";
-import { loadAppEligibility } from "./eligibility";
 import { enabledDevices } from "./held-devices";
 import type { Release } from "./release";
 
@@ -75,22 +75,22 @@ export interface ProfileDevices {
 
 /**
  * The devices every profile lists, among those Apple enables: each enabled device of a member who
- * may download the app, and each device the build covers that no member removed.
+ * may access the app, and each device the build covers that no member removed.
  */
 export async function profileDevices(
     context: ServerContext,
     apple: AppleDeveloper,
     build: CurrentBuild,
 ): Promise<ProfileDevices> {
-    const [held, eligibility, removed, enabled] = await Promise.all([
+    const [held, access, removed, enabled] = await Promise.all([
         enabledDevices(context),
-        loadAppEligibility(context),
+        loadAppAccess(context),
         removedUdids(context),
         apple.listEnabledDevices(),
     ]);
     const wanted = new Set(
         held
-            .filter(device => eligibility.mayDownload(device.member, build.appId))
+            .filter(device => access.mayAccess(device.member, build.appId))
             .map(device => device.udid),
     );
     for (const udid of build.covered) if (!removed.has(udid)) wanted.add(udid);

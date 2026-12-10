@@ -1,0 +1,424 @@
+---
+import {
+    addGroupMember,
+    deleteGroup,
+    getGroup,
+    listGroupMembers,
+    removeGroupMember,
+    updateGroup,
+} from "../../../api/generated";
+import ConfirmDialog from "../../../components/ConfirmDialog.astro";
+import Field from "../../../components/Field.astro";
+import Icon from "../../../components/Icon.astro";
+import NextPage from "../../../components/NextPage.astro";
+import Notice from "../../../components/Notice.astro";
+import Settings from "../../../layouts/Settings.astro";
+import { allApps } from "../../../lib/all-apps";
+import { formatList, memberStateLabel } from "../../../lib/format";
+import {
+    ALL_MEMBERS,
+    deletionWarning,
+    type GroupDeletion,
+    groupRefusal,
+} from "../../../lib/groups";
+import { hasProblemCode, problemMessage } from "../../../lib/problems";
+import { type AppGroupChange, changeAppGroup } from "../../../server/app-groups";
+import { setFlash } from "../../../server/flash";
+import { afterChange, doneMessage, textField } from "../../../server/forms";
+import { isAdministrator, signedInMember } from "../../../server/member";
+
+const GROUPS = "/settings/groups";
+if (!isAdministrator(signedInMember(Astro.locals))) {
+    return Astro.rewrite("/404");
+}
+const { client } = Astro.locals.api;
+const groupId = Astro.params.groupId ?? "";
+const page = `${GROUPS}/${groupId}`;
+
+let details: { name: string; description: string } | null = null;
+let nameError: string | null = null;
+let newAddress = "";
+let addError: string | null = null;
+let error: { email: string | null; message: string } | null = null;
+// A change to the group's apps the administrator must agree to first, until they do.
+let confirming: Extract<AppGroupChange, { outcome: "confirm" }> | null = null;
+
+if (Astro.request.method === "POST") {
+    const form = await Astro.request.formData();
+    const intent = textField(form, "intent");
+    const email = textField(form, "email").trim();
+    if (intent === "details") {
+        details = { name: textField(form, "name"), description: textField(form, "description") };
+        const { error: failure } = await updateGroup({ client, path: { groupId }, body: details });
+        if (failure === undefined) {
+            return afterChange(page, "saved");
+        }
+        if (hasProblemCode(failure, "group.name-taken")) {
+            nameError = groupRefusal(failure);
+        } else {
+            error = { email: null, message: groupRefusal(failure) };
+        }
+    } else if (intent === "add") {
+        const { error: failure } = await addGroupMember({ client, path: { groupId, email } });
+        if (failure === undefined) {
+            return afterChange(page, "added");
+        }
+        newAddress = email;
+        addError = groupRefusal(failure, email);
+    } else if (intent === "remove") {
+        const { error: failure } = await removeGroupMember({ client, path: { groupId, email } });
+        if (failure === undefined) {
+            return afterChange(page, "removed");
+        }
+        error = { email, message: groupRefusal(failure, email) };
+    } else if (intent === "add-app" || intent === "remove-app") {
+        const appId = textField(form, "app");
+        const added = intent === "add-app";
+        const change = await changeAppGroup(
+            client,
+            appId,
+            { id: groupId, builtIn: groupId === ALL_MEMBERS },
+            added ? "add" : "remove",
+            form.getAll("agreed").filter(value => typeof value === "string"),
+        );
+        if (change.outcome === "saved") {
+            const changed = `${page}?app=${encodeURIComponent(appId)}`;
+            return afterChange(changed, added ? "app-added" : "app-removed");
+        }
+        if (change.outcome === "confirm") {
+            confirming = change;
+        } else {
+            error = { email: null, message: groupRefusal(change.problem) };
+        }
+    } else if (intent === "delete") {
+        const { data, error: failure } = await deleteGroup({ client, path: { groupId } });
+        if (data !== undefined) {
+            setFlash(Astro.cookies, Astro.url, GROUPS, "deletion", {
+                name: data.group.name,
+                administratorOnly: data.apps.filter(app => app.soleGroup).map(app => app.name),
+            } satisfies GroupDeletion);
+            return afterChange(GROUPS, "deleted");
+        }
+        error = { email: null, message: groupRefusal(failure) };
+    }
+}
+
+const group = await getGroup({ client, path: { groupId } });
+if (group.data === undefined) {
+    if (group.response?.status === 404) {
+        return Astro.rewrite("/404");
+    }
+    throw new Error(`The API refused GET /api/groups/${groupId}: ${problemMessage(group.error)}`);
+}
+const { name, description, builtIn, apps } = group.data;
+const cursor = Astro.url.searchParams.get("cursor") ?? undefined;
+const { data: addresses } = await listGroupMembers({
+    client,
+    path: { groupId },
+    query: { limit: 100, ...(cursor === undefined ? {} : { cursor }) },
+    throwOnError: true,
+});
+const catalog = await allApps(client);
+const { server } = Astro.locals.page;
+const pkgAppId =
+    catalog.find(app => app.teamId === server.pkgTeamId && app.bundleId === server.pkgBundleId)
+        ?.id ?? null;
+const inGroup = new Set(apps.map(app => app.id));
+// pkg keeps All members alone, so a custom group can never have it.
+const pkgLeftOut = !builtIn && pkgAppId !== null;
+const addable = catalog
+    .filter(app => !inGroup.has(app.id) && !(pkgLeftOut && app.id === pkgAppId))
+    .sort((left, right) => left.name.localeCompare(right.name));
+const audience = builtIn ? "Every member" : "Every member of this group";
+const changedApp =
+    catalog.find(app => app.id === Astro.url.searchParams.get("app"))?.name ?? "The app";
+const done = doneMessage(Astro.url, {
+    created:
+        "The group was created. Add addresses and apps to it, or choose it under “Who can download” on an app’s page.",
+    saved: "The group was saved.",
+    added: "The address was added.",
+    removed: "The address was removed from the group.",
+    "app-added": `${changedApp} was added. ${audience} can download it.`,
+    "app-removed": `${changedApp} was removed from this group.`,
+});
+
+function removalConsequence(app: string): string {
+    return `${name} is its only group, so ${app} becomes available to administrators only. Members lose it, its download links and its updates at once.`;
+}
+
+/** What the administrator is asked before a change to the group's apps that `confirming` holds. */
+function question(asking: NonNullable<typeof confirming>) {
+    const app = asking.app.name;
+    if (asking.change === "remove") {
+        return {
+            title: `Remove ${app} from ${name}?`,
+            consequence: removalConsequence(app),
+            action: "Remove",
+        };
+    }
+    if (builtIn) {
+        const left = formatList(asking.groups.map(group => group.name));
+        return {
+            title: `Give ${app} to all members?`,
+            consequence: `${app} leaves ${left}, because All members is never combined with other groups. Every member can then see and download it.`,
+            action: "Give to all members",
+        };
+    }
+    return {
+        title: `Limit ${app} to ${name}?`,
+        consequence: `Every member can download ${app} now. Members outside ${name} lose ${app}, its download links and its updates at once; administrators keep it.`,
+        action: `Limit to ${name}`,
+    };
+}
+const asked = confirming === null ? null : question(confirming);
+---
+
+<Settings title={name}>
+    <nav aria-label="Breadcrumb" class="small -mb-6">
+        <a class="text-link" href={GROUPS}>Groups</a>
+    </nav>
+    <header class="settings-heading">
+        <div class="flex flex-wrap items-center gap-3">
+            <h1 class="page-title">{name}</h1>
+            {builtIn ? <span class="badge">Built-in</span> : null}
+        </div>
+        {description === null ? null : <p class="muted max-w-[68ch]">{description}</p>}
+    </header>
+    {done === null ? null : <Notice tone="success">{done}</Notice>}
+    {error === null || error.email !== null ? null : <Notice tone="danger">{error.message}</Notice>}
+    {confirming === null || asked === null ? null : (
+        <section
+            aria-labelledby="confirm-app"
+            class:list={[
+                "box box-body flex flex-col gap-3",
+                (confirming.change === "remove" || !builtIn) && "box-danger",
+            ]}
+        >
+            <h2 class="section-title" id="confirm-app">{asked.title}</h2>
+            {confirming.askedAgain ? (
+                <p class="max-w-[64ch]">
+                    {confirming.app.name}’s groups changed since you were asked, so check again.
+                </p>
+            ) : null}
+            <p class="muted max-w-[64ch]">{asked.consequence}</p>
+            <form class="flex flex-wrap gap-3" method="post">
+                <input
+                    name="intent"
+                    type="hidden"
+                    value={confirming.change === "add" ? "add-app" : "remove-app"}
+                />
+                <input name="app" type="hidden" value={confirming.app.id} />
+                {confirming.groups.map(group => (
+                    <input name="agreed" type="hidden" value={group.id} />
+                ))}
+                <button
+                    class:list={[
+                        "button",
+                        confirming.change === "add" && builtIn ? "button-primary" : "button-danger",
+                    ]}
+                    type="submit"
+                >
+                    {asked.action}
+                </button>
+                <a class="button button-secondary" href={page}>Cancel</a>
+            </form>
+        </section>
+    )}
+
+    {builtIn ? (
+        <Notice>
+            All members always holds every invited or active address, so its addresses can’t be
+            changed, and it can’t be renamed or deleted. To give an app to only some people, create
+            a group under Groups and add the app there.
+        </Notice>
+    ) : null}
+
+    <section aria-labelledby="addresses" class="settings-section">
+        <h2 class="section-title" id="addresses">Addresses</h2>
+        {builtIn ? null : (
+            <form
+                aria-label="Add an address"
+                class="box box-body flex flex-col gap-4"
+                method="post"
+            >
+                <input name="intent" type="hidden" value="add" />
+                <Field
+                    autocomplete="off"
+                    class="max-w-sm"
+                    description="An invited or active address from Members. An invited address gets the group’s apps as soon as it joins."
+                    error={addError}
+                    label="Email address"
+                    name="email"
+                    required
+                    type="email"
+                    value={newAddress === "" ? undefined : newAddress}
+                />
+                <button class="button button-secondary self-start" type="submit">Add</button>
+            </form>
+        )}
+        <ul aria-labelledby="addresses" class="box m-0 list-none p-0">
+            {addresses.items.length === 0 ? (
+                <li class="box-empty">No addresses yet.</li>
+            ) : (
+                addresses.items.map(member => <li class="box-row">
+                    <div class="mr-auto flex min-w-0 flex-col gap-1">
+                        <span class="flex flex-wrap items-center gap-2">
+                            <span class="font-semibold">{member.email}</span>
+                            <span class="badge">{memberStateLabel(member.state)}</span>
+                            {member.role === "administrator" ? (
+                                <span class="badge badge-brand">Administrator</span>
+                            ) : null}
+                        </span>
+                        <span class="muted small">{member.name ?? "Hasn’t joined yet"}</span>
+                        {error !== null && error.email === member.email ? (
+                            <Notice tone="danger">{error.message}</Notice>
+                        ) : null}
+                    </div>
+                    {builtIn ? null : (
+                        <form method="post">
+                            <input name="intent" type="hidden" value="remove" />
+                            <input name="email" type="hidden" value={member.email} />
+                            <button class="button button-secondary" type="submit">Remove</button>
+                        </form>
+                    )}
+                </li>)
+            )}
+        </ul>
+        <NextPage cursor={addresses.nextCursor} />
+    </section>
+
+    <section aria-labelledby="group-apps" class="settings-section">
+        <h2 class="section-title" id="group-apps">Apps</h2>
+        <p class="muted small max-w-[64ch]">
+            {audience} can see and download these apps.{" "}
+            {builtIn
+                ? "An app added here leaves its custom groups, after you confirm."
+                : "An app added here keeps its other custom groups; an app all members have is limited to this group, after you confirm."}{
+                " "
+            }
+            “Only group” marks an app no other group has: without this group, only administrators
+            could download it.
+        </p>
+        {pkgLeftOut ? (
+            <p class="muted small max-w-[64ch]">
+                pkg isn’t offered here: pkg keeps All members, because members install every other
+                app through it.
+            </p>
+        ) : null}
+        {addable.length === 0 ? (
+            catalog.length === 0 ? null : (
+                <p class="muted small">There’s no other app to add.</p>
+            )
+        ) : (
+            <form aria-label="Add an app" class="box box-body flex flex-col gap-4" method="post">
+                <input name="intent" type="hidden" value="add-app" />
+                <div class="field max-w-sm">
+                    <label class="field-label" for="field-app">App</label>
+                    <select class="input" id="field-app" name="app" required>
+                        {addable.map(app => <option value={app.id}>{app.name}</option>)}
+                    </select>
+                </div>
+                <button class="button button-secondary self-start" type="submit">Add</button>
+            </form>
+        )}
+        <ul aria-labelledby="group-apps" class="box m-0 list-none p-0">
+            {apps.length === 0 ? (
+                <li class="box-empty">
+                    {catalog.length === 0
+                        ? "There are no apps yet. Publish one, then add it here."
+                        : "No app names this group yet."}
+                </li>
+            ) : (
+                apps.map(app => <li class="box-row link-row">
+                    <a
+                        class="flex min-w-0 flex-1 items-center gap-3"
+                        href={`/settings/apps/${app.id}`}
+                    >
+                        <span class="truncate font-semibold">{app.name}</span>
+                        {app.soleGroup ? <span class="badge badge-brand">Only group</span> : null}
+                        <Icon class="muted ml-auto" name="chevron-right" />
+                    </a>
+                    {builtIn && app.id === pkgAppId ? (
+                        <span class="muted small max-w-[28ch]">
+                            pkg keeps All members: members install every other app through it.
+                        </span>
+                    ) : app.soleGroup ? (
+                        <ConfirmDialog
+                            confirm="Remove"
+                            fields={{ intent: "remove-app", app: app.id, agreed: groupId }}
+                            id={`remove-app-${app.id}`}
+                            title={`Remove ${app.name} from ${name}?`}
+                            trigger="Remove"
+                            triggerClass="button button-secondary"
+                        >
+                            <p>{removalConsequence(app.name)}</p>
+                        </ConfirmDialog>
+                    ) : (
+                        <form method="post">
+                            <input name="intent" type="hidden" value="remove-app" />
+                            <input name="app" type="hidden" value={app.id} />
+                            <button class="button button-secondary" type="submit">Remove</button>
+                        </form>
+                    )}
+                </li>)
+            )}
+        </ul>
+    </section>
+
+    {builtIn ? null : (
+        <section aria-labelledby="details" class="settings-section">
+            <h2 class="section-title" id="details">Name and description</h2>
+            <form aria-labelledby="details" class="box box-body flex flex-col gap-4" method="post">
+                <input name="intent" type="hidden" value="details" />
+                <Field
+                    autocomplete="off"
+                    class="max-w-sm"
+                    error={nameError}
+                    label="Name"
+                    maxlength="100"
+                    name="name"
+                    required
+                    value={details?.name ?? name}
+                />
+                <Field
+                    autocomplete="off"
+                    class="max-w-lg"
+                    description="Optional: who it’s for, such as “People trying early builds”."
+                    label="Description"
+                    maxlength="500"
+                    name="description"
+                    value={details?.description ?? description ?? undefined}
+                />
+                <button class="button button-primary self-start" type="submit">Save</button>
+            </form>
+        </section>
+    )}
+
+    {builtIn ? null : (
+        <section aria-labelledby="delete-group" class="settings-section">
+            <h2 class="section-title" id="delete-group">Delete this group</h2>
+            <div class="box box-danger box-body flex flex-wrap items-center gap-4">
+                <p class="muted mr-auto max-w-[56ch]">
+                    Its addresses stay on the allow list. An app it is the only group of becomes
+                    available to administrators only.
+                </p>
+                <ConfirmDialog
+                    confirm="Delete group"
+                    fields={{ intent: "delete" }}
+                    id="delete-group-dialog"
+                    title={`Delete ${name}?`}
+                    trigger="Delete group"
+                >
+                    {deletionWarning(apps).map(sentence => <p>{sentence}</p>)}
+                    <p>Its addresses stay on the allow list.</p>
+                </ConfirmDialog>
+            </div>
+        </section>
+    )}
+</Settings>
+
+<style>
+    .link-row:hover {
+        background: var(--control-hover);
+    }
+</style>

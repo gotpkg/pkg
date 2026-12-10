@@ -11,6 +11,8 @@ package import Foundation
 package enum Operations {
     /// List the catalog's apps, one page at a time, by name.
     ///
+    /// Members see only the apps they may access: those assigned to All members or to a custom group that lists their address. Administrators see every app, with its groups. The filter applies before paging, so pages and cursors reveal nothing about other apps.
+    ///
     /// Problem codes: pagination.invalid-cursor (400).
     ///
     /// - Remark: HTTP `GET /apps`.
@@ -223,6 +225,8 @@ package enum Operations {
     }
     /// Read an app with its current build.
     ///
+    /// An app the caller may not access answers exactly like a missing one.
+    ///
     /// Problem codes: app.not-found (404).
     ///
     /// - Remark: HTTP `GET /apps/{appId}`.
@@ -424,7 +428,7 @@ package enum Operations {
     }
     /// Read an app's artwork.
     ///
-    /// An app without artwork answers 404.
+    /// An app without artwork answers 404. An app the caller may not access answers exactly like a missing one.
     ///
     /// Problem codes: app.not-found (404), image.not-found (404).
     ///
@@ -627,7 +631,7 @@ package enum Operations {
     }
     /// List an app's retained builds, newest version/build first.
     ///
-    /// Retaining a build does not promise that it can safely replace a newer one's data.
+    /// Retaining a build does not promise that it can safely replace a newer one's data. An app the caller may not access answers exactly like a missing one.
     ///
     /// Problem codes: pagination.invalid-cursor (400), app.not-found (404).
     ///
@@ -880,7 +884,7 @@ package enum Operations {
     }
     /// Request installation of a build: a short-lived download capability for iOS.
     ///
-    /// Records an installation request for the caller. The capability expires after 15 minutes, allows repeated and ranged downloads of this one artifact until then, and is checked against the caller's membership and the artifact's availability on every download request. It authorizes nothing else.
+    /// Records an installation request for the caller. The capability expires after 15 minutes, allows repeated and ranged downloads of this one artifact until then, and is checked against the caller's membership, their access to the app and the artifact's availability on every download request. It authorizes nothing else. A build of an app the caller may not access answers exactly like a missing one.
     ///
     /// Problem codes: member.inactive (403), artifact.not-found (404), artifact.withdrawn (410), artifact.expired (410).
     ///
@@ -2826,6 +2830,8 @@ package enum Operations {
         }
     }
     /// List the signed-in member's reported app installations.
+    ///
+    /// Every launch report the member's apps sent, including apps the member may no longer access; for those, appId and appName are null and updateAvailable is false, as for an app the server does not have.
     ///
     /// Problem codes: pagination.invalid-cursor (400).
     ///

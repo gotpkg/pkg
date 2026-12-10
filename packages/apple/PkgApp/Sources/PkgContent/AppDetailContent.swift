@@ -429,15 +429,17 @@ struct BuildInformation: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionTitle("Information")
-            InformationList([
-                .init("Team ID", app.teamID, monospaced: true),
-                .init("Bundle ID", app.bundleID, monospaced: true),
-                .init("Signing", PkgCopy.signingMode(artifact.signingMode)),
-                .init(
-                    "Published",
-                    artifact.publishedAt.formatted(date: .abbreviated, time: .shortened)
-                ),
-            ])
+            InformationList(
+                [
+                    .init("Team ID", app.teamID, monospaced: true),
+                    .init("Bundle ID", app.bundleID, monospaced: true),
+                    .init("Signing", PkgCopy.signingMode(artifact.signingMode)),
+                    .init(
+                        "Published",
+                        artifact.publishedAt.formatted(date: .abbreviated, time: .shortened)
+                    ),
+                ] + (app.audience.map { [.init("Available to", PkgCopy.audience($0))] } ?? [])
+            )
         }
         .padding(.top, 24)
     }

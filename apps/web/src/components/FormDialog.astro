@@ -1,0 +1,43 @@
+---
+/**
+ * A form in a native dialog: the trigger opens it without scripts, through the Invoker Commands
+ * API, and the form posts to the page. The default slot holds the form's content; `fields` are its
+ * hidden inputs.
+ */
+interface Props {
+    id: string;
+    trigger: string;
+    triggerClass?: string;
+    title: string;
+    submit: string;
+    submitClass?: string;
+    fields: Record<string, string>;
+}
+
+const {
+    id,
+    trigger,
+    triggerClass = "button button-secondary",
+    title,
+    submit,
+    submitClass = "button button-primary",
+    fields,
+} = Astro.props;
+---
+
+<button class={triggerClass} command="show-modal" commandfor={id} type="button">{trigger}</button>
+<dialog aria-labelledby={`${id}-title`} class="confirm" id={id}>
+    <form class="flex flex-col gap-4" method="post">
+        <h2 class="section-title" id={`${id}-title`}>{title}</h2>
+        <slot />
+        {Object.entries(fields).map(([name, value]) => (
+            <input name={name} type="hidden" value={value} />
+        ))}
+        <div class="flex flex-wrap justify-end gap-3">
+            <button class="button button-secondary" command="close" commandfor={id} type="button">
+                Cancel
+            </button>
+            <button class={submitClass} type="submit">{submit}</button>
+        </div>
+    </form>
+</dialog>

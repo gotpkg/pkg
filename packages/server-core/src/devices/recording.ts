@@ -7,7 +7,7 @@ import { allowList } from "../db/membership";
 import { devices } from "../db/provisioning";
 import { ServerError } from "../errors";
 import { memberActor } from "../membership/authorization";
-import { parseMemberEmail } from "../membership/members";
+import { parseMemberEmail } from "../membership/entries";
 import type { AtomicStatement } from "../ports";
 import { type Enablement, knownEnablement } from "../provisioning/enablement";
 import { newId } from "../tokens";

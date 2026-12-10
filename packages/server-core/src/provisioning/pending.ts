@@ -1,8 +1,8 @@
+import { type AppAccess, loadAppAccess } from "../access/rule";
 import type { ServerContext } from "../context";
 import type { SigningMode } from "../ipa/inspection";
 import { mayPublishTo, type Publisher, requirePublisher } from "../publishing/publisher";
 import { type CurrentBuild, currentBuilds } from "./coverage";
-import { type AppEligibility, loadAppEligibility } from "./eligibility";
 import { enabledDevices, type HeldDevice, type MemberReference } from "./held-devices";
 import { appRelease } from "./release";
 
@@ -37,7 +37,7 @@ export interface AppProvisioning {
 
 /**
  * The apps of the server's pkg team whose current, available build misses an enabled device of a
- * member who may download it, by name. Without an App Store Connect key nothing is missing.
+ * member who may access the app, by name. Without an App Store Connect key nothing is missing.
  */
 export async function listPendingReprovisions(
     context: ServerContext,
@@ -45,14 +45,14 @@ export async function listPendingReprovisions(
 ): Promise<AppProvisioning[]> {
     requirePublisher(publisher);
     if (!context.apple) return [];
-    const [builds, devices, eligibility] = await Promise.all([
+    const [builds, devices, access] = await Promise.all([
         currentBuilds(context),
         enabledDevices(context),
-        loadAppEligibility(context),
+        loadAppAccess(context),
     ]);
     return builds
         .filter(build => mayPublishTo(publisher, build.appId))
-        .map(build => appProvisioning(build, missingDevices(build, devices, eligibility)))
+        .map(build => appProvisioning(build, missingDevices(build, devices, access)))
         .filter(provisioning => provisioning.missingDevices.length > 0);
 }
 
@@ -67,21 +67,18 @@ export async function getAppProvisioning(
     if (!context.apple || build.teamId !== context.config.public.pkgApp.teamId) {
         return appProvisioning(build, []);
     }
-    const [devices, eligibility] = await Promise.all([
-        enabledDevices(context),
-        loadAppEligibility(context),
-    ]);
-    return appProvisioning(build, missingDevices(build, devices, eligibility));
+    const [devices, access] = await Promise.all([enabledDevices(context), loadAppAccess(context)]);
+    return appProvisioning(build, missingDevices(build, devices, access));
 }
 
 function missingDevices(
     build: CurrentBuild,
     devices: readonly HeldDevice[],
-    eligibility: AppEligibility,
+    access: AppAccess,
 ): ProvisioningDevice[] {
     return devices
         .filter(device => !build.covered.has(device.udid.toUpperCase()))
-        .filter(device => eligibility.mayDownload(device.member, build.appId))
+        .filter(device => access.mayAccess(device.member, build.appId))
         .map(({ id, udid, label, member }) => ({
             id,
             udid,

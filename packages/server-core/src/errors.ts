@@ -11,11 +11,17 @@ export const serverErrors = {
     "member.invalid-email": { status: 422, title: "The email address is not valid" },
     "member.name-required": { status: 422, title: "A name is required" },
     "member.last-administrator": { status: 409, title: "The last administrator cannot be removed" },
+    "member.disabled": { status: 409, title: "The account is disabled" },
     "invitation.not-found": { status: 404, title: "The invitation link is not valid" },
     "invitation.expired": { status: 410, title: "The invitation link has expired" },
     "invitation.used": { status: 410, title: "The invitation link was already used" },
     "invitation.superseded": { status: 410, title: "A newer invitation link replaced this one" },
     "invitation.withdrawn": { status: 410, title: "The invitation was withdrawn" },
+
+    "group.not-found": { status: 404, title: "No such group" },
+    "group.unknown": { status: 422, title: "A group in the request does not exist" },
+    "group.name-taken": { status: 409, title: "Another group has this name" },
+    "group.built-in": { status: 409, title: "All members cannot be changed" },
 
     "image.unsupported-type": { status: 415, title: "Only JPEG and PNG images are accepted" },
     "image.too-large": { status: 413, title: "The image is too large" },
@@ -25,6 +31,14 @@ export const serverErrors = {
 
     "app.not-found": { status: 404, title: "No such app" },
     "app.current-changed": { status: 409, title: "The current build changed" },
+    "app.all-members-required": {
+        status: 409,
+        title: "pkg must stay available to All members",
+    },
+    "app.all-members-combined": {
+        status: 422,
+        title: "All members can't be combined with other groups",
+    },
     "artifact.not-found": { status: 404, title: "No such build" },
     "artifact.wrong-app": { status: 422, title: "The build belongs to another app" },
     "artifact.withdrawn": { status: 410, title: "The build was withdrawn" },
@@ -92,6 +106,10 @@ export const serverErrors = {
     "publication.app-not-in-scope": {
         status: 403,
         title: "The automation credential may not publish this app",
+    },
+    "publication.existing-app-groups": {
+        status: 409,
+        title: "Groups can be chosen only for a new app",
     },
     "publication.text-too-long": { status: 422, title: "The notes or description are too long" },
 

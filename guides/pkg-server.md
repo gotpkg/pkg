@@ -9,7 +9,7 @@ title: Run a pkg server
 
 A pkg server is a private website and service you host at your own domain, such as `https://pkg.example.com`, for the iOS apps you build. People you invite by email sign in to the website, enroll their iPhone there, get the pkg iOS app, and in pkg browse your apps and install them over the air. pkg also tells members about new builds. The website is where members manage their account and devices and where administrators run the server. On your Mac, `pkg server publish` builds, signs and uploads each app, as [Publish iOS Apps](publishing-ios-apps.md) explains. With an App Store Connect API key, the server registers each enrolled iPhone with Apple itself, and `pkg server resign` on your Mac re-signs the current builds to include it, so nobody has to look up or send a UDID.
 
-Two separate permissions decide who can use a build. The server decides who may see and download it: members only, and nobody becomes a member without an invitation. Apple decides which iPhones may install and run it: only devices listed in the build's provisioning profile. An account on the server never makes an app installable on an iPhone your Apple account has not registered, and the website says which devices your current build of pkg covers rather than promising it installs.
+Two separate permissions decide who can use a build. The server decides who may see and download it: members only, nobody becomes a member without an invitation, and each app names the groups of members that may download it. Apple decides which iPhones may install and run it: only devices listed in the build's provisioning profile. An account on the server never makes an app installable on an iPhone your Apple account has not registered, and the website says which devices your current build of pkg covers rather than promising it installs.
 
 The server runs on Cloudflare Workers, with D1, a private R2 bucket and a small Container that sends notifications, or as one Docker container with SQLite and a persistent volume behind an HTTPS proxy. Members, sign-in and the pkg app behave the same on both. The [server contract](../services/api/README.md) says who may do what and how publication, download links and notifications behave; the [API reference](../services/api/openapi.json) lists every operation; the [website contract](../apps/web/README.md) and the [pkg app contract](../apps/apple/README.md) describe what members see and do.
 
@@ -111,7 +111,41 @@ pkg server members add sam@example.com
 
 The invitation email says what Sam is joining and that installing apps also needs their iPhone registered with you. Its link works once, only for that address, for 7 days. Adding an address that is already listed sends a new invitation and makes the earlier link unusable. To send the link another way, add `--print-link`. It is the only output that ever shows an invitation link, so give it only to that person. On Workers, Cloudflare Email Service is in beta, so an outage or its daily sending quota can stop invitations and sign-in links until it recovers; passkeys, passwords and `--print-link` keep working. Add `--admin` to make the new member an administrator.
 
-`pkg server members` lists every address with its state (invited, active or disabled) and its role. `pkg server members remove sam@example.com` withdraws a pending invitation, or disables the account and revokes its website sessions, its sign-ins in pkg, its in-app update credentials, its unexpired download links and its notification subscriptions. The last administrator cannot be removed. The [server command reference](../crates/pkg/docs/server.md) shows each command's output and errors.
+`pkg server members` lists every address with its state (invited, active or disabled), its role and its custom groups. `pkg server members remove sam@example.com` withdraws a pending invitation, or disables the account and revokes its website sessions, its sign-ins in pkg, its in-app update credentials, its unexpired download links and its notification subscriptions, and takes the address out of every custom group. The last administrator cannot be removed. The [server command reference](../crates/pkg/docs/server.md) shows each command's output and errors.
+
+### Choose who can download each app
+
+Every member can see and download every app until you decide otherwise. Groups let you give one app to your family, another to a few close friends and a third to a small circle of testers, all on one server.
+
+Every server has the group All members, which always holds every invited or active address and cannot be renamed, deleted or changed. You add custom groups of addresses, and each app names the groups that may download it. An app starts with All members. A member may see and download an app when it names All members or a custom group that lists their address; belonging to one of its groups is enough. Administrators always see and download every app.
+
+Create a group and put people in it, before or after they join:
+
+```sh
+pkg server groups create "Beta Testers" --description "Early builds" --dry-run
+pkg server groups create "Beta Testers" --description "Early builds"
+pkg server groups members add "Beta Testers" sam@example.com
+pkg server members add jo@example.com --group "Beta Testers"
+```
+
+Group names are unique without regard to case, and any command that takes a group accepts its name or its ID. A custom group holds only addresses that are invited or active: an unlisted or disabled address is refused, and removing an address from the allow list takes it out of every group. `pkg server groups` lists every group with how many addresses and apps it has, `pkg server groups members "Beta Testers"` lists its addresses, and `pkg server groups members remove "Beta Testers" sam@example.com` takes one out.
+
+Then choose the app's groups:
+
+```sh
+pkg server apps access com.example.boxie
+pkg server apps access com.example.boxie --group "Beta Testers" --dry-run
+pkg server apps access com.example.boxie --group "Beta Testers"
+```
+
+Without `--group`, the command shows the app's groups. With one or more `--group`, it replaces them, and `--group "All members"` gives the app back to everyone. All members already holds everyone a custom group can, so it is never combined with a custom group: pkg refuses `--group "All members" --group "Beta Testers"`. `--clear` leaves the app to administrators only. The first publication of a new app can choose its groups too, with `pkg server publish --group "Beta Testers"`; after that, publishing never changes an app's groups. The website does the same under Settings: Groups to create groups and manage their addresses and apps, Members to choose an address's groups, and an app's page under Apps to choose who can download it. Adding an app to a custom group on the group's page keeps the app's other custom groups, but an app that had All members is then limited to that group, after the page asks. Adding an app to All members takes it out of its custom groups.
+
+Two rules keep this safe:
+
+- pkg itself always keeps All members, because members install every other app through it. The server refuses to take All members off pkg.
+- An app never opens up by accident. An app with no group, after `--clear` or after you delete the only group it had, is available to administrators only; it never falls back to All members. `pkg server groups delete "Beta Testers" --dry-run` names every app that would be left that way.
+
+A change applies at once. A member who loses access to an app stops seeing it in pkg, gets no notifications about it, cannot request it, and finds that a download link they already had stops working. An app with the update SDK on their iPhone hears that the server has no such app and offers no update. Copies already on their iPhone keep working until their profiles expire, as when you remove a member.
 
 ### Enroll members' devices
 
@@ -214,7 +248,7 @@ Sam accepts the invitation and, on their iPhone, chooses "Enroll this iPhone" an
 ### Notifications
 
 - Each notification names the app and build, such as "Boxie 2.4 (418)", over the first line of the release notes. The server encrypts these details for each iPhone with a key pkg sent when it turned notifications on, so Apple's push service carries only ciphertext. An iPhone whose pkg is signed out of your server shows only a generic "New build" alert.
-- Publishing a new build queues one notification for each member who turned them on. The server retries temporary failures with growing delays, drops subscriptions Apple reports as invalid, for example after pkg is deleted, and lists permanent failures for administrators on the website. A notification can arrive more than once, and Apple accepting it does not mean the iPhone showed it.
+- Publishing a new build queues one notification for each member who turned them on and may download the app. The server retries temporary failures with growing delays, drops subscriptions Apple reports as invalid, for example after pkg is deleted, and lists permanent failures for administrators on the website. A notification can arrive more than once, and Apple accepting it does not mean the iPhone showed it. A notification still queued for a member who has since lost access to the app is never sent.
 - The receipt from `pkg server publish` reports the notification state. A delivery failure never undoes the publication: members still find the build in pkg.
 - When pkg cannot subscribe an iPhone, it says why. The usual causes are a push key from another team, a key limited to the other push environment, or a `PKG_SERVER_PKG_BUNDLE_ID` that differs from the bundle identifier you built pkg with. Browsing and installation keep working.
 
@@ -252,12 +286,12 @@ Without `--email`, it resets the account for `PKG_SERVER_ADMIN_EMAIL`. The addre
 
 ### Removing access and shutting down
 
-- Removing a member revokes their access at once. Apps already on their iPhone stay and keep working until their profiles expire: the server cannot remove an app from anyone's phone.
+- Removing a member, or taking an app away from them by changing groups, revokes their access at once. Apps already on their iPhone stay and keep working until their profiles expire: the server cannot remove an app from anyone's phone.
 - Revoke an automation credential on the website as soon as the CI job that used it no longer needs it.
 - To shut the server down, delete the Worker with its D1 database, R2 bucket and Container, or stop the compose project and delete its volume. Then revoke the push key, any automation credentials and, on Docker, the Resend key. Installed apps remain on members' iPhones until their profiles expire.
 
 ### Download links
 
 - Requesting installation creates a download link for that one build, valid for 15 minutes, which iOS uses to fetch the manifest and the IPA without the member's session.
-- The server checks membership, the build's availability and the link's expiry on every request, so removing a member or withdrawing a build stops new downloads at once. It cannot recall an IPA already downloaded or a download in progress.
+- The server checks membership, the member's access to the app, the build's availability and the link's expiry on every request, so removing a member, taking the app away from them or withdrawing a build stops new downloads at once. It cannot recall an IPA already downloaded or a download in progress.
 - Anyone who obtains an unexpired link can download that build until the link expires. The server keeps these links out of its own logs; keep them out of any proxy or CDN logs you add, and never put `/dl/` responses in a shared cache. A downloaded IPA still installs only on devices in its profile.

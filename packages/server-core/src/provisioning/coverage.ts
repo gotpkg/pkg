@@ -1,9 +1,9 @@
 import { and, asc, eq, gt, isNull } from "drizzle-orm";
 
+import type { AppAccess } from "../access/rule";
 import type { ServerContext } from "../context";
 import { apps, artifacts, type ExtensionProfile } from "../db/catalog";
 import type { SigningMode } from "../ipa/inspection";
-import type { AppEligibility, EligibleMember } from "./eligibility";
 
 /** An app's current, available build, with the devices it covers. */
 export interface CurrentBuild {
@@ -96,16 +96,16 @@ export function pkgBuild(
     return builds.find(build => build.bundleId === bundleId) ?? null;
 }
 
-/** The builds among `builds` the device's member may download that do not cover the device. */
+/** The builds among `builds` the device's member may access that do not cover the device. */
 export function missingApps(
-    device: { readonly udid: string; readonly member: EligibleMember },
+    device: { readonly udid: string; readonly member: { readonly memberId: string } },
     builds: readonly CurrentBuild[],
-    eligibility: AppEligibility,
+    access: AppAccess,
 ): MissingApp[] {
     const udid = device.udid.toUpperCase();
     return builds
         .filter(build => !build.covered.has(udid))
-        .filter(build => eligibility.mayDownload(device.member, build.appId))
+        .filter(build => access.mayAccess(device.member, build.appId))
         .map(build => ({
             appId: build.appId,
             name: build.name,

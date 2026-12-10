@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { testContext } from "../../test/context";
 import { seedMember } from "../../test/members";
 import { asPublisher, boxie, publishFixture } from "../../test/publishing";
+import { setAppGroups } from "../access/app-groups";
+import { loadAppAccess } from "../access/rule";
 import { withdrawArtifact } from "../catalog/administration";
 import { coveredDevices, currentBuilds, missingApps } from "./coverage";
-import { loadAppEligibility } from "./eligibility";
 import { normalizeUdid } from "./udid";
 
 const SAM_IPHONE = "00008110-000A1B2C3D4E5F60";
@@ -86,8 +87,8 @@ describe("missingApps", () => {
         await withdrawArtifact(context, admin, withdrawn.artifact.id);
 
         const builds = await currentBuilds(context);
-        const eligibility = await loadAppEligibility(context);
-        const apps = missingApps({ udid: SAM_IPHONE, member: sam }, builds, eligibility);
+        const access = await loadAppAccess(context);
+        const apps = missingApps({ udid: SAM_IPHONE, member: sam }, builds, access);
 
         expect(apps.map(app => app.name)).toEqual(["Notes"]);
         expect(apps[0]).toMatchObject({
@@ -101,13 +102,25 @@ describe("missingApps", () => {
             true,
         );
     });
-});
 
-describe("loadAppEligibility", () => {
-    it("lets every active member download every app", async () => {
+    it("leaves out the apps the device's member may not download", async () => {
         const context = await testContext();
+        const admin = await seedMember(context, "admin@example.com", "administrator");
         const sam = await seedMember(context, "sam@example.com");
-        const eligibility = await loadAppEligibility(context);
-        expect(eligibility.mayDownload(sam, "app_any")).toBe(true);
+        const pkgTeam = context.config.public.pkgApp.teamId;
+        const diary = await publishFixture(context, asPublisher(admin), {
+            teamId: pkgTeam,
+            bundleId: "com.example.diary",
+            name: "Diary",
+            devices: [OTHER],
+        });
+        await setAppGroups(context, admin, diary.app.id, []);
+
+        const builds = await currentBuilds(context);
+        const access = await loadAppAccess(context);
+        expect(missingApps({ udid: SAM_IPHONE, member: sam }, builds, access)).toEqual([]);
+        expect(
+            missingApps({ udid: SAM_IPHONE, member: admin }, builds, access).map(app => app.name),
+        ).toEqual(["Diary"]);
     });
 });

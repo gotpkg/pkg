@@ -7,6 +7,7 @@
     "artworkUrl": null,
     "current": null,
     "newestRelease": null,
+    "groups": null,
     "caller": { "lastRequest": null, "lastReport": null, "updateAvailable": false },
     "updatedAt": "2026-11-28T09:30:00.000Z",
     "futureField": "ignored"

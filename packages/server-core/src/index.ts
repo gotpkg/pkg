@@ -24,14 +24,13 @@ export {
     requestSignInLink,
     type SignInLinkDecision,
 } from "./membership/sign-in";
+export type { MemberEntry, MemberState } from "./membership/entries";
 export {
-    changeMemberRole,
+    changeMember,
     getActiveMember,
     listMembers,
     putMember,
-    type MemberEntry,
     type MemberInvitationReceipt,
-    type MemberState,
 } from "./membership/members";
 export * from "./membership/profile";
 export {
@@ -96,6 +95,21 @@ export {
     type UpdateCheckRequest,
     type UpdateRelease,
 } from "./updates/check";
+export { ALL_MEMBERS, loadAppAccess, memberAppAccess, type AppAccess } from "./access/rule";
+export type { GroupReference } from "./access/memberships";
+export {
+    createGroup,
+    deleteGroup,
+    getGroup,
+    listGroups,
+    updateGroup,
+    type Group,
+    type GroupApp,
+    type GroupDeletionReceipt,
+    type GroupDetails,
+} from "./access/groups";
+export { addGroupMember, listGroupMembers, removeGroupMember } from "./access/group-members";
+export { setAppGroups } from "./access/app-groups";
 export * from "./clients/clients";
 export * from "./notifications/drain";
 export * from "./notifications/failures";

@@ -34,6 +34,7 @@ export function presentApp(origin: string, app: App): WireApp {
                 : `${origin}/api/apps/${encodeURIComponent(app.id)}/artwork?v=${encodeURIComponent(app.artworkVersion)}`,
         current: app.current === null ? null : presentArtifact(app.current),
         newestRelease: app.newestRelease,
+        groups: app.groups,
         caller: {
             lastRequest:
                 lastRequest === null

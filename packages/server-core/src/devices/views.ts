@@ -1,5 +1,6 @@
 import { desc, eq, type SQL } from "drizzle-orm";
 
+import { type AppAccess, loadAppAccess } from "../access/rule";
 import type { ActiveMember, Role, ServerContext } from "../context";
 import { user } from "../db/auth-schema";
 import { allowList } from "../db/membership";
@@ -12,7 +13,6 @@ import {
     missingApps,
     pkgBuild,
 } from "../provisioning/coverage";
-import { type AppEligibility, loadAppEligibility } from "../provisioning/eligibility";
 import {
     type DevicePkgStatus,
     pkgStatus,
@@ -78,7 +78,7 @@ interface Coverage {
     readonly builds: readonly CurrentBuild[];
     readonly pkg: CurrentBuild | null;
     /** Null unless the viewer is an administrator. */
-    readonly eligibility: AppEligibility | null;
+    readonly access: AppAccess | null;
 }
 
 /** The rows as `viewer` sees them: only administrators see which apps miss a device. */
@@ -92,7 +92,7 @@ export async function presentDevices(
     const coverage: Coverage = {
         builds,
         pkg: pkgBuild(context, builds),
-        eligibility: viewer.role === "administrator" ? await loadAppEligibility(context) : null,
+        access: viewer.role === "administrator" ? await loadAppAccess(context) : null,
     };
     return rows.map(row => presentDevice(context, row, coverage));
 }
@@ -118,13 +118,13 @@ function presentDevice(context: ServerContext, row: DeviceRow, coverage: Coverag
 
 function devicesMissingApps(
     udid: string,
-    member: { readonly memberId: string; readonly role: Role },
+    member: { readonly memberId: string },
     registration: Registration,
     coverage: Coverage,
 ): MissingApp[] | null {
-    if (coverage.eligibility === null) return null;
+    if (coverage.access === null) return null;
     if (registration.state !== "enabled") return [];
-    return missingApps({ udid, member }, coverage.builds, coverage.eligibility);
+    return missingApps({ udid, member }, coverage.builds, coverage.access);
 }
 
 /** One device as `viewer` sees it, or device.not-found. */

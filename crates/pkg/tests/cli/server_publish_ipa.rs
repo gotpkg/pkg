@@ -4,8 +4,10 @@
 use std::ffi::OsStr;
 use std::path::PathBuf;
 
+use serde_json::json;
+
 use crate::ipa_fixture::IpaFixture;
-use crate::server_fixture::{BOXIE, CURRENT_BUILD, IPA_BUILD};
+use crate::server_fixture::{BOXIE, CURRENT_BUILD, FAMILY, IPA_BUILD, TEAM};
 use crate::support::{Fixture, assert_matches_output_schema};
 
 const PUBLISH_IPA: [&str; 4] = ["server", "publish", "--ipa", "Boxie.ipa"];
@@ -357,4 +359,174 @@ fn every_refusal_is_reported_under_the_first_ones_code_and_nothing_is_uploaded()
         }
     }
     assert!(!uploads_started(&fixture));
+}
+
+/// Writes an IPA of an app the seeded server does not have.
+fn write_new_app(fixture: &Fixture) {
+    let mut ipa = IpaFixture::new("1");
+    ipa.bundle_id = "com.example.cards".into();
+    ipa.name = "Cards".into();
+    write_ipa(fixture, "Cards.ipa", &ipa);
+}
+
+#[test]
+fn a_new_app_gets_the_groups_its_first_publication_names() {
+    let fixture = Fixture::seeded();
+    write_new_app(&fixture);
+    let family = fixture.server().state().group_named(FAMILY).unwrap().id.clone();
+    let args = ["server", "publish", "--ipa", "Cards.ipa", "--group", "family"];
+
+    let dry = fixture.json(&[&args[..], &["--dry-run"]].concat()).success();
+    assert_matches_output_schema(&["server", "publish"], &dry);
+    assert_eq!(dry["groups"], json!([{ "id": family, "name": FAMILY, "builtIn": false }]));
+    assert!(!uploads_started(&fixture));
+    let text = fixture.run(&[&args[..], &["--dry-run"]].concat());
+    assert!(text.text().contains("groups"), "{}", text.stdout);
+    assert!(text.text().contains(FAMILY), "{}", text.stdout);
+
+    let receipt = fixture.json(&args).success();
+    assert_eq!(receipt["groups"], dry["groups"]);
+    let publication = fixture.server().requests_to("POST", "/api/uploads/").pop().unwrap().json();
+    assert_eq!(publication["groupIds"], json!([family]));
+    let state = fixture.server().state();
+    let cards = state.apps.iter().find(|app| app.bundle_id == "com.example.cards").unwrap();
+    assert_eq!(cards.groups, std::slice::from_ref(&family));
+}
+
+#[test]
+fn without_group_publishing_sends_no_groups_and_reports_none() {
+    let fixture = Fixture::seeded();
+    write_new_app(&fixture);
+    let receipt = fixture.json(&["server", "publish", "--ipa", "Cards.ipa"]).success();
+    assert!(receipt["groups"].is_null(), "{receipt}");
+    let publication = fixture.server().requests_to("POST", "/api/uploads/").pop().unwrap().json();
+    assert!(publication.get("groupIds").is_none(), "{publication}");
+    assert!(fixture.server().requests_to("GET", "/api/groups").is_empty());
+}
+
+#[test]
+fn group_for_an_app_the_server_has_is_refused_before_uploading() {
+    let fixture = Fixture::seeded();
+    for dry_run in [&["--dry-run"][..], &[]] {
+        let error = publish_ipa(&fixture, &[&["--group", FAMILY][..], dry_run].concat())
+            .assert_failed(3, "PRECONDITION_FAILED");
+        assert_eq!(error["details"]["reason"], "publication.existing-app-groups", "{error}");
+        let hints = error["suggestions"].as_array().unwrap();
+        assert!(
+            hints.iter().any(|hint| hint
+                .as_str()
+                .unwrap()
+                .contains("pkg server apps access com.example.boxie")),
+            "{error}"
+        );
+    }
+    assert!(!uploads_started(&fixture));
+}
+
+#[test]
+fn an_automation_credential_cannot_choose_groups() {
+    let fixture = Fixture::seeded();
+    write_new_app(&fixture);
+    let token = fixture.server().state().automation_token(None);
+    for dry_run in [&["--dry-run"][..], &[]] {
+        let args = [
+            &["server", "publish", "--ipa", "Cards.ipa", "--group", FAMILY, "--output", "json"][..],
+            dry_run,
+        ]
+        .concat();
+        let outcome = fixture.run_with(&args, &[("PKG_SERVER_TOKEN", Some(OsStr::new(&token)))]);
+        outcome.assert_failed(4, "PERMISSION_DENIED");
+        fixture.assert_keeps_secrets(&outcome);
+    }
+    assert!(fixture.server().requests().is_empty(), "{:?}", fixture.server().requests());
+}
+
+#[test]
+fn a_group_the_server_does_not_have_is_refused_before_asking_about_the_release() {
+    let fixture = Fixture::seeded();
+    write_new_app(&fixture);
+    let error = fixture
+        .json(&["server", "publish", "--ipa", "Cards.ipa", "--group", "Strangers"])
+        .assert_failed(3, "NOT_FOUND");
+    assert_eq!(error["details"]["value"], "Strangers", "{error}");
+    assert!(fixture.server().requests_to("POST", "/api/publishing/preflight").is_empty());
+}
+
+#[test]
+fn a_first_publication_of_the_servers_pkg_app_must_keep_all_members() {
+    let fixture = Fixture::seeded();
+    write_new_app(&fixture);
+    fixture.server().state().pkg_app = Some((TEAM.into(), "com.example.cards".into()));
+    let error = fixture
+        .json(&["server", "publish", "--ipa", "Cards.ipa", "--group", FAMILY])
+        .assert_failed(3, "CONFLICT");
+    assert_eq!(error["details"]["reason"], "app.all-members-required", "{error}");
+    let receipt = fixture
+        .json(&["server", "publish", "--ipa", "Cards.ipa", "--group", "All members"])
+        .success();
+    assert_eq!(
+        receipt["groups"],
+        json!([{ "id": "all-members", "name": "All members", "builtIn": true }])
+    );
+}
+
+/// Asserts the refusal of All members named together with a custom group, in both renderings.
+fn assert_all_members_combined_refused(fixture: &Fixture, args: &[&str]) {
+    let error = fixture.json(args).assert_failed(2, "INVALID_ARGUMENT");
+    assert_eq!(error["details"]["reason"], "app.all-members-combined", "{error}");
+    assert_eq!(error["details"]["argument"], "group", "{error}");
+    assert!(
+        error["message"].as_str().unwrap().contains("All members already includes everyone"),
+        "{error}"
+    );
+    assert!(
+        error["suggestions"].to_string().contains(r#"--group \"All members\" alone"#),
+        "{error}"
+    );
+    let text = fixture.run(args);
+    assert_eq!(text.status, 2, "{}", text.stderr);
+    assert!(text.stdout.is_empty(), "{}", text.stdout);
+    assert!(text.stderr.contains("error: ") && text.stderr.contains("hint: "), "{}", text.stderr);
+}
+
+#[test]
+fn all_members_is_never_combined_with_a_custom_group_for_a_new_app() {
+    let fixture = Fixture::seeded();
+    write_new_app(&fixture);
+    for dry_run in [&["--dry-run"][..], &[]] {
+        let args = [
+            &[
+                "server",
+                "publish",
+                "--ipa",
+                "Cards.ipa",
+                "--group",
+                "All members",
+                "--group",
+                FAMILY,
+            ][..],
+            dry_run,
+        ]
+        .concat();
+        assert_all_members_combined_refused(&fixture, &args);
+    }
+    let requests = fixture.server().requests();
+    assert!(requests.iter().all(|request| request.is("GET", "/api/groups")), "{requests:?}");
+    assert!(fixture.server().state().apps.iter().all(|app| app.bundle_id != "com.example.cards"));
+}
+
+#[test]
+fn the_servers_refusal_to_combine_all_members_reads_the_same_when_publishing() {
+    let fixture = Fixture::seeded();
+    write_new_app(&fixture);
+    fixture.server().state().faults.all_members_listed_as_custom = true;
+    assert_all_members_combined_refused(
+        &fixture,
+        &["server", "publish", "--ipa", "Cards.ipa", "--group", "All members", "--group", FAMILY],
+    );
+    assert!(
+        !fixture.server().requests_to("POST", "/api/uploads/").is_empty(),
+        "the server refused"
+    );
+    assert!(fixture.server().state().apps.iter().all(|app| app.bundle_id != "com.example.cards"));
 }

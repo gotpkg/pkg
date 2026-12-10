@@ -24,6 +24,8 @@ extension Components {
             package var current: Components.Schemas.Artifact?
             /// - Remark: Generated from `#/components/schemas/App/description`.
             package var description: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/App/groups`.
+            package var groups: [Components.Schemas.GroupReference]?
             /// - Remark: Generated from `#/components/schemas/App/id`.
             package var id: Components.Schemas.Id
             /// - Remark: Generated from `#/components/schemas/App/name`.
@@ -65,6 +67,7 @@ extension Components {
             ///   - caller:
             ///   - current:
             ///   - description:
+            ///   - groups:
             ///   - id:
             ///   - name:
             ///   - newestRelease:
@@ -76,6 +79,7 @@ extension Components {
                 caller: Components.Schemas.CallerAppState,
                 current: Components.Schemas.Artifact? = nil,
                 description: Swift.String? = nil,
+                groups: [Components.Schemas.GroupReference]? = nil,
                 id: Components.Schemas.Id,
                 name: Swift.String,
                 newestRelease: Components.Schemas.App.NewestReleasePayload? = nil,
@@ -87,6 +91,7 @@ extension Components {
                 self.caller = caller
                 self.current = current
                 self.description = description
+                self.groups = groups
                 self.id = id
                 self.name = name
                 self.newestRelease = newestRelease
@@ -99,6 +104,7 @@ extension Components {
                 case caller
                 case current
                 case description
+                case groups
                 case id
                 case name
                 case newestRelease
@@ -482,6 +488,39 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/Cursor`.
         package typealias Cursor = Swift.String
+        /// A group, named.
+        ///
+        /// - Remark: Generated from `#/components/schemas/GroupReference`.
+        package struct GroupReference: Codable, Hashable, Sendable {
+            /// Whether this is All members, the server's built-in group.
+            ///
+            /// - Remark: Generated from `#/components/schemas/GroupReference/builtIn`.
+            package var builtIn: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/GroupReference/id`.
+            package var id: Components.Schemas.Id
+            /// - Remark: Generated from `#/components/schemas/GroupReference/name`.
+            package var name: Swift.String
+            /// Creates a new `GroupReference`.
+            ///
+            /// - Parameters:
+            ///   - builtIn: Whether this is All members, the server's built-in group.
+            ///   - id:
+            ///   - name:
+            package init(
+                builtIn: Swift.Bool,
+                id: Components.Schemas.Id,
+                name: Swift.String
+            ) {
+                self.builtIn = builtIn
+                self.id = id
+                self.name = name
+            }
+            package enum CodingKeys: String, CodingKey {
+                case builtIn
+                case id
+                case name
+            }
+        }
         /// An opaque identifier. Compare it, never parse it.
         ///
         /// - Remark: Generated from `#/components/schemas/Id`.
@@ -492,6 +531,8 @@ extension Components {
         package struct Installation: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Installation/appId`.
             package var appId: Components.Schemas.Id?
+            /// The app's name; null whenever appId is.
+            ///
             /// - Remark: Generated from `#/components/schemas/Installation/appName`.
             package var appName: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Installation/build`.
@@ -508,7 +549,7 @@ extension Components {
             package var osVersion: Components.Schemas.OSVersion
             /// - Remark: Generated from `#/components/schemas/Installation/teamId`.
             package var teamId: Components.Schemas.TeamId
-            /// Whether the server's current build is newer than the reported one.
+            /// Whether the server's current build is newer than the reported one; false whenever appId is null.
             ///
             /// - Remark: Generated from `#/components/schemas/Installation/updateAvailable`.
             package var updateAvailable: Swift.Bool
@@ -518,7 +559,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - appId:
-            ///   - appName:
+            ///   - appName: The app's name; null whenever appId is.
             ///   - build:
             ///   - bundleId:
             ///   - firstSeenAt:
@@ -526,7 +567,7 @@ extension Components {
             ///   - lastSeenAt:
             ///   - osVersion:
             ///   - teamId:
-            ///   - updateAvailable: Whether the server's current build is newer than the reported one.
+            ///   - updateAvailable: Whether the server's current build is newer than the reported one; false whenever appId is null.
             ///   - version:
             package init(
                 appId: Components.Schemas.Id? = nil,
@@ -973,7 +1014,7 @@ extension Components {
                 case topic
             }
         }
-        /// A member's role. Administrators publish, withdraw builds, manage the allow list and issue automation credentials. Handle values you do not know.
+        /// A member's role. Administrators publish, withdraw builds, manage the allow list, groups and which groups may download each app, and issue automation credentials. Handle values you do not know.
         ///
         /// - Remark: Generated from `#/components/schemas/Role`.
         package typealias Role = Swift.String

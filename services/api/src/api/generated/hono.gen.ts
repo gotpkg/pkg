@@ -8,8 +8,8 @@ import type { BlankEnv, BlankInput, ToSchema } from 'hono/types';
 import type { ClientErrorStatusCode, ContentfulStatusCode, RedirectStatusCode, ServerErrorStatusCode, StatusCode, SuccessStatusCode } from 'hono/utils/http-status';
 import type { JSONParsed } from 'hono/utils/types';
 
-import type { CheckForUpdateErrors, CheckForUpdateResponses, CreateAutomationCredentialErrors, CreateAutomationCredentialResponses, CreateDeviceEnrollmentErrors, CreateDeviceEnrollmentResponses, CreateInstallationGrantErrors, CreateInstallationGrantResponses, CreateProvisioningProfilesErrors, CreateProvisioningProfilesResponses, CreateUpdateGrantErrors, CreateUpdateGrantResponses, CreateUploadErrors, CreateUploadResponses, CreateWebhookEndpointErrors, CreateWebhookEndpointResponses, DeleteClientErrors, DeleteClientResponses, DeleteMyImageErrors, DeleteMyImageResponses, DeleteMyInstallationErrors, DeleteMyInstallationResponses, DeletePushSubscriptionErrors, DeletePushSubscriptionResponses, DeleteUploadErrors, DeleteUploadResponses, DeleteWebhookEndpointErrors, DeleteWebhookEndpointResponses, DownloadArtifactIpaErrors, DownloadArtifactIpaResponses, GetAppArtworkErrors, GetAppArtworkResponses, GetAppErrors, GetAppProvisioningErrors, GetAppProvisioningResponses, GetAppResponses, GetArtifactErrors, GetArtifactResponses, GetDeviceEnrollmentProfileErrors, GetDeviceEnrollmentProfileResponses, GetHealthErrors, GetHealthResponses, GetMeErrors, GetMemberImageErrors, GetMemberImageResponses, GetMeResponses, GetServerErrors, GetServerResponses, GetUploadErrors, GetUploadResponses, IssueUpdateCredentialErrors, IssueUpdateCredentialResponses, ListAppInstallationsErrors, ListAppInstallationsResponses, ListAppsErrors, ListAppsResponses, ListAutomationCredentialsErrors, ListAutomationCredentialsResponses, ListDevicesErrors, ListDevicesResponses, ListMembersErrors, ListMembersResponses, ListMyDevicesErrors, ListMyDevicesResponses, ListMyInstallationsErrors, ListMyInstallationsResponses, ListNotificationFailuresErrors, ListNotificationFailuresResponses, ListPendingReprovisionsErrors, ListPendingReprovisionsResponses, ListReleasesErrors, ListReleasesResponses, ListWebhookEndpointsErrors, ListWebhookEndpointsResponses, ListWebhookFailuresErrors, ListWebhookFailuresResponses, PreflightPublicationErrors, PreflightPublicationResponses, PublishUploadErrors, PublishUploadResponses, PutMemberErrors, PutMemberResponses, PutPushSubscriptionErrors, PutPushSubscriptionResponses, RecordDeviceErrors, RecordDeviceResponses, RemoveMemberErrors, RemoveMemberResponses, RemoveMyDeviceErrors, RemoveMyDeviceResponses, ReportLaunchErrors, ReportLaunchResponses, ReprovisionArtifactErrors, ReprovisionArtifactResponses, RetryDeviceRegistrationErrors, RetryDeviceRegistrationResponses, RevokeAutomationCredentialErrors, RevokeAutomationCredentialResponses, RevokeFoundUpdateCredentialErrors, RevokeFoundUpdateCredentialResponses, RevokeUpdateCredentialErrors, RevokeUpdateCredentialResponses, RotateWebhookSecretErrors, RotateWebhookSecretResponses, SetCurrentArtifactErrors, SetCurrentArtifactResponses, TestWebhookEndpointErrors, TestWebhookEndpointResponses, UpdateMeErrors, UpdateMemberErrors, UpdateMemberResponses, UpdateMeResponses, UpdateMyDeviceErrors, UpdateMyDeviceResponses, UpdateWebhookEndpointErrors, UpdateWebhookEndpointResponses, WithdrawArtifactErrors, WithdrawArtifactResponses } from './types.gen';
-import { zApp, zAppInstallationPage, zAppPage, zAppProvisioning, zAppProvisioningList, zArtifact, zArtifactPage, zAutomationCredentialIssued, zAutomationCredentialPage, zCheckForUpdateBody, zCreateAutomationCredentialBody, zCreateDeviceEnrollmentBody, zCreateInstallationGrantPath, zCreateProvisioningProfilesBody, zCreateProvisioningProfilesPath, zCreateUpdateGrantBody, zCreateUploadBody, zCreateWebhookEndpointBody, zDeleteClientPath, zDeleteMyInstallationPath, zDeletePushSubscriptionPath, zDeleteUploadPath, zDeleteWebhookEndpointPath, zDevice, zDeviceEnrollment, zDevicePage, zDownloadArtifactIpaPath, zGetAppArtworkPath, zGetAppPath, zGetAppProvisioningPath, zGetArtifactPath, zGetDeviceEnrollmentProfilePath, zGetMemberImagePath, zGetUploadPath, zHealth, zInstallationGrant, zInstallationPage, zIssueUpdateCredentialPath, zListAppInstallationsPath, zListAppInstallationsQuery, zListAppsQuery, zListAutomationCredentialsQuery, zListDevicesQuery, zListMembersQuery, zListMyInstallationsQuery, zListNotificationFailuresQuery, zListReleasesPath, zListReleasesQuery, zListWebhookEndpointsQuery, zListWebhookFailuresQuery, zMe, zMember, zMemberInvitationReceipt, zMemberPage, zMemberRemovalReceipt, zMyDevices, zNotificationFailurePage, zPreflightPublicationBody, zPreflightVerdict, zProblem, zProvisioningProfiles, zPublicationReceipt, zPublishUploadBody, zPublishUploadPath, zPushSubscription, zPutMemberBody, zPutMemberPath, zPutPushSubscriptionBody, zPutPushSubscriptionPath, zRecordDeviceBody, zRemoveMemberPath, zRemoveMyDevicePath, zReportLaunchBody, zReprovisionArtifactBody, zReprovisionArtifactPath, zReprovisionReceipt, zRetryDeviceRegistrationPath, zRevokeAutomationCredentialPath, zRevokeFoundUpdateCredentialBody, zRevokeUpdateCredentialPath, zRotateWebhookSecretPath, zServerDiscovery, zSetCurrentArtifactBody, zSetCurrentArtifactPath, zTestWebhookEndpointPath, zUpdateCheck, zUpdateCredential, zUpdateGrant, zUpdateMeBody, zUpdateMemberBody, zUpdateMemberPath, zUpdateMyDeviceBody, zUpdateMyDevicePath, zUpdateWebhookEndpointBody, zUpdateWebhookEndpointPath, zUpload, zValidationProblem, zWebhookEndpoint, zWebhookEndpointIssued, zWebhookEndpointPage, zWebhookFailurePage, zWebhookTestResult, zWithdrawArtifactPath } from './zod.gen';
+import type { AddGroupMemberErrors, AddGroupMemberResponses, CheckForUpdateErrors, CheckForUpdateResponses, CreateAutomationCredentialErrors, CreateAutomationCredentialResponses, CreateDeviceEnrollmentErrors, CreateDeviceEnrollmentResponses, CreateGroupErrors, CreateGroupResponses, CreateInstallationGrantErrors, CreateInstallationGrantResponses, CreateProvisioningProfilesErrors, CreateProvisioningProfilesResponses, CreateUpdateGrantErrors, CreateUpdateGrantResponses, CreateUploadErrors, CreateUploadResponses, CreateWebhookEndpointErrors, CreateWebhookEndpointResponses, DeleteClientErrors, DeleteClientResponses, DeleteGroupErrors, DeleteGroupResponses, DeleteMyImageErrors, DeleteMyImageResponses, DeleteMyInstallationErrors, DeleteMyInstallationResponses, DeletePushSubscriptionErrors, DeletePushSubscriptionResponses, DeleteUploadErrors, DeleteUploadResponses, DeleteWebhookEndpointErrors, DeleteWebhookEndpointResponses, DownloadArtifactIpaErrors, DownloadArtifactIpaResponses, GetAppArtworkErrors, GetAppArtworkResponses, GetAppErrors, GetAppProvisioningErrors, GetAppProvisioningResponses, GetAppResponses, GetArtifactErrors, GetArtifactResponses, GetDeviceEnrollmentProfileErrors, GetDeviceEnrollmentProfileResponses, GetGroupErrors, GetGroupResponses, GetHealthErrors, GetHealthResponses, GetMeErrors, GetMemberImageErrors, GetMemberImageResponses, GetMeResponses, GetServerErrors, GetServerResponses, GetUploadErrors, GetUploadResponses, IssueUpdateCredentialErrors, IssueUpdateCredentialResponses, ListAppInstallationsErrors, ListAppInstallationsResponses, ListAppsErrors, ListAppsResponses, ListAutomationCredentialsErrors, ListAutomationCredentialsResponses, ListDevicesErrors, ListDevicesResponses, ListGroupMembersErrors, ListGroupMembersResponses, ListGroupsErrors, ListGroupsResponses, ListMembersErrors, ListMembersResponses, ListMyDevicesErrors, ListMyDevicesResponses, ListMyInstallationsErrors, ListMyInstallationsResponses, ListNotificationFailuresErrors, ListNotificationFailuresResponses, ListPendingReprovisionsErrors, ListPendingReprovisionsResponses, ListReleasesErrors, ListReleasesResponses, ListWebhookEndpointsErrors, ListWebhookEndpointsResponses, ListWebhookFailuresErrors, ListWebhookFailuresResponses, PreflightPublicationErrors, PreflightPublicationResponses, PublishUploadErrors, PublishUploadResponses, PutMemberErrors, PutMemberResponses, PutPushSubscriptionErrors, PutPushSubscriptionResponses, RecordDeviceErrors, RecordDeviceResponses, RemoveGroupMemberErrors, RemoveGroupMemberResponses, RemoveMemberErrors, RemoveMemberResponses, RemoveMyDeviceErrors, RemoveMyDeviceResponses, ReportLaunchErrors, ReportLaunchResponses, ReprovisionArtifactErrors, ReprovisionArtifactResponses, RetryDeviceRegistrationErrors, RetryDeviceRegistrationResponses, RevokeAutomationCredentialErrors, RevokeAutomationCredentialResponses, RevokeFoundUpdateCredentialErrors, RevokeFoundUpdateCredentialResponses, RevokeUpdateCredentialErrors, RevokeUpdateCredentialResponses, RotateWebhookSecretErrors, RotateWebhookSecretResponses, SetAppGroupsErrors, SetAppGroupsResponses, SetCurrentArtifactErrors, SetCurrentArtifactResponses, TestWebhookEndpointErrors, TestWebhookEndpointResponses, UpdateGroupErrors, UpdateGroupResponses, UpdateMeErrors, UpdateMemberErrors, UpdateMemberResponses, UpdateMeResponses, UpdateMyDeviceErrors, UpdateMyDeviceResponses, UpdateWebhookEndpointErrors, UpdateWebhookEndpointResponses, WithdrawArtifactErrors, WithdrawArtifactResponses } from './types.gen';
+import { zAddGroupMemberPath, zApp, zAppInstallationPage, zAppPage, zAppProvisioning, zAppProvisioningList, zArtifact, zArtifactPage, zAutomationCredentialIssued, zAutomationCredentialPage, zCheckForUpdateBody, zCreateAutomationCredentialBody, zCreateDeviceEnrollmentBody, zCreateGroupBody, zCreateInstallationGrantPath, zCreateProvisioningProfilesBody, zCreateProvisioningProfilesPath, zCreateUpdateGrantBody, zCreateUploadBody, zCreateWebhookEndpointBody, zDeleteClientPath, zDeleteGroupPath, zDeleteMyInstallationPath, zDeletePushSubscriptionPath, zDeleteUploadPath, zDeleteWebhookEndpointPath, zDevice, zDeviceEnrollment, zDevicePage, zDownloadArtifactIpaPath, zGetAppArtworkPath, zGetAppPath, zGetAppProvisioningPath, zGetArtifactPath, zGetDeviceEnrollmentProfilePath, zGetGroupPath, zGetMemberImagePath, zGetUploadPath, zGroup, zGroupDeletionReceipt, zGroupDetails, zGroupPage, zHealth, zInstallationGrant, zInstallationPage, zIssueUpdateCredentialPath, zListAppInstallationsPath, zListAppInstallationsQuery, zListAppsQuery, zListAutomationCredentialsQuery, zListDevicesQuery, zListGroupMembersPath, zListGroupMembersQuery, zListGroupsQuery, zListMembersQuery, zListMyInstallationsQuery, zListNotificationFailuresQuery, zListReleasesPath, zListReleasesQuery, zListWebhookEndpointsQuery, zListWebhookFailuresQuery, zMe, zMember, zMemberInvitationReceipt, zMemberPage, zMemberRemovalReceipt, zMyDevices, zNotificationFailurePage, zPreflightPublicationBody, zPreflightVerdict, zProblem, zProvisioningProfiles, zPublicationReceipt, zPublishUploadBody, zPublishUploadPath, zPushSubscription, zPutMemberBody, zPutMemberPath, zPutPushSubscriptionBody, zPutPushSubscriptionPath, zRecordDeviceBody, zRemoveGroupMemberPath, zRemoveMemberPath, zRemoveMyDevicePath, zReportLaunchBody, zReprovisionArtifactBody, zReprovisionArtifactPath, zReprovisionReceipt, zRetryDeviceRegistrationPath, zRevokeAutomationCredentialPath, zRevokeFoundUpdateCredentialBody, zRevokeUpdateCredentialPath, zRotateWebhookSecretPath, zServerDiscovery, zSetAppGroupsBody, zSetAppGroupsPath, zSetCurrentArtifactBody, zSetCurrentArtifactPath, zTestWebhookEndpointPath, zUpdateCheck, zUpdateCredential, zUpdateGrant, zUpdateGroupBody, zUpdateGroupPath, zUpdateMeBody, zUpdateMemberBody, zUpdateMemberPath, zUpdateMyDeviceBody, zUpdateMyDevicePath, zUpdateWebhookEndpointBody, zUpdateWebhookEndpointPath, zUpload, zValidationProblem, zWebhookEndpoint, zWebhookEndpointIssued, zWebhookEndpointPage, zWebhookFailurePage, zWebhookTestResult, zWithdrawArtifactPath } from './zod.gen';
 
 /**
  * A Standard Schema issue: what failed validation, and where. Valibot's issues also
@@ -2001,19 +2001,293 @@ export type TestWebhookEndpointResult = JsonResponse<TestWebhookEndpointResponse
  */
 export type TestWebhookEndpointHandler<E extends Env = BlankEnv> = (c: Context<E, '/webhooks/:webhookId/test', TestWebhookEndpointInput>) => TestWebhookEndpointResult | Promise<TestWebhookEndpointResult>;
 
+const listGroupsQuery = decoded(zListGroupsQuery, raw => ({ limit: asNumber(raw.limit), cursor: raw.cursor }));
+
+/**
+ * The request of `listGroups`: `in` is what a client sends, and `out` what
+ * `c.req.valid()` returns once it is validated.
+ */
+export type ListGroupsInput = {
+    in: {
+        query?: {
+            limit?: string;
+            cursor?: ParamText<Validated<typeof listGroupsQuery>['cursor']>;
+        };
+    };
+    out: {
+        query: Validated<typeof listGroupsQuery>;
+    };
+};
+
+/**
+ * The documented responses of `listGroups`.
+ */
+export type ListGroupsResult = JsonResponse<ListGroupsResponses[200], 200> | JsonResponse<ListGroupsErrors[400], 400> | JsonResponse<ListGroupsErrors[401], 401> | JsonResponse<ListGroupsErrors[403], 403> | JsonResponse<Extract<ListGroupsResponses | ListGroupsErrors, {
+    default: unknown;
+}>['default'], Exclude<SuccessStatusCode | RedirectStatusCode | ClientErrorStatusCode | ServerErrorStatusCode, 200 | 204 | 205 | 304 | 400 | 401 | 403>> | OmittedStatus | UncheckedResponse;
+
+/**
+ * Handles `GET /groups`.
+ */
+export type ListGroupsHandler<E extends Env = BlankEnv> = (c: Context<E, '/groups', ListGroupsInput>) => ListGroupsResult | Promise<ListGroupsResult>;
+
+/**
+ * The request of `createGroup`: `in` is what a client sends, and `out` what
+ * `c.req.valid()` returns once it is validated.
+ */
+export type CreateGroupInput = {
+    in: {
+        json: SchemaInput<typeof zCreateGroupBody>;
+    };
+    out: {
+        json: Validated<typeof zCreateGroupBody>;
+    };
+};
+
+/**
+ * The documented responses of `createGroup`.
+ */
+export type CreateGroupResult = JsonResponse<CreateGroupResponses[201], 201> | JsonResponse<CreateGroupErrors[400], 400> | JsonResponse<CreateGroupErrors[401], 401> | JsonResponse<CreateGroupErrors[403], 403> | JsonResponse<CreateGroupErrors[409], 409> | JsonResponse<CreateGroupErrors[415], 415> | JsonResponse<CreateGroupErrors[422], 422> | JsonResponse<Extract<CreateGroupResponses | CreateGroupErrors, {
+    default: unknown;
+}>['default'], Exclude<SuccessStatusCode | RedirectStatusCode | ClientErrorStatusCode | ServerErrorStatusCode, 201 | 204 | 205 | 304 | 400 | 401 | 403 | 409 | 415 | 422>> | OmittedStatus | UncheckedResponse;
+
+/**
+ * Handles `POST /groups`.
+ */
+export type CreateGroupHandler<E extends Env = BlankEnv> = (c: Context<E, '/groups', CreateGroupInput>) => CreateGroupResult | Promise<CreateGroupResult>;
+
+const deleteGroupPath = decoded(zDeleteGroupPath, raw => ({ groupId: raw.groupId }));
+
+/**
+ * The request of `deleteGroup`: `in` is what a client sends, and `out` what
+ * `c.req.valid()` returns once it is validated.
+ */
+export type DeleteGroupInput = {
+    in: {
+        param: {
+            groupId: ParamText<Validated<typeof deleteGroupPath>['groupId']>;
+        };
+    };
+    out: {
+        param: Validated<typeof deleteGroupPath>;
+    };
+};
+
+/**
+ * The documented responses of `deleteGroup`.
+ */
+export type DeleteGroupResult = JsonResponse<DeleteGroupResponses[200], 200> | JsonResponse<DeleteGroupErrors[401], 401> | JsonResponse<DeleteGroupErrors[403], 403> | JsonResponse<DeleteGroupErrors[404], 404> | JsonResponse<DeleteGroupErrors[409], 409> | JsonResponse<Extract<DeleteGroupResponses | DeleteGroupErrors, {
+    default: unknown;
+}>['default'], Exclude<SuccessStatusCode | RedirectStatusCode | ClientErrorStatusCode | ServerErrorStatusCode, 200 | 204 | 205 | 304 | 401 | 403 | 404 | 409>> | OmittedStatus | UncheckedResponse;
+
+/**
+ * Handles `DELETE /groups/{groupId}`.
+ */
+export type DeleteGroupHandler<E extends Env = BlankEnv> = (c: Context<E, '/groups/:groupId', DeleteGroupInput>) => DeleteGroupResult | Promise<DeleteGroupResult>;
+
+const getGroupPath = decoded(zGetGroupPath, raw => ({ groupId: raw.groupId }));
+
+/**
+ * The request of `getGroup`: `in` is what a client sends, and `out` what
+ * `c.req.valid()` returns once it is validated.
+ */
+export type GetGroupInput = {
+    in: {
+        param: {
+            groupId: ParamText<Validated<typeof getGroupPath>['groupId']>;
+        };
+    };
+    out: {
+        param: Validated<typeof getGroupPath>;
+    };
+};
+
+/**
+ * The documented responses of `getGroup`.
+ */
+export type GetGroupResult = JsonResponse<GetGroupResponses[200], 200> | JsonResponse<GetGroupErrors[401], 401> | JsonResponse<GetGroupErrors[403], 403> | JsonResponse<GetGroupErrors[404], 404> | JsonResponse<Extract<GetGroupResponses | GetGroupErrors, {
+    default: unknown;
+}>['default'], Exclude<SuccessStatusCode | RedirectStatusCode | ClientErrorStatusCode | ServerErrorStatusCode, 200 | 204 | 205 | 304 | 401 | 403 | 404>> | OmittedStatus | UncheckedResponse;
+
+/**
+ * Handles `GET /groups/{groupId}`.
+ */
+export type GetGroupHandler<E extends Env = BlankEnv> = (c: Context<E, '/groups/:groupId', GetGroupInput>) => GetGroupResult | Promise<GetGroupResult>;
+
+const updateGroupPath = decoded(zUpdateGroupPath, raw => ({ groupId: raw.groupId }));
+
+/**
+ * The request of `updateGroup`: `in` is what a client sends, and `out` what
+ * `c.req.valid()` returns once it is validated.
+ */
+export type UpdateGroupInput = {
+    in: {
+        param: {
+            groupId: ParamText<Validated<typeof updateGroupPath>['groupId']>;
+        };
+        json: SchemaInput<typeof zUpdateGroupBody>;
+    };
+    out: {
+        param: Validated<typeof updateGroupPath>;
+        json: Validated<typeof zUpdateGroupBody>;
+    };
+};
+
+/**
+ * The documented responses of `updateGroup`.
+ */
+export type UpdateGroupResult = JsonResponse<UpdateGroupResponses[200], 200> | JsonResponse<UpdateGroupErrors[400], 400> | JsonResponse<UpdateGroupErrors[401], 401> | JsonResponse<UpdateGroupErrors[403], 403> | JsonResponse<UpdateGroupErrors[404], 404> | JsonResponse<UpdateGroupErrors[409], 409> | JsonResponse<UpdateGroupErrors[415], 415> | JsonResponse<UpdateGroupErrors[422], 422> | JsonResponse<Extract<UpdateGroupResponses | UpdateGroupErrors, {
+    default: unknown;
+}>['default'], Exclude<SuccessStatusCode | RedirectStatusCode | ClientErrorStatusCode | ServerErrorStatusCode, 200 | 204 | 205 | 304 | 400 | 401 | 403 | 404 | 409 | 415 | 422>> | OmittedStatus | UncheckedResponse;
+
+/**
+ * Handles `PATCH /groups/{groupId}`.
+ */
+export type UpdateGroupHandler<E extends Env = BlankEnv> = (c: Context<E, '/groups/:groupId', UpdateGroupInput>) => UpdateGroupResult | Promise<UpdateGroupResult>;
+
+const listGroupMembersPath = decoded(zListGroupMembersPath, raw => ({ groupId: raw.groupId }));
+
+const listGroupMembersQuery = decoded(zListGroupMembersQuery, raw => ({ limit: asNumber(raw.limit), cursor: raw.cursor }));
+
+/**
+ * The request of `listGroupMembers`: `in` is what a client sends, and `out` what
+ * `c.req.valid()` returns once it is validated.
+ */
+export type ListGroupMembersInput = {
+    in: {
+        param: {
+            groupId: ParamText<Validated<typeof listGroupMembersPath>['groupId']>;
+        };
+        query?: {
+            limit?: string;
+            cursor?: ParamText<Validated<typeof listGroupMembersQuery>['cursor']>;
+        };
+    };
+    out: {
+        param: Validated<typeof listGroupMembersPath>;
+        query: Validated<typeof listGroupMembersQuery>;
+    };
+};
+
+/**
+ * The documented responses of `listGroupMembers`.
+ */
+export type ListGroupMembersResult = JsonResponse<ListGroupMembersResponses[200], 200> | JsonResponse<ListGroupMembersErrors[400], 400> | JsonResponse<ListGroupMembersErrors[401], 401> | JsonResponse<ListGroupMembersErrors[403], 403> | JsonResponse<ListGroupMembersErrors[404], 404> | JsonResponse<Extract<ListGroupMembersResponses | ListGroupMembersErrors, {
+    default: unknown;
+}>['default'], Exclude<SuccessStatusCode | RedirectStatusCode | ClientErrorStatusCode | ServerErrorStatusCode, 200 | 204 | 205 | 304 | 400 | 401 | 403 | 404>> | OmittedStatus | UncheckedResponse;
+
+/**
+ * Handles `GET /groups/{groupId}/members`.
+ */
+export type ListGroupMembersHandler<E extends Env = BlankEnv> = (c: Context<E, '/groups/:groupId/members', ListGroupMembersInput>) => ListGroupMembersResult | Promise<ListGroupMembersResult>;
+
+const removeGroupMemberPath = decoded(zRemoveGroupMemberPath, raw => ({ groupId: raw.groupId, email: raw.email }));
+
+/**
+ * The request of `removeGroupMember`: `in` is what a client sends, and `out` what
+ * `c.req.valid()` returns once it is validated.
+ */
+export type RemoveGroupMemberInput = {
+    in: {
+        param: {
+            groupId: ParamText<Validated<typeof removeGroupMemberPath>['groupId']>;
+            email: ParamText<Validated<typeof removeGroupMemberPath>['email']>;
+        };
+    };
+    out: {
+        param: Validated<typeof removeGroupMemberPath>;
+    };
+};
+
+/**
+ * The documented responses of `removeGroupMember`.
+ */
+export type RemoveGroupMemberResult = JsonResponse<RemoveGroupMemberResponses[200], 200> | JsonResponse<RemoveGroupMemberErrors[401], 401> | JsonResponse<RemoveGroupMemberErrors[403], 403> | JsonResponse<RemoveGroupMemberErrors[404], 404> | JsonResponse<RemoveGroupMemberErrors[409], 409> | JsonResponse<RemoveGroupMemberErrors[422], 422> | JsonResponse<Extract<RemoveGroupMemberResponses | RemoveGroupMemberErrors, {
+    default: unknown;
+}>['default'], Exclude<SuccessStatusCode | RedirectStatusCode | ClientErrorStatusCode | ServerErrorStatusCode, 200 | 204 | 205 | 304 | 401 | 403 | 404 | 409 | 422>> | OmittedStatus | UncheckedResponse;
+
+/**
+ * Handles `DELETE /groups/{groupId}/members/{email}`.
+ */
+export type RemoveGroupMemberHandler<E extends Env = BlankEnv> = (c: Context<E, '/groups/:groupId/members/:email', RemoveGroupMemberInput>) => RemoveGroupMemberResult | Promise<RemoveGroupMemberResult>;
+
+const addGroupMemberPath = decoded(zAddGroupMemberPath, raw => ({ groupId: raw.groupId, email: raw.email }));
+
+/**
+ * The request of `addGroupMember`: `in` is what a client sends, and `out` what
+ * `c.req.valid()` returns once it is validated.
+ */
+export type AddGroupMemberInput = {
+    in: {
+        param: {
+            groupId: ParamText<Validated<typeof addGroupMemberPath>['groupId']>;
+            email: ParamText<Validated<typeof addGroupMemberPath>['email']>;
+        };
+    };
+    out: {
+        param: Validated<typeof addGroupMemberPath>;
+    };
+};
+
+/**
+ * The documented responses of `addGroupMember`.
+ */
+export type AddGroupMemberResult = JsonResponse<AddGroupMemberResponses[200], 200> | JsonResponse<AddGroupMemberErrors[401], 401> | JsonResponse<AddGroupMemberErrors[403], 403> | JsonResponse<AddGroupMemberErrors[404], 404> | JsonResponse<AddGroupMemberErrors[409], 409> | JsonResponse<AddGroupMemberErrors[422], 422> | JsonResponse<Extract<AddGroupMemberResponses | AddGroupMemberErrors, {
+    default: unknown;
+}>['default'], Exclude<SuccessStatusCode | RedirectStatusCode | ClientErrorStatusCode | ServerErrorStatusCode, 200 | 204 | 205 | 304 | 401 | 403 | 404 | 409 | 422>> | OmittedStatus | UncheckedResponse;
+
+/**
+ * Handles `PUT /groups/{groupId}/members/{email}`.
+ */
+export type AddGroupMemberHandler<E extends Env = BlankEnv> = (c: Context<E, '/groups/:groupId/members/:email', AddGroupMemberInput>) => AddGroupMemberResult | Promise<AddGroupMemberResult>;
+
+const setAppGroupsPath = decoded(zSetAppGroupsPath, raw => ({ appId: raw.appId }));
+
+/**
+ * The request of `setAppGroups`: `in` is what a client sends, and `out` what
+ * `c.req.valid()` returns once it is validated.
+ */
+export type SetAppGroupsInput = {
+    in: {
+        param: {
+            appId: ParamText<Validated<typeof setAppGroupsPath>['appId']>;
+        };
+        json: SchemaInput<typeof zSetAppGroupsBody>;
+    };
+    out: {
+        param: Validated<typeof setAppGroupsPath>;
+        json: Validated<typeof zSetAppGroupsBody>;
+    };
+};
+
+/**
+ * The documented responses of `setAppGroups`.
+ */
+export type SetAppGroupsResult = JsonResponse<SetAppGroupsResponses[200], 200> | JsonResponse<SetAppGroupsErrors[400], 400> | JsonResponse<SetAppGroupsErrors[401], 401> | JsonResponse<SetAppGroupsErrors[403], 403> | JsonResponse<SetAppGroupsErrors[404], 404> | JsonResponse<SetAppGroupsErrors[409], 409> | JsonResponse<SetAppGroupsErrors[415], 415> | JsonResponse<SetAppGroupsErrors[422], 422> | JsonResponse<Extract<SetAppGroupsResponses | SetAppGroupsErrors, {
+    default: unknown;
+}>['default'], Exclude<SuccessStatusCode | RedirectStatusCode | ClientErrorStatusCode | ServerErrorStatusCode, 200 | 204 | 205 | 304 | 400 | 401 | 403 | 404 | 409 | 415 | 422>> | OmittedStatus | UncheckedResponse;
+
+/**
+ * Handles `PUT /apps/{appId}/groups`.
+ */
+export type SetAppGroupsHandler<E extends Env = BlankEnv> = (c: Context<E, '/apps/:appId/groups', SetAppGroupsInput>) => SetAppGroupsResult | Promise<SetAppGroupsResult>;
+
 /**
  * One handler per operation of the API description, keyed by operation id.
  */
 export type RouteHandlers<E extends Env = BlankEnv> = {
+    addGroupMember: AddGroupMemberHandler<E>;
     checkForUpdate: CheckForUpdateHandler<E>;
     createAutomationCredential: CreateAutomationCredentialHandler<E>;
     createDeviceEnrollment: CreateDeviceEnrollmentHandler<E>;
+    createGroup: CreateGroupHandler<E>;
     createInstallationGrant: CreateInstallationGrantHandler<E>;
     createProvisioningProfiles: CreateProvisioningProfilesHandler<E>;
     createUpdateGrant: CreateUpdateGrantHandler<E>;
     createUpload: CreateUploadHandler<E>;
     createWebhookEndpoint: CreateWebhookEndpointHandler<E>;
     deleteClient: DeleteClientHandler<E>;
+    deleteGroup: DeleteGroupHandler<E>;
     deleteMyImage: DeleteMyImageHandler<E>;
     deleteMyInstallation: DeleteMyInstallationHandler<E>;
     deletePushSubscription: DeletePushSubscriptionHandler<E>;
@@ -2025,6 +2299,7 @@ export type RouteHandlers<E extends Env = BlankEnv> = {
     getAppProvisioning: GetAppProvisioningHandler<E>;
     getArtifact: GetArtifactHandler<E>;
     getDeviceEnrollmentProfile: GetDeviceEnrollmentProfileHandler<E>;
+    getGroup: GetGroupHandler<E>;
     getHealth: GetHealthHandler<E>;
     getMe: GetMeHandler<E>;
     getMemberImage: GetMemberImageHandler<E>;
@@ -2035,6 +2310,8 @@ export type RouteHandlers<E extends Env = BlankEnv> = {
     listApps: ListAppsHandler<E>;
     listAutomationCredentials: ListAutomationCredentialsHandler<E>;
     listDevices: ListDevicesHandler<E>;
+    listGroupMembers: ListGroupMembersHandler<E>;
+    listGroups: ListGroupsHandler<E>;
     listMembers: ListMembersHandler<E>;
     listMyDevices: ListMyDevicesHandler<E>;
     listMyInstallations: ListMyInstallationsHandler<E>;
@@ -2048,6 +2325,7 @@ export type RouteHandlers<E extends Env = BlankEnv> = {
     putMember: PutMemberHandler<E>;
     putPushSubscription: PutPushSubscriptionHandler<E>;
     recordDevice: RecordDeviceHandler<E>;
+    removeGroupMember: RemoveGroupMemberHandler<E>;
     removeMember: RemoveMemberHandler<E>;
     removeMyDevice: RemoveMyDeviceHandler<E>;
     reportLaunch: ReportLaunchHandler<E>;
@@ -2057,8 +2335,10 @@ export type RouteHandlers<E extends Env = BlankEnv> = {
     revokeFoundUpdateCredential: RevokeFoundUpdateCredentialHandler<E>;
     revokeUpdateCredential: RevokeUpdateCredentialHandler<E>;
     rotateWebhookSecret: RotateWebhookSecretHandler<E>;
+    setAppGroups: SetAppGroupsHandler<E>;
     setCurrentArtifact: SetCurrentArtifactHandler<E>;
     testWebhookEndpoint: TestWebhookEndpointHandler<E>;
+    updateGroup: UpdateGroupHandler<E>;
     updateMe: UpdateMeHandler<E>;
     updateMember: UpdateMemberHandler<E>;
     updateMyDevice: UpdateMyDeviceHandler<E>;
@@ -2093,6 +2373,12 @@ export const operations = {
         id: 'setCurrentArtifact',
         method: 'PUT',
         path: '/apps/{appId}/current',
+        security: [{ session: ['administrator'] }, { bearer: ['administrator'] }]
+    },
+    setAppGroups: {
+        id: 'setAppGroups',
+        method: 'PUT',
+        path: '/apps/{appId}/groups',
         security: [{ session: ['administrator'] }, { bearer: ['administrator'] }]
     },
     listAppInstallations: {
@@ -2219,6 +2505,54 @@ export const operations = {
         id: 'retryDeviceRegistration',
         method: 'POST',
         path: '/devices/{deviceId}/registration-retry',
+        security: [{ session: ['administrator'] }, { bearer: ['administrator'] }]
+    },
+    listGroups: {
+        id: 'listGroups',
+        method: 'GET',
+        path: '/groups',
+        security: [{ session: ['administrator'] }, { bearer: ['administrator'] }]
+    },
+    createGroup: {
+        id: 'createGroup',
+        method: 'POST',
+        path: '/groups',
+        security: [{ session: ['administrator'] }, { bearer: ['administrator'] }]
+    },
+    deleteGroup: {
+        id: 'deleteGroup',
+        method: 'DELETE',
+        path: '/groups/{groupId}',
+        security: [{ session: ['administrator'] }, { bearer: ['administrator'] }]
+    },
+    getGroup: {
+        id: 'getGroup',
+        method: 'GET',
+        path: '/groups/{groupId}',
+        security: [{ session: ['administrator'] }, { bearer: ['administrator'] }]
+    },
+    updateGroup: {
+        id: 'updateGroup',
+        method: 'PATCH',
+        path: '/groups/{groupId}',
+        security: [{ session: ['administrator'] }, { bearer: ['administrator'] }]
+    },
+    listGroupMembers: {
+        id: 'listGroupMembers',
+        method: 'GET',
+        path: '/groups/{groupId}/members',
+        security: [{ session: ['administrator'] }, { bearer: ['administrator'] }]
+    },
+    removeGroupMember: {
+        id: 'removeGroupMember',
+        method: 'DELETE',
+        path: '/groups/{groupId}/members/{email}',
+        security: [{ session: ['administrator'] }, { bearer: ['administrator'] }]
+    },
+    addGroupMember: {
+        id: 'addGroupMember',
+        method: 'PUT',
+        path: '/groups/{groupId}/members/{email}',
         security: [{ session: ['administrator'] }, { bearer: ['administrator'] }]
     },
     getHealth: {
@@ -2487,7 +2821,7 @@ export type RouteOptions<E extends Env = BlankEnv> = {
  * The routes `createRoutes()` registers, as Hono's route schema: what a Hono RPC client
  * sends to each, and the documented responses it can receive.
  */
-export type Routes = ToSchema<'get', '/apps', ListAppsInput, DocumentedResponse<ListAppsResult>> & ToSchema<'get', '/apps/:appId', GetAppInput, DocumentedResponse<GetAppResult>> & ToSchema<'get', '/apps/:appId/artwork', GetAppArtworkInput, DocumentedResponse<GetAppArtworkResult>> & ToSchema<'put', '/apps/:appId/current', SetCurrentArtifactInput, DocumentedResponse<SetCurrentArtifactResult>> & ToSchema<'get', '/apps/:appId/installations', ListAppInstallationsInput, DocumentedResponse<ListAppInstallationsResult>> & ToSchema<'get', '/apps/:appId/provisioning', GetAppProvisioningInput, DocumentedResponse<GetAppProvisioningResult>> & ToSchema<'get', '/apps/:appId/releases', ListReleasesInput, DocumentedResponse<ListReleasesResult>> & ToSchema<'get', '/artifacts/:artifactId', GetArtifactInput, DocumentedResponse<GetArtifactResult>> & ToSchema<'post', '/artifacts/:artifactId/installation-grants', CreateInstallationGrantInput, DocumentedResponse<CreateInstallationGrantResult>> & ToSchema<'get', '/artifacts/:artifactId/ipa', DownloadArtifactIpaInput, DocumentedResponse<DownloadArtifactIpaResult>> & ToSchema<'post', '/artifacts/:artifactId/provisioning-profiles', CreateProvisioningProfilesInput, DocumentedResponse<CreateProvisioningProfilesResult>> & ToSchema<'post', '/artifacts/:artifactId/withdrawal', WithdrawArtifactInput, DocumentedResponse<WithdrawArtifactResult>> & ToSchema<'get', '/automation-credentials', ListAutomationCredentialsInput, DocumentedResponse<ListAutomationCredentialsResult>> & ToSchema<'post', '/automation-credentials', CreateAutomationCredentialInput, DocumentedResponse<CreateAutomationCredentialResult>> & ToSchema<'delete', '/automation-credentials/:credentialId', RevokeAutomationCredentialInput, DocumentedResponse<RevokeAutomationCredentialResult>> & ToSchema<'delete', '/clients/:clientInstallationId', DeleteClientInput, DocumentedResponse<DeleteClientResult>> & ToSchema<'delete', '/clients/:clientInstallationId/push-subscription', DeletePushSubscriptionInput, DocumentedResponse<DeletePushSubscriptionResult>> & ToSchema<'put', '/clients/:clientInstallationId/push-subscription', PutPushSubscriptionInput, DocumentedResponse<PutPushSubscriptionResult>> & ToSchema<'delete', '/clients/:clientInstallationId/update-credential', RevokeUpdateCredentialInput, DocumentedResponse<RevokeUpdateCredentialResult>> & ToSchema<'put', '/clients/:clientInstallationId/update-credential', IssueUpdateCredentialInput, DocumentedResponse<IssueUpdateCredentialResult>> & ToSchema<'get', '/devices', ListDevicesInput, DocumentedResponse<ListDevicesResult>> & ToSchema<'post', '/devices', RecordDeviceInput, DocumentedResponse<RecordDeviceResult>> & ToSchema<'post', '/devices/:deviceId/registration-retry', RetryDeviceRegistrationInput, DocumentedResponse<RetryDeviceRegistrationResult>> & ToSchema<'get', '/health', BlankInput, DocumentedResponse<GetHealthResult>> & ToSchema<'get', '/me', BlankInput, DocumentedResponse<GetMeResult>> & ToSchema<'patch', '/me', UpdateMeInput, DocumentedResponse<UpdateMeResult>> & ToSchema<'post', '/me/device-enrollments', CreateDeviceEnrollmentInput, DocumentedResponse<CreateDeviceEnrollmentResult>> & ToSchema<'get', '/me/device-enrollments/:enrollmentId/profile', GetDeviceEnrollmentProfileInput, DocumentedResponse<GetDeviceEnrollmentProfileResult>> & ToSchema<'get', '/me/devices', BlankInput, DocumentedResponse<ListMyDevicesResult>> & ToSchema<'delete', '/me/devices/:deviceId', RemoveMyDeviceInput, DocumentedResponse<RemoveMyDeviceResult>> & ToSchema<'patch', '/me/devices/:deviceId', UpdateMyDeviceInput, DocumentedResponse<UpdateMyDeviceResult>> & ToSchema<'delete', '/me/image', BlankInput, DocumentedResponse<DeleteMyImageResult>> & ToSchema<'get', '/me/installations', ListMyInstallationsInput, DocumentedResponse<ListMyInstallationsResult>> & ToSchema<'delete', '/me/installations/:installationId', DeleteMyInstallationInput, DocumentedResponse<DeleteMyInstallationResult>> & ToSchema<'get', '/members', ListMembersInput, DocumentedResponse<ListMembersResult>> & ToSchema<'delete', '/members/:email', RemoveMemberInput, DocumentedResponse<RemoveMemberResult>> & ToSchema<'patch', '/members/:email', UpdateMemberInput, DocumentedResponse<UpdateMemberResult>> & ToSchema<'put', '/members/:email', PutMemberInput, DocumentedResponse<PutMemberResult>> & ToSchema<'get', '/members/:memberId/image', GetMemberImageInput, DocumentedResponse<GetMemberImageResult>> & ToSchema<'get', '/notifications/failures', ListNotificationFailuresInput, DocumentedResponse<ListNotificationFailuresResult>> & ToSchema<'get', '/provisioning/pending', BlankInput, DocumentedResponse<ListPendingReprovisionsResult>> & ToSchema<'post', '/publishing/preflight', PreflightPublicationInput, DocumentedResponse<PreflightPublicationResult>> & ToSchema<'get', '/server', BlankInput, DocumentedResponse<GetServerResult>> & ToSchema<'post', '/update-credentials/revocation', RevokeFoundUpdateCredentialInput, DocumentedResponse<RevokeFoundUpdateCredentialResult>> & ToSchema<'post', '/updates/v1/check', CheckForUpdateInput, DocumentedResponse<CheckForUpdateResult>> & ToSchema<'post', '/updates/v1/grants', CreateUpdateGrantInput, DocumentedResponse<CreateUpdateGrantResult>> & ToSchema<'post', '/updates/v1/launch-reports', ReportLaunchInput, DocumentedResponse<ReportLaunchResult>> & ToSchema<'post', '/uploads', CreateUploadInput, DocumentedResponse<CreateUploadResult>> & ToSchema<'delete', '/uploads/:uploadId', DeleteUploadInput, DocumentedResponse<DeleteUploadResult>> & ToSchema<'get', '/uploads/:uploadId', GetUploadInput, DocumentedResponse<GetUploadResult>> & ToSchema<'post', '/uploads/:uploadId/publication', PublishUploadInput, DocumentedResponse<PublishUploadResult>> & ToSchema<'post', '/uploads/:uploadId/reprovisioning', ReprovisionArtifactInput, DocumentedResponse<ReprovisionArtifactResult>> & ToSchema<'get', '/webhooks', ListWebhookEndpointsInput, DocumentedResponse<ListWebhookEndpointsResult>> & ToSchema<'post', '/webhooks', CreateWebhookEndpointInput, DocumentedResponse<CreateWebhookEndpointResult>> & ToSchema<'get', '/webhooks/failures', ListWebhookFailuresInput, DocumentedResponse<ListWebhookFailuresResult>> & ToSchema<'delete', '/webhooks/:webhookId', DeleteWebhookEndpointInput, DocumentedResponse<DeleteWebhookEndpointResult>> & ToSchema<'patch', '/webhooks/:webhookId', UpdateWebhookEndpointInput, DocumentedResponse<UpdateWebhookEndpointResult>> & ToSchema<'post', '/webhooks/:webhookId/secret', RotateWebhookSecretInput, DocumentedResponse<RotateWebhookSecretResult>> & ToSchema<'post', '/webhooks/:webhookId/test', TestWebhookEndpointInput, DocumentedResponse<TestWebhookEndpointResult>>;
+export type Routes = ToSchema<'get', '/apps', ListAppsInput, DocumentedResponse<ListAppsResult>> & ToSchema<'get', '/apps/:appId', GetAppInput, DocumentedResponse<GetAppResult>> & ToSchema<'get', '/apps/:appId/artwork', GetAppArtworkInput, DocumentedResponse<GetAppArtworkResult>> & ToSchema<'put', '/apps/:appId/current', SetCurrentArtifactInput, DocumentedResponse<SetCurrentArtifactResult>> & ToSchema<'put', '/apps/:appId/groups', SetAppGroupsInput, DocumentedResponse<SetAppGroupsResult>> & ToSchema<'get', '/apps/:appId/installations', ListAppInstallationsInput, DocumentedResponse<ListAppInstallationsResult>> & ToSchema<'get', '/apps/:appId/provisioning', GetAppProvisioningInput, DocumentedResponse<GetAppProvisioningResult>> & ToSchema<'get', '/apps/:appId/releases', ListReleasesInput, DocumentedResponse<ListReleasesResult>> & ToSchema<'get', '/artifacts/:artifactId', GetArtifactInput, DocumentedResponse<GetArtifactResult>> & ToSchema<'post', '/artifacts/:artifactId/installation-grants', CreateInstallationGrantInput, DocumentedResponse<CreateInstallationGrantResult>> & ToSchema<'get', '/artifacts/:artifactId/ipa', DownloadArtifactIpaInput, DocumentedResponse<DownloadArtifactIpaResult>> & ToSchema<'post', '/artifacts/:artifactId/provisioning-profiles', CreateProvisioningProfilesInput, DocumentedResponse<CreateProvisioningProfilesResult>> & ToSchema<'post', '/artifacts/:artifactId/withdrawal', WithdrawArtifactInput, DocumentedResponse<WithdrawArtifactResult>> & ToSchema<'get', '/automation-credentials', ListAutomationCredentialsInput, DocumentedResponse<ListAutomationCredentialsResult>> & ToSchema<'post', '/automation-credentials', CreateAutomationCredentialInput, DocumentedResponse<CreateAutomationCredentialResult>> & ToSchema<'delete', '/automation-credentials/:credentialId', RevokeAutomationCredentialInput, DocumentedResponse<RevokeAutomationCredentialResult>> & ToSchema<'delete', '/clients/:clientInstallationId', DeleteClientInput, DocumentedResponse<DeleteClientResult>> & ToSchema<'delete', '/clients/:clientInstallationId/push-subscription', DeletePushSubscriptionInput, DocumentedResponse<DeletePushSubscriptionResult>> & ToSchema<'put', '/clients/:clientInstallationId/push-subscription', PutPushSubscriptionInput, DocumentedResponse<PutPushSubscriptionResult>> & ToSchema<'delete', '/clients/:clientInstallationId/update-credential', RevokeUpdateCredentialInput, DocumentedResponse<RevokeUpdateCredentialResult>> & ToSchema<'put', '/clients/:clientInstallationId/update-credential', IssueUpdateCredentialInput, DocumentedResponse<IssueUpdateCredentialResult>> & ToSchema<'get', '/devices', ListDevicesInput, DocumentedResponse<ListDevicesResult>> & ToSchema<'post', '/devices', RecordDeviceInput, DocumentedResponse<RecordDeviceResult>> & ToSchema<'post', '/devices/:deviceId/registration-retry', RetryDeviceRegistrationInput, DocumentedResponse<RetryDeviceRegistrationResult>> & ToSchema<'get', '/groups', ListGroupsInput, DocumentedResponse<ListGroupsResult>> & ToSchema<'post', '/groups', CreateGroupInput, DocumentedResponse<CreateGroupResult>> & ToSchema<'delete', '/groups/:groupId', DeleteGroupInput, DocumentedResponse<DeleteGroupResult>> & ToSchema<'get', '/groups/:groupId', GetGroupInput, DocumentedResponse<GetGroupResult>> & ToSchema<'patch', '/groups/:groupId', UpdateGroupInput, DocumentedResponse<UpdateGroupResult>> & ToSchema<'get', '/groups/:groupId/members', ListGroupMembersInput, DocumentedResponse<ListGroupMembersResult>> & ToSchema<'delete', '/groups/:groupId/members/:email', RemoveGroupMemberInput, DocumentedResponse<RemoveGroupMemberResult>> & ToSchema<'put', '/groups/:groupId/members/:email', AddGroupMemberInput, DocumentedResponse<AddGroupMemberResult>> & ToSchema<'get', '/health', BlankInput, DocumentedResponse<GetHealthResult>> & ToSchema<'get', '/me', BlankInput, DocumentedResponse<GetMeResult>> & ToSchema<'patch', '/me', UpdateMeInput, DocumentedResponse<UpdateMeResult>> & ToSchema<'post', '/me/device-enrollments', CreateDeviceEnrollmentInput, DocumentedResponse<CreateDeviceEnrollmentResult>> & ToSchema<'get', '/me/device-enrollments/:enrollmentId/profile', GetDeviceEnrollmentProfileInput, DocumentedResponse<GetDeviceEnrollmentProfileResult>> & ToSchema<'get', '/me/devices', BlankInput, DocumentedResponse<ListMyDevicesResult>> & ToSchema<'delete', '/me/devices/:deviceId', RemoveMyDeviceInput, DocumentedResponse<RemoveMyDeviceResult>> & ToSchema<'patch', '/me/devices/:deviceId', UpdateMyDeviceInput, DocumentedResponse<UpdateMyDeviceResult>> & ToSchema<'delete', '/me/image', BlankInput, DocumentedResponse<DeleteMyImageResult>> & ToSchema<'get', '/me/installations', ListMyInstallationsInput, DocumentedResponse<ListMyInstallationsResult>> & ToSchema<'delete', '/me/installations/:installationId', DeleteMyInstallationInput, DocumentedResponse<DeleteMyInstallationResult>> & ToSchema<'get', '/members', ListMembersInput, DocumentedResponse<ListMembersResult>> & ToSchema<'delete', '/members/:email', RemoveMemberInput, DocumentedResponse<RemoveMemberResult>> & ToSchema<'patch', '/members/:email', UpdateMemberInput, DocumentedResponse<UpdateMemberResult>> & ToSchema<'put', '/members/:email', PutMemberInput, DocumentedResponse<PutMemberResult>> & ToSchema<'get', '/members/:memberId/image', GetMemberImageInput, DocumentedResponse<GetMemberImageResult>> & ToSchema<'get', '/notifications/failures', ListNotificationFailuresInput, DocumentedResponse<ListNotificationFailuresResult>> & ToSchema<'get', '/provisioning/pending', BlankInput, DocumentedResponse<ListPendingReprovisionsResult>> & ToSchema<'post', '/publishing/preflight', PreflightPublicationInput, DocumentedResponse<PreflightPublicationResult>> & ToSchema<'get', '/server', BlankInput, DocumentedResponse<GetServerResult>> & ToSchema<'post', '/update-credentials/revocation', RevokeFoundUpdateCredentialInput, DocumentedResponse<RevokeFoundUpdateCredentialResult>> & ToSchema<'post', '/updates/v1/check', CheckForUpdateInput, DocumentedResponse<CheckForUpdateResult>> & ToSchema<'post', '/updates/v1/grants', CreateUpdateGrantInput, DocumentedResponse<CreateUpdateGrantResult>> & ToSchema<'post', '/updates/v1/launch-reports', ReportLaunchInput, DocumentedResponse<ReportLaunchResult>> & ToSchema<'post', '/uploads', CreateUploadInput, DocumentedResponse<CreateUploadResult>> & ToSchema<'delete', '/uploads/:uploadId', DeleteUploadInput, DocumentedResponse<DeleteUploadResult>> & ToSchema<'get', '/uploads/:uploadId', GetUploadInput, DocumentedResponse<GetUploadResult>> & ToSchema<'post', '/uploads/:uploadId/publication', PublishUploadInput, DocumentedResponse<PublishUploadResult>> & ToSchema<'post', '/uploads/:uploadId/reprovisioning', ReprovisionArtifactInput, DocumentedResponse<ReprovisionArtifactResult>> & ToSchema<'get', '/webhooks', ListWebhookEndpointsInput, DocumentedResponse<ListWebhookEndpointsResult>> & ToSchema<'post', '/webhooks', CreateWebhookEndpointInput, DocumentedResponse<CreateWebhookEndpointResult>> & ToSchema<'get', '/webhooks/failures', ListWebhookFailuresInput, DocumentedResponse<ListWebhookFailuresResult>> & ToSchema<'delete', '/webhooks/:webhookId', DeleteWebhookEndpointInput, DocumentedResponse<DeleteWebhookEndpointResult>> & ToSchema<'patch', '/webhooks/:webhookId', UpdateWebhookEndpointInput, DocumentedResponse<UpdateWebhookEndpointResult>> & ToSchema<'post', '/webhooks/:webhookId/secret', RotateWebhookSecretInput, DocumentedResponse<RotateWebhookSecretResult>> & ToSchema<'post', '/webhooks/:webhookId/test', TestWebhookEndpointInput, DocumentedResponse<TestWebhookEndpointResult>>;
 
 /**
  * Builds a Hono app that serves every operation of the API description with `handlers`.
@@ -2619,6 +2953,63 @@ export function createRoutes<E extends Env = BlankEnv>(handlers: RouteHandlers<E
                 schema: zProblem
             },
             410: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            415: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            422: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            default: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            }
+        } }));
+    app.put('/apps/:appId/groups', every(...middleware(operations.setAppGroups)), sValidator('param', setAppGroupsPath, rejectInvalid), requestBody(['application/json'], true, sValidator('json', zSetAppGroupsBody, rejectInvalid)), respond(handlers.setAppGroups, { mediaTypes: {
+            200: null,
+            400: 'application/problem+json',
+            401: 'application/problem+json',
+            403: 'application/problem+json',
+            404: 'application/problem+json',
+            409: 'application/problem+json',
+            415: 'application/problem+json',
+            422: 'application/problem+json',
+            default: 'application/problem+json'
+        }, rules: {
+            200: {
+                mediaTypes: ['application/json'],
+                headers: [],
+                schema: zApp
+            },
+            400: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zValidationProblem
+            },
+            401: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            403: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            404: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            409: {
                 mediaTypes: ['application/problem+json'],
                 headers: [],
                 schema: zProblem
@@ -3302,6 +3693,348 @@ export function createRoutes<E extends Env = BlankEnv>(handlers: RouteHandlers<E
                 schema: zProblem
             },
             409: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            default: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            }
+        } }));
+    app.get('/groups', every(...middleware(operations.listGroups)), sValidator('query', listGroupsQuery, rejectInvalid), respond(handlers.listGroups, { mediaTypes: {
+            200: null,
+            400: 'application/problem+json',
+            401: 'application/problem+json',
+            403: 'application/problem+json',
+            default: 'application/problem+json'
+        }, rules: {
+            200: {
+                mediaTypes: ['application/json'],
+                headers: [],
+                schema: zGroupPage
+            },
+            400: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zValidationProblem
+            },
+            401: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            403: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            default: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            }
+        } }));
+    app.post('/groups', every(...middleware(operations.createGroup)), requestBody(['application/json'], true, sValidator('json', zCreateGroupBody, rejectInvalid)), respond(handlers.createGroup, { mediaTypes: {
+            201: null,
+            400: 'application/problem+json',
+            401: 'application/problem+json',
+            403: 'application/problem+json',
+            409: 'application/problem+json',
+            415: 'application/problem+json',
+            422: 'application/problem+json',
+            default: 'application/problem+json'
+        }, rules: {
+            201: {
+                mediaTypes: ['application/json'],
+                headers: [],
+                schema: zGroup
+            },
+            400: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zValidationProblem
+            },
+            401: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            403: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            409: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            415: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            422: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            default: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            }
+        } }));
+    app.delete('/groups/:groupId', every(...middleware(operations.deleteGroup)), sValidator('param', deleteGroupPath, rejectInvalid), respond(handlers.deleteGroup, { mediaTypes: {
+            200: null,
+            401: 'application/problem+json',
+            403: 'application/problem+json',
+            404: 'application/problem+json',
+            409: 'application/problem+json',
+            default: 'application/problem+json'
+        }, rules: {
+            200: {
+                mediaTypes: ['application/json'],
+                headers: [],
+                schema: zGroupDeletionReceipt
+            },
+            401: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            403: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            404: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            409: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            default: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            }
+        } }));
+    app.get('/groups/:groupId', every(...middleware(operations.getGroup)), sValidator('param', getGroupPath, rejectInvalid), respond(handlers.getGroup, { mediaTypes: {
+            200: null,
+            401: 'application/problem+json',
+            403: 'application/problem+json',
+            404: 'application/problem+json',
+            default: 'application/problem+json'
+        }, rules: {
+            200: {
+                mediaTypes: ['application/json'],
+                headers: [],
+                schema: zGroupDetails
+            },
+            401: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            403: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            404: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            default: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            }
+        } }));
+    app.patch('/groups/:groupId', every(...middleware(operations.updateGroup)), sValidator('param', updateGroupPath, rejectInvalid), requestBody(['application/merge-patch+json'], true, sValidator('json', zUpdateGroupBody, rejectInvalid)), respond(handlers.updateGroup, { mediaTypes: {
+            200: null,
+            400: 'application/problem+json',
+            401: 'application/problem+json',
+            403: 'application/problem+json',
+            404: 'application/problem+json',
+            409: 'application/problem+json',
+            415: 'application/problem+json',
+            422: 'application/problem+json',
+            default: 'application/problem+json'
+        }, rules: {
+            200: {
+                mediaTypes: ['application/json'],
+                headers: [],
+                schema: zGroup
+            },
+            400: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zValidationProblem
+            },
+            401: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            403: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            404: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            409: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            415: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            422: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            default: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            }
+        } }));
+    app.get('/groups/:groupId/members', every(...middleware(operations.listGroupMembers)), sValidator('param', listGroupMembersPath, rejectInvalid), sValidator('query', listGroupMembersQuery, rejectInvalid), respond(handlers.listGroupMembers, { mediaTypes: {
+            200: null,
+            400: 'application/problem+json',
+            401: 'application/problem+json',
+            403: 'application/problem+json',
+            404: 'application/problem+json',
+            default: 'application/problem+json'
+        }, rules: {
+            200: {
+                mediaTypes: ['application/json'],
+                headers: [],
+                schema: zMemberPage
+            },
+            400: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zValidationProblem
+            },
+            401: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            403: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            404: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            default: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            }
+        } }));
+    app.delete('/groups/:groupId/members/:email', every(...middleware(operations.removeGroupMember)), sValidator('param', removeGroupMemberPath, rejectInvalid), respond(handlers.removeGroupMember, { mediaTypes: {
+            200: null,
+            401: 'application/problem+json',
+            403: 'application/problem+json',
+            404: 'application/problem+json',
+            409: 'application/problem+json',
+            422: 'application/problem+json',
+            default: 'application/problem+json'
+        }, rules: {
+            200: {
+                mediaTypes: ['application/json'],
+                headers: [],
+                schema: zMember
+            },
+            401: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            403: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            404: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            409: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            422: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            default: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            }
+        } }));
+    app.put('/groups/:groupId/members/:email', every(...middleware(operations.addGroupMember)), sValidator('param', addGroupMemberPath, rejectInvalid), respond(handlers.addGroupMember, { mediaTypes: {
+            200: null,
+            401: 'application/problem+json',
+            403: 'application/problem+json',
+            404: 'application/problem+json',
+            409: 'application/problem+json',
+            422: 'application/problem+json',
+            default: 'application/problem+json'
+        }, rules: {
+            200: {
+                mediaTypes: ['application/json'],
+                headers: [],
+                schema: zMember
+            },
+            401: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            403: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            404: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            409: {
+                mediaTypes: ['application/problem+json'],
+                headers: [],
+                schema: zProblem
+            },
+            422: {
                 mediaTypes: ['application/problem+json'],
                 headers: [],
                 schema: zProblem

@@ -132,9 +132,8 @@ describe("runMaintenance", () => {
 
     it("keeps the app's artwork when it deletes the IPA it was published with", async () => {
         const context = await testContext({ uploadPartBytes: 4096 });
-        const publisher = asPublisher(
-            await seedMember(context, "admin@example.com", "administrator"),
-        );
+        const admin = await seedMember(context, "admin@example.com", "administrator");
+        const publisher = asPublisher(admin);
         const uploadId = await stageIpa(context, publisher, buildFixtureIpa(boxie));
         const png = fixturePng();
         await putUploadArtwork(context, publisher, uploadId, {
@@ -149,7 +148,7 @@ describe("runMaintenance", () => {
         await reprovisionFixture(context, publisher, published.artifact.id, resigned);
         expect(await runMaintenance(context)).toMatchObject({ discardedUploads: 1 });
         expect(context.storage.objects.has(`artifacts/${uploadId}.ipa`)).toBe(false);
-        const artwork = await readAppArtwork(context, published.app.id);
+        const artwork = await readAppArtwork(context, admin, published.app.id);
         expect(artwork.body).not.toBeNull();
     });
 });

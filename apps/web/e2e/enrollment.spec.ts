@@ -87,7 +87,7 @@ test.describe("on an iPhone with iOS 27", () => {
         page,
         baseURL,
     }, testInfo) => {
-        await joinAsNewMember(page, baseURL!, testInfo, "kai@example.test", "Kai Skips");
+        await joinAsNewMember(page, baseURL!, testInfo, "kian@example.test", "Kian Skips");
         await expect(page.getByRole("button", { name: "Enroll this iPhone" })).toBeVisible();
         await expect(page.getByRole("button", { name: "Install pkg" })).toHaveCount(0);
 

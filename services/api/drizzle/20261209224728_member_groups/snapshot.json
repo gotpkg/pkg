@@ -1,11 +1,23 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "f39cb953-5ef7-4177-9061-afa708f7af72",
+  "id": "595ece86-86bb-46e5-ad7c-0bca965de496",
   "prevIds": [
     "7286db21-aa90-42e4-90d9-3456fcb92c17"
   ],
   "ddl": [
+    {
+      "name": "app_groups",
+      "entityType": "tables"
+    },
+    {
+      "name": "group_members",
+      "entityType": "tables"
+    },
+    {
+      "name": "groups",
+      "entityType": "tables"
+    },
     {
       "name": "account",
       "entityType": "tables"
@@ -131,24 +143,114 @@
       "entityType": "tables"
     },
     {
-      "name": "apple_devices",
-      "entityType": "tables"
+      "table": "app_groups",
+      "name": "app_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
     },
     {
-      "name": "device_enrollments",
-      "entityType": "tables"
+      "table": "app_groups",
+      "name": "group_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
     },
     {
-      "name": "devices",
-      "entityType": "tables"
+      "table": "group_members",
+      "name": "group_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
     },
     {
-      "name": "webhook_deliveries",
-      "entityType": "tables"
+      "table": "group_members",
+      "name": "email",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
     },
     {
-      "name": "webhook_endpoints",
-      "entityType": "tables"
+      "table": "group_members",
+      "name": "added_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "groups",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "groups",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "groups",
+      "name": "name_key",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "groups",
+      "name": "description",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "groups",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "groups",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
     },
     {
       "table": "account",
@@ -1992,26 +2094,6 @@
     },
     {
       "table": "artifacts",
-      "name": "extensions",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "artifacts",
-      "name": "signing_certificates",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "artifacts",
       "name": "notes",
       "type": "text",
       "notNull": true,
@@ -2053,16 +2135,6 @@
     {
       "table": "artifacts",
       "name": "withdrawn_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "artifacts",
-      "name": "reprovisioned_at",
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
@@ -2365,36 +2437,6 @@
       "name": "member_id",
       "type": "text",
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "grants",
-      "name": "storage_key",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "grants",
-      "name": "sha256",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "grants",
-      "name": "size",
-      "type": "integer",
-      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -2972,16 +3014,6 @@
     },
     {
       "table": "allow_list",
-      "name": "device_enrollment_skipped",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "false",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "allow_list",
       "name": "added_at",
       "type": "integer",
       "notNull": true,
@@ -3291,524 +3323,32 @@
       "entityType": "columns"
     },
     {
-      "table": "apple_devices",
-      "name": "udid",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
+      "table": "app_groups",
+      "name": "app_groups_group_idx",
+      "columns": [
+        {
+          "value": "group_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
     },
     {
-      "table": "apple_devices",
-      "name": "state",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "apple_devices",
-      "name": "apple_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "apple_devices",
-      "name": "detail",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "apple_devices",
-      "name": "attempts",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "apple_devices",
-      "name": "next_attempt_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "apple_devices",
-      "name": "lease_owner",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "apple_devices",
-      "name": "lease_until",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "apple_devices",
-      "name": "enabled_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "apple_devices",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "device_enrollments",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "device_enrollments",
-      "name": "member_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "device_enrollments",
-      "name": "challenge_hash",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "device_enrollments",
-      "name": "return_to",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "device_enrollments",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "device_enrollments",
-      "name": "expires_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "device_enrollments",
-      "name": "completed_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "device_enrollments",
-      "name": "device_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "devices",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "devices",
-      "name": "member_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "devices",
-      "name": "udid",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "devices",
-      "name": "label",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "devices",
-      "name": "name",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "devices",
-      "name": "model",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "devices",
-      "name": "os_build",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "devices",
-      "name": "enrolled_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "devices",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "devices",
-      "name": "removed_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "devices",
-      "name": "pkg_ready_emailed_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "endpoint_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "dedupe_key",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "event",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "data",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "state",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "attempts",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "next_attempt_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "lease_owner",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "lease_until",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "last_status",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "last_error",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_endpoints",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_endpoints",
-      "name": "url",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_endpoints",
-      "name": "events",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_endpoints",
-      "name": "description",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_endpoints",
-      "name": "enabled",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_endpoints",
-      "name": "secret_ciphertext",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_endpoints",
-      "name": "secret_prefix",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_endpoints",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "webhook_endpoints",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
+      "table": "group_members",
+      "name": "group_members_email_idx",
+      "columns": [
+        {
+          "value": "email",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
     },
     {
       "table": "account",
@@ -4355,154 +3895,49 @@
       "entityType": "indexes"
     },
     {
-      "table": "apple_devices",
-      "name": "apple_devices_due_idx",
+      "table": "app_groups",
+      "name": "fk_app_groups_app_id_apps_id_fk",
       "columns": [
-        {
-          "value": "state",
-          "isExpression": false
-        },
-        {
-          "value": "next_attempt_at",
-          "isExpression": false
-        }
+        "app_id"
       ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
+      "tableTo": "apps",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
     },
     {
-      "table": "device_enrollments",
-      "name": "device_enrollments_member_idx",
+      "table": "group_members",
+      "name": "fk_group_members_group_id_groups_id_fk",
       "columns": [
-        {
-          "value": "member_id",
-          "isExpression": false
-        }
+        "group_id"
       ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
+      "tableTo": "groups",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
     },
     {
-      "table": "device_enrollments",
-      "name": "device_enrollments_expires_idx",
+      "table": "group_members",
+      "name": "fk_group_members_email_allow_list_email_fk",
       "columns": [
-        {
-          "value": "expires_at",
-          "isExpression": false
-        }
+        "email"
       ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "devices",
-      "name": "devices_active_udid_unique",
-      "columns": [
-        {
-          "value": "udid",
-          "isExpression": false
-        }
+      "tableTo": "allow_list",
+      "columnsTo": [
+        "email"
       ],
-      "isUnique": true,
-      "where": "\"devices\".\"removed_at\" is null",
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "devices",
-      "name": "devices_member_idx",
-      "columns": [
-        {
-          "value": "member_id",
-          "isExpression": false
-        },
-        {
-          "value": "removed_at",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "devices",
-      "name": "devices_enrolled_idx",
-      "columns": [
-        {
-          "value": "enrolled_at",
-          "isExpression": false
-        },
-        {
-          "value": "id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "webhook_deliveries_due_idx",
-      "columns": [
-        {
-          "value": "state",
-          "isExpression": false
-        },
-        {
-          "value": "next_attempt_at",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "webhook_deliveries_updated_idx",
-      "columns": [
-        {
-          "value": "updated_at",
-          "isExpression": false
-        },
-        {
-          "value": "id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "webhook_endpoints",
-      "name": "webhook_endpoints_created_idx",
-      "columns": [
-        {
-          "value": "created_at",
-          "isExpression": false
-        },
-        {
-          "value": "id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
     },
     {
       "table": "account",
@@ -4970,49 +4405,24 @@
       "entityType": "fks"
     },
     {
-      "table": "device_enrollments",
-      "name": "fk_device_enrollments_member_id_user_id_fk",
+      "table": "app_groups",
+      "name": "app_groups_pk",
       "columns": [
-        "member_id"
+        "app_id",
+        "group_id"
       ],
-      "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
       "nameExplicit": false,
-      "entityType": "fks"
+      "entityType": "pks"
     },
     {
-      "table": "devices",
-      "name": "fk_devices_member_id_user_id_fk",
+      "table": "group_members",
+      "name": "group_members_pk",
       "columns": [
-        "member_id"
+        "group_id",
+        "email"
       ],
-      "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
       "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "fk_webhook_deliveries_endpoint_id_webhook_endpoints_id_fk",
-      "columns": [
-        "endpoint_id"
-      ],
-      "tableTo": "webhook_endpoints",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "entityType": "fks"
+      "entityType": "pks"
     },
     {
       "table": "upload_parts",
@@ -5040,6 +4450,15 @@
       "columns": [
         "member_id",
         "installation_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "groups",
+      "name": "groups_pk",
+      "columns": [
+        "id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -5288,51 +4707,6 @@
       "entityType": "pks"
     },
     {
-      "table": "apple_devices",
-      "name": "apple_devices_pk",
-      "columns": [
-        "udid"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "device_enrollments",
-      "name": "device_enrollments_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "devices",
-      "name": "devices_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "webhook_deliveries_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "webhook_endpoints",
-      "name": "webhook_endpoints_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "apps",
       "name": "apps_team_bundle_unique",
       "columns": [
@@ -5371,6 +4745,15 @@
         "environment"
       ],
       "nameExplicit": true,
+      "entityType": "uniques"
+    },
+    {
+      "table": "groups",
+      "name": "groups_name_key_unique",
+      "columns": [
+        "name_key"
+      ],
+      "nameExplicit": false,
       "entityType": "uniques"
     },
     {
@@ -5527,24 +4910,6 @@
       "entityType": "uniques"
     },
     {
-      "table": "device_enrollments",
-      "name": "device_enrollments_challenge_hash_unique",
-      "columns": [
-        "challenge_hash"
-      ],
-      "nameExplicit": false,
-      "entityType": "uniques"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "webhook_deliveries_dedupe_key_unique",
-      "columns": [
-        "dedupe_key"
-      ],
-      "nameExplicit": false,
-      "entityType": "uniques"
-    },
-    {
       "table": "artifacts",
       "name": "artifacts_signing_mode",
       "value": "\"signing_mode\" in ('development', 'ad-hoc')",
@@ -5584,24 +4949,6 @@
       "table": "allow_list",
       "name": "allow_list_joined_has_member",
       "value": "\"state\" = 'invited' or \"member_id\" is not null",
-      "entityType": "checks"
-    },
-    {
-      "table": "apple_devices",
-      "name": "apple_devices_state",
-      "value": "\"state\" in ('pending', 'processing', 'enabled', 'failed')",
-      "entityType": "checks"
-    },
-    {
-      "table": "device_enrollments",
-      "name": "device_enrollments_return_to",
-      "value": "\"return_to\" in ('home', 'settings')",
-      "entityType": "checks"
-    },
-    {
-      "table": "webhook_deliveries",
-      "name": "webhook_deliveries_state",
-      "value": "\"state\" in ('pending', 'delivered', 'failed', 'cancelled')",
       "entityType": "checks"
     }
   ],

@@ -1,6 +1,7 @@
 import type { Browser, Page } from "@playwright/test";
 
 import { expect, test } from "./support/fixtures";
+import { createGroup, groupAddresses } from "./support/groups";
 import { linkIn, mailCount, waitForMail } from "./support/mail";
 import { accountLink } from "./support/members";
 import { ADMIN_EMAIL } from "./support/servers";
@@ -229,4 +230,54 @@ test("roles change, the last administrator stays, and removal ends the member's 
     await member.reload();
     await expect(member).toHaveURL(/\/sign-in\?redirect=/);
     await member.context().close();
+});
+
+test("an administrator chooses an address's groups when adding it, and changes them later", async ({
+    page,
+    request,
+}) => {
+    const grouped = "jo@example.test";
+    const family = await createGroup(request, "Family");
+    const friends = await createGroup(request, "Close Friends");
+
+    await page.goto("/settings/members");
+    const form = page.getByRole("form", { name: "Add an address" });
+    await form.getByLabel("Email address").fill(grouped);
+    await form.getByRole("checkbox", { name: "Family", exact: true }).check();
+    await form.getByText("Give me a link to copy").click();
+    await form.getByRole("button", { name: "Add" }).click();
+
+    // The groups apply before the person joins. Only what the row shows counts, not its closed
+    // dialogs.
+    const row = page.getByRole("listitem").filter({ hasText: grouped });
+    const shown = { useInnerText: true };
+    await expect(row).toContainText("Invited");
+    await expect(row).toContainText("Family", shown);
+    await expect(row).not.toContainText("Close Friends", shown);
+    expect(await groupAddresses(request, family)).toEqual([grouped]);
+
+    await row.getByRole("button", { name: "Change groups" }).click();
+    const dialog = page.getByRole("dialog", { name: `Groups for ${grouped}` });
+    await expect(dialog.getByRole("checkbox", { name: "Family", exact: true })).toBeChecked();
+    await dialog.getByRole("checkbox", { name: "Family", exact: true }).uncheck();
+    await dialog.getByRole("checkbox", { name: "Close Friends", exact: true }).check();
+    await dialog.getByRole("button", { name: "Save groups" }).click();
+
+    await expect(
+        page.getByRole("status").filter({ hasText: "The address’s groups were changed." }),
+    ).toBeVisible();
+    await expect(row).toContainText("Close Friends", shown);
+    await expect(row).not.toContainText("Family", shown);
+    expect(await groupAddresses(request, family)).toEqual([]);
+    expect(await groupAddresses(request, friends)).toEqual([grouped]);
+
+    // Removal says the address leaves its groups.
+    await row.getByRole("button", { name: "Remove" }).click();
+    const confirm = page.getByRole("dialog", { name: `Remove ${grouped}?` });
+    await expect(confirm).toContainText("Close Friends");
+    await confirm.getByRole("button", { name: "Remove" }).click();
+    await expect(
+        page.getByRole("status").filter({ hasText: "The address was removed." }),
+    ).toBeVisible();
+    expect(await groupAddresses(request, friends)).toEqual([]);
 });

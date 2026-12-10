@@ -1,5 +1,7 @@
 import { and, asc, desc, eq, gt, inArray, lt, or } from "drizzle-orm";
 
+import { groupsOfApps, type GroupReference } from "../access/memberships";
+import { memberAppAccess } from "../access/rule";
 import type { ActiveMember, ServerContext } from "../context";
 import { apps, artifacts } from "../db/catalog";
 import { installationRequests, launchReports } from "../db/delivery";
@@ -40,10 +42,13 @@ export interface App {
     readonly current: Artifact | null;
     /** The newest version/build ever published, withdrawn ones included. */
     readonly newestRelease: { readonly version: string; readonly build: string } | null;
+    /** The groups that may download it, All members first: administrators only, else null. */
+    readonly groups: GroupReference[] | null;
     readonly caller: CallerAppState;
     readonly updatedAt: Date;
 }
 
+/** The apps the viewer may access, by name; the filter applies before paging. */
 export async function listApps(
     context: ServerContext,
     viewer: ActiveMember,
@@ -55,12 +60,15 @@ export async function listApps(
         .select()
         .from(apps)
         .where(
-            after
-                ? or(
-                      gt(apps.name, String(after[0])),
-                      and(eq(apps.name, String(after[0])), gt(apps.id, String(after[1]))),
-                  )
-                : undefined,
+            and(
+                memberAppAccess(viewer.memberId, apps.id),
+                after
+                    ? or(
+                          gt(apps.name, String(after[0])),
+                          and(eq(apps.name, String(after[0])), gt(apps.id, String(after[1]))),
+                      )
+                    : undefined,
+            ),
         )
         .orderBy(asc(apps.name), asc(apps.id))
         .limit(limit + 1);
@@ -78,8 +86,7 @@ export async function getApp(
     viewer: ActiveMember,
     appId: string,
 ): Promise<App> {
-    const [row] = await context.persistence.db.select().from(apps).where(eq(apps.id, appId));
-    if (!row) throw new ServerError("app.not-found", "No app has this ID.");
+    const row = await accessibleApp(context, viewer, appId);
     return (await presentApps(context, viewer, [row])).get(appId) as App;
 }
 
@@ -105,6 +112,7 @@ async function presentApps(
         .from(launchReports)
         .where(eq(launchReports.memberId, viewer.memberId))
         .orderBy(desc(launchReports.lastSeenAt));
+    const groups = viewer.role === "administrator" ? await groupsOfApps(db, appIds) : null;
     const presented = new Map<string, App>();
     for (const row of rows) {
         const appReleases = releases.filter(release => release.appId === row.id);
@@ -138,6 +146,7 @@ async function presentApps(
                   })
                 : null,
             newestRelease: newest ? { version: newest.version, build: newest.build } : null,
+            groups: groups?.get(row.id) ?? null,
             caller: {
                 lastRequest: request
                     ? { artifactId: request.artifactId, requestedAt: request.requestedAt }
@@ -175,8 +184,7 @@ export async function listReleases(
     page: PageRequest,
 ): Promise<Page<Artifact>> {
     const { db } = context.persistence;
-    const [app] = await db.select().from(apps).where(eq(apps.id, appId));
-    if (!app) throw new ServerError("app.not-found", "No app has this ID.");
+    const app = await accessibleApp(context, viewer, appId);
     const limit = pageLimit(page);
     const after = cursorKey(page, 3);
     const before = after
@@ -217,7 +225,7 @@ export async function getArtifact(
         .select({ artifact: artifacts, currentArtifactId: apps.currentArtifactId })
         .from(artifacts)
         .innerJoin(apps, eq(apps.id, artifacts.appId))
-        .where(eq(artifacts.id, artifactId));
+        .where(and(eq(artifacts.id, artifactId), memberAppAccess(viewer.memberId, apps.id)));
     if (!row) throw new ServerError("artifact.not-found", "No build has this ID.");
     return presentArtifact(row.artifact, {
         currentArtifactId: row.currentArtifactId,
@@ -228,11 +236,25 @@ export async function getArtifact(
 
 export async function readAppArtwork(
     context: ServerContext,
+    viewer: ActiveMember,
     appId: string,
 ): Promise<{ contentType: "image/png"; body: ReadableStream<Uint8Array> }> {
-    const [app] = await context.persistence.db.select().from(apps).where(eq(apps.id, appId));
-    if (!app) throw new ServerError("app.not-found", "No app has this ID.");
+    const app = await accessibleApp(context, viewer, appId);
     const body = app.artworkKey ? await context.storage.get(app.artworkKey) : null;
     if (!body) throw new ServerError("image.not-found", "This app has no artwork.");
     return { contentType: "image/png", body };
+}
+
+/** The app, or `app.not-found` when it does not exist or the viewer may not access it. */
+async function accessibleApp(
+    context: ServerContext,
+    viewer: ActiveMember,
+    appId: string,
+): Promise<AppRow> {
+    const [row] = await context.persistence.db
+        .select()
+        .from(apps)
+        .where(and(eq(apps.id, appId), memberAppAccess(viewer.memberId, apps.id)));
+    if (!row) throw new ServerError("app.not-found", "No app has this ID.");
+    return row;
 }

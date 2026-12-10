@@ -73,6 +73,7 @@ export function publishingHandlers(
                     expectedCurrentArtifactId: body.expectedCurrentArtifactId,
                     allowCompatibilityChanges: body.allowCompatibilityChanges,
                     ...(body.description === undefined ? {} : { description: body.description }),
+                    ...(body.groupIds === undefined ? {} : { groupIds: body.groupIds }),
                 },
             );
             return c.json(presentReceipt(receipt), 200);

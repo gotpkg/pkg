@@ -18,6 +18,7 @@ import { catalogHandlers } from "./api/handlers/catalog";
 import { clientHandlers } from "./api/handlers/clients";
 import { deviceHandlers } from "./api/handlers/devices";
 import { discoveryHandlers } from "./api/handlers/discovery";
+import { groupHandlers } from "./api/handlers/groups";
 import { memberHandlers } from "./api/handlers/members";
 import { provisioningHandlers } from "./api/handlers/provisioning";
 import { publishingHandlers } from "./api/handlers/publishing";
@@ -79,6 +80,7 @@ function createApi(context: ServerContext, options: ServerAppOptions): Hono<ApiE
             {
                 ...discoveryHandlers(context),
                 ...memberHandlers(context),
+                ...groupHandlers(context),
                 ...catalogHandlers(context),
                 ...publishingHandlers(context),
                 ...clientHandlers(context),

@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vitest";
 
-import { formatBytes, formatTimestamp, formatVersion, signingModeLabel } from "./format";
+import {
+    formatBytes,
+    formatCount,
+    formatList,
+    formatTimestamp,
+    formatVersion,
+    memberStateLabel,
+    signingModeLabel,
+} from "./format";
 
 describe("formatVersion", () => {
     test("shows the version with its build", () => {
@@ -32,5 +40,29 @@ describe("formatTimestamp", () => {
         expect(
             formatTimestamp("2026-12-01T23:30:00.000Z", { timeZone: "UTC", dateOnly: true }),
         ).toBe("Dec 1, 2026");
+    });
+});
+
+describe("formatCount", () => {
+    test("uses the singular for one and the plural otherwise", () => {
+        expect(formatCount(1, "address", "addresses")).toBe("1 address");
+        expect(formatCount(0, "address", "addresses")).toBe("0 addresses");
+        expect(formatCount(3, "app", "apps")).toBe("3 apps");
+    });
+});
+
+describe("formatList", () => {
+    test("joins names for a sentence with and, or with or", () => {
+        expect(formatList(["Lantern"])).toBe("Lantern");
+        expect(formatList(["Lantern", "Kite"])).toBe("Lantern and Kite");
+        expect(formatList(["Lantern", "Kite", "Boxie"])).toBe("Lantern, Kite, and Boxie");
+        expect(formatList(["Family", "Friends"], "or")).toBe("Family or Friends");
+    });
+});
+
+describe("memberStateLabel", () => {
+    test("names the known states and shows an unknown one as it is", () => {
+        expect(memberStateLabel("invited")).toBe("Invited");
+        expect(memberStateLabel("suspended")).toBe("suspended");
     });
 });

@@ -17,7 +17,9 @@ pub mod remove;
 pub mod schema;
 pub mod search;
 pub mod server;
+pub mod server_apps;
 pub mod server_devices;
+pub mod server_groups;
 pub mod server_members;
 pub mod server_publish;
 pub mod server_resign;
@@ -45,6 +47,8 @@ pub static GROUPS: &[&[CommandSpec]] = &[
     shims::COMMANDS,
     server::COMMANDS,
     server_members::COMMANDS,
+    server_groups::COMMANDS,
+    server_apps::COMMANDS,
     server_devices::COMMANDS,
     server_publish::COMMANDS,
     server_resign::COMMANDS,

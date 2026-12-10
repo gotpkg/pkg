@@ -6,7 +6,7 @@ use std::cmp::Ordering;
 use serde_json::{Value, json};
 
 use super::http::{Request, Response};
-use super::{App, Artifact, Member, PROFILE_EXPIRES_AT, PUBLISHED_AT, State};
+use super::{ALL_MEMBERS, App, Artifact, Member, PROFILE_EXPIRES_AT, PUBLISHED_AT, State};
 
 const INVITATION_EXPIRES_AT: &str = "2026-12-15T10:00:00Z";
 
@@ -19,9 +19,11 @@ impl State {
             ("GET", ["apps"]) => self.list_apps(request),
             ("GET", ["apps", id]) => self.get_app(request, id),
             ("GET", ["apps", id, "releases"]) => self.releases(request, id),
+            ("PUT", ["apps", id, "groups"]) => self.set_app_groups(request, id),
             ("GET", ["members"]) => self.list_members(request),
             ("PUT", ["members", email]) => self.put_member(request, email),
             ("DELETE", ["members", email]) => self.remove_member(request, email),
+            (_, ["groups", rest @ ..]) => self.groups(request, rest),
             _ => Err(Response::problem(404, "resource.not-found", "no such operation")),
         };
         answer.unwrap_or_else(|refusal| refusal)
@@ -45,14 +47,15 @@ impl State {
 
     fn list_apps(&self, request: &Request) -> Answer {
         let administrator = self.signed_in(request)?.role == "administrator";
-        let apps: Vec<Value> = self.apps.iter().map(|app| app_json(app, administrator)).collect();
+        let apps: Vec<Value> =
+            self.apps.iter().map(|app| app_json(self, app, administrator)).collect();
         page(apps, request)
     }
 
     fn get_app(&self, request: &Request, id: &str) -> Answer {
         let administrator = self.signed_in(request)?.role == "administrator";
         let app = self.app(id).ok_or_else(|| no_app(id))?;
-        Ok(Response::json(200, &app_json(app, administrator)))
+        Ok(Response::json(200, &app_json(self, app, administrator)))
     }
 
     fn releases(&self, request: &Request, id: &str) -> Answer {
@@ -67,7 +70,7 @@ impl State {
 
     fn list_members(&self, request: &Request) -> Answer {
         self.administrator(request)?;
-        page(self.members.iter().map(member_json).collect(), request)
+        page(self.members.iter().map(|member| self.member_json(member)).collect(), request)
     }
 
     fn put_member(&mut self, request: &Request, email: &str) -> Answer {
@@ -80,6 +83,13 @@ impl State {
             Some("email") => false,
             _ => return Err(Response::problem(422, "request.invalid", "delivery is required")),
         };
+        let groups = match body.get("groupIds") {
+            Some(ids) => self.known_groups(ids)?,
+            None => Vec::new(),
+        };
+        if groups.iter().any(|id| id == ALL_MEMBERS) {
+            return Err(Response::problem(409, "group.built-in", "All members cannot be changed"));
+        }
         let outcome = match self.members.iter_mut().find(|member| member.email == email) {
             Some(member) if member.state == "active" => {
                 member.role = role.unwrap_or_else(|| member.role.clone());
@@ -95,6 +105,9 @@ impl State {
                 "added"
             }
         };
+        for group in &groups {
+            self.add_to_group(group, &email);
+        }
         let invites = outcome != "already-active";
         let (email_sent, email_failure, invitation_url) = match (invites, link) {
             (false, _) => (false, None, None),
@@ -112,7 +125,7 @@ impl State {
                 }
             },
         };
-        let member = self.member(&email).map(member_json).unwrap_or_default();
+        let member = self.member(&email).map(|member| self.member_json(member)).unwrap_or_default();
         Ok(Response::json(
             200,
             &json!({
@@ -173,7 +186,26 @@ impl State {
                 "account-disabled"
             }
         };
+        for group in &mut self.groups {
+            group.members.retain(|other| *other != email);
+        }
         Ok(Response::json(200, &json!({ "email": email, "outcome": outcome, "revoked": revoked })))
+    }
+
+    /// An allow-list entry, with the custom groups listing it.
+    pub(super) fn member_json(&self, member: &Member) -> Value {
+        let joined = member.state != "invited";
+        json!({
+            "addedAt": PUBLISHED_AT,
+            "email": member.email,
+            "groups": self.groups_of(&member.email),
+            "imageUrl": null,
+            "invitationExpiresAt": (!joined).then_some(INVITATION_EXPIRES_AT),
+            "memberId": joined.then(|| member_id(&member.email)),
+            "name": member.name,
+            "role": member.role,
+            "state": member.state,
+        })
     }
 }
 
@@ -198,7 +230,7 @@ pub(super) fn no_app(id: &str) -> Response {
     Response::problem(404, "app.not-found", &format!("no app {id}"))
 }
 
-fn address(email: &str) -> Result<String, Response> {
+pub(super) fn address(email: &str) -> Result<String, Response> {
     let email = email.trim().to_lowercase();
     if email
         .split_once('@')
@@ -212,20 +244,6 @@ fn address(email: &str) -> Result<String, Response> {
 
 pub(super) fn member_id(email: &str) -> String {
     format!("member-{}", email.split('@').next().unwrap_or(email))
-}
-
-fn member_json(member: &Member) -> Value {
-    let joined = member.state != "invited";
-    json!({
-        "addedAt": PUBLISHED_AT,
-        "email": member.email,
-        "imageUrl": null,
-        "invitationExpiresAt": (!joined).then_some(INVITATION_EXPIRES_AT),
-        "memberId": joined.then(|| member_id(&member.email)),
-        "name": member.name,
-        "role": member.role,
-        "state": member.state,
-    })
 }
 
 /// Version, then build, each compared part by part as numbers with missing parts zero.
@@ -249,7 +267,7 @@ pub(super) fn newest(app: &App) -> Option<&Artifact> {
     app.artifacts.iter().max_by(|left, right| newer(left, right))
 }
 
-pub(super) fn app_json(app: &App, administrator: bool) -> Value {
+pub(super) fn app_json(state: &State, app: &App, administrator: bool) -> Value {
     let current = app
         .current
         .as_ref()
@@ -263,6 +281,14 @@ pub(super) fn app_json(app: &App, administrator: bool) -> Value {
         "caller": { "lastReport": null, "lastRequest": null, "updateAvailable": false },
         "current": current,
         "description": app.description,
+        "groups": administrator.then(|| {
+            let mut groups: Vec<Value> =
+                app.groups.iter().filter_map(|id| state.group_reference(id)).collect();
+            groups.sort_by_key(|group| {
+                (group["builtIn"] != true, group["name"].as_str().map(str::to_lowercase))
+            });
+            groups
+        }),
         "id": app.id,
         "name": app.name,
         "newestRelease": newest_release,

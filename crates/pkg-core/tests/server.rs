@@ -142,6 +142,7 @@ impl Harness {
             notes: "Boxes can be shared from Photos.".into(),
             expect_current,
             allow_compatibility_changes: false,
+            groups: Vec::new(),
             mode: Mode::Apply,
         };
         let mut progress = |event: Progress<'_>| {

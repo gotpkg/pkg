@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 
+import { type AppAccess, loadAppAccess } from "../access/rule";
 import type { ServerContext } from "../context";
 import { allowList } from "../db/membership";
 import { appleDevices } from "../db/provisioning";
@@ -7,7 +8,6 @@ import type { AtomicStatement } from "../ports";
 import { webhookEventStatement } from "../webhooks/events";
 import { emailAdministrators } from "./admin-email";
 import { type CurrentBuild, currentBuilds, type MissingApp, missingApps } from "./coverage";
-import { type AppEligibility, loadAppEligibility } from "./eligibility";
 import type { HeldDevice, MemberReference } from "./held-devices";
 
 export interface Enablement {
@@ -20,17 +20,17 @@ export interface Enablement {
 
 export interface Coverage {
     readonly builds: readonly CurrentBuild[];
-    readonly eligibility: AppEligibility;
+    readonly access: AppAccess;
 }
 
-/** Reads the current builds and who may download them once, when a run first needs them. */
+/** Reads the current builds and who may access them once, when a run first needs them. */
 export type CoverageLoader = () => Promise<Coverage>;
 
 export function coverageLoader(context: ServerContext): CoverageLoader {
     let loaded: Promise<Coverage> | undefined;
     return () => {
-        loaded ??= Promise.all([currentBuilds(context), loadAppEligibility(context)]).then(
-            ([builds, eligibility]) => ({ builds, eligibility }),
+        loaded ??= Promise.all([currentBuilds(context), loadAppAccess(context)]).then(
+            ([builds, access]) => ({ builds, access }),
         );
         return loaded;
     };
@@ -47,8 +47,8 @@ export async function enablement(
     enabledAt: Date,
     coverage: CoverageLoader,
 ): Promise<Enablement> {
-    const { builds, eligibility } = await coverage();
-    const missing = missingApps(device, builds, eligibility);
+    const { builds, access } = await coverage();
+    const missing = missingApps(device, builds, access);
     const { memberId, name, email } = device.member;
     const reference = {
         id: device.id,

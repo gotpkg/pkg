@@ -6,6 +6,7 @@ import NextPage from "../../../components/NextPage.astro";
 import SettingsHeading from "../../../components/SettingsHeading.astro";
 import Settings from "../../../layouts/Settings.astro";
 import { formatVersion } from "../../../lib/format";
+import { appGroups, audienceLabel } from "../../../lib/groups";
 import { isAdministrator, signedInMember } from "../../../server/member";
 
 if (!isAdministrator(signedInMember(Astro.locals))) {
@@ -21,8 +22,8 @@ const { data } = await listApps({
 
 <Settings title="Apps">
     <SettingsHeading title="Apps">
-        Every app published to this server. Members see and install them in pkg; here you manage
-        their builds.
+        Every app published to this server. Members see and install the ones their groups can
+        download in pkg; here you manage their builds and who can download them.
     </SettingsHeading>
     <ul aria-label="Apps" class="box m-0 list-none p-0">
         {data.items.length === 0 ? (
@@ -40,6 +41,9 @@ const { data } = await listApps({
                                 ? "No available build"
                                 : `Current build ${formatVersion(app.current)}`}{" "}
                             · <span class="mono">{app.bundleId}</span>
+                        </span>
+                        <span class="muted small truncate">
+                            Who can download: {audienceLabel(appGroups(app))}
                         </span>
                     </span>
                     <Icon class="muted ml-auto" name="chevron-right" />

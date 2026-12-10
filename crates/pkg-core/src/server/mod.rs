@@ -1,6 +1,8 @@
-//! A pkg server: logging in, reading its catalog and devices, managing its members, publishing,
-//! and re-signing. The crate documentation's "Server operations" section is the contract.
+//! A pkg server: logging in, reading its catalog and devices, managing its members, groups, and who
+//! may download each app, publishing, and re-signing. The crate documentation's "Server
+//! operations" section is the contract.
 
+mod access;
 #[expect(dead_code, reason = "generated from the whole contract; pkg reads only some fields")]
 mod api;
 mod browser;
@@ -8,6 +10,7 @@ mod catalog;
 mod connections;
 mod context;
 mod devices;
+mod groups;
 mod http;
 mod ipa;
 mod login;
@@ -20,6 +23,7 @@ mod secrets;
 mod session;
 mod version;
 
+pub use access::{AccessApp, AccessChange, AppAccess, AppAccessRequest};
 pub use catalog::{
     Compatibility, CompatibilityChange, MAX_PAGE, ReleaseNumbers, ServerApp, ServerAppDetails,
     ServerAppRequest, ServerApps, ServerAppsRequest, ServerRelease, ServerReleases,
@@ -29,6 +33,12 @@ pub use context::ServerContext;
 pub(crate) use context::server_context;
 pub use devices::{
     DeviceMember, DeviceRegistration, MissingApp, ServerDevice, ServerDevices, ServerDevicesRequest,
+};
+pub use groups::{
+    GroupApp, GroupCreateReceipt, GroupCreateRequest, GroupDeleteReceipt, GroupDeleteRequest,
+    GroupMembers, GroupMembersRequest, GroupMembershipReceipt, GroupMembershipRequest,
+    GroupReference, GroupRenameReceipt, GroupRenameRequest, MembershipChange, ServerGroup,
+    ServerGroups, ServerGroupsRequest,
 };
 pub use login::{
     LoginReceipt, LogoutReceipt, ServerAccount, ServerLoginRequest, ServerLogoutRequest,

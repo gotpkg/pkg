@@ -1,6 +1,5 @@
-// Coverage, eligibility, registration with Apple, and provisioning profiles.
+// Coverage, registration with Apple, and provisioning profiles.
 export * from "./coverage";
-export * from "./eligibility";
 export * from "./status";
 export * from "./udid";
 export { drainDeviceRegistrations, type RegistrationSummary } from "./registration";

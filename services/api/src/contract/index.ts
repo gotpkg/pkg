@@ -10,6 +10,7 @@ import { catalogCases } from "./cases/catalog";
 import { deviceCases } from "./cases/devices";
 import { discoveryCases } from "./cases/discovery";
 import { downloadCases } from "./cases/downloads";
+import { groupCases } from "./cases/groups";
 import { membershipCases } from "./cases/membership";
 import { notificationCases } from "./cases/notifications";
 import { oauthCases } from "./cases/oauth";
@@ -54,6 +55,7 @@ export function contractSuite(name: string, factory: HarnessFactory): void {
         oauthCases(open);
         authorizationCases(open);
         catalogCases(open);
+        groupCases(open);
         uploadCases(open);
         downloadCases(open);
         updateCases(open);
