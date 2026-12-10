@@ -9,6 +9,7 @@ mod cms;
 pub(crate) mod fixture;
 mod icon;
 mod macho;
+mod png;
 
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek};
@@ -18,6 +19,8 @@ use std::time::SystemTime;
 use plist::{Dictionary, Value};
 use sha2::{Digest, Sha256};
 use zip::ZipArchive;
+
+pub(crate) use self::icon::{Artwork, Icon};
 
 use crate::server::catalog::Compatibility;
 use crate::server::version::Number;
@@ -47,8 +50,8 @@ pub(crate) struct App {
     pub build: Number,
     pub team: String,
     pub compatibility: Compatibility,
-    /// The app icon as a standard PNG, when the app has one pkg can read.
-    pub icon: Option<Vec<u8>>,
+    /// The app icon, when the app has one pkg can read.
+    pub icon: Option<Icon>,
 }
 
 impl App {
@@ -395,14 +398,14 @@ fn compatibility(entitlements: &Dictionary) -> Compatibility {
     }
 }
 
-/// The widest app icon, as a standard PNG: the asset catalog's full-size rendition when it can be
-/// read, else the widest of `CFBundleIcons`' primary icon files.
+/// The widest app icon: the asset catalog's full-size rendition when it can be read, else the
+/// widest of `CFBundleIcons`' primary icon files.
 fn largest_icon(
     archive: &mut ZipArchive<impl Read + Seek>,
     names: &[String],
     app_directory: &str,
     info: &Dictionary,
-) -> Option<Vec<u8>> {
+) -> Option<Icon> {
     let primary = info
         .get("CFBundleIcons")
         .and_then(Value::as_dictionary)
@@ -437,9 +440,9 @@ fn largest_icon(
     candidates
         .into_iter()
         .filter_map(|name| bounded(archive, name).ok().flatten())
-        .filter_map(|bytes| icon::standard_png(&bytes))
-        .chain(catalog_icon)
-        .max_by_key(|png| icon::width(png).unwrap_or(0))
+        .filter_map(|bytes| Icon::read(&bytes))
+        .chain(catalog_icon.map(Icon::Bitmap))
+        .max_by_key(Icon::width)
 }
 
 #[cfg(test)]
@@ -475,8 +478,8 @@ mod tests {
         assert!(ipa.app.uses_icloud());
         assert_eq!(ipa.app.compatibility.icloud_environment.as_deref(), Some("Development"));
         assert_eq!(ipa.app.compatibility.icloud_containers, ["iCloud.com.example.boxie"]);
-        let icon = ipa.app.icon.unwrap();
-        assert_eq!(icon::standard_png(&icon).as_ref(), Some(&icon));
+        assert_eq!(ipa.app.icon, Icon::read(&fixture.icon));
+        assert!(ipa.app.icon.is_some());
     }
 
     #[test]

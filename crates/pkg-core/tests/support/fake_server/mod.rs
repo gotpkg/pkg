@@ -181,6 +181,8 @@ pub(crate) struct State {
     /// The team and bundle identifier of the server's pkg app, which must keep All members.
     pub(crate) pkg_app: Option<(String, String)>,
     pub(crate) uploads: Vec<Upload>,
+    /// The largest artwork the server accepts, in bytes, as its preflight reports.
+    pub(crate) max_artwork_size: u64,
     pub(crate) devices: Vec<Device>,
     /// The UDIDs the profiles last generated for each artifact list, by artifact ID.
     pub(crate) profiles: HashMap<String, Vec<String>>,
@@ -222,6 +224,7 @@ impl FakeServer {
             groups: Vec::new(),
             pkg_app: None,
             uploads: Vec::new(),
+            max_artwork_size: 1_000_000,
             devices: Vec::new(),
             profiles: HashMap::new(),
             profile_certificates: Vec::new(),

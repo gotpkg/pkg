@@ -12,7 +12,8 @@ use std::time::SystemTime;
 pub use request::{
     AppleVerification, BuildNumberSource, CurrentBuild, ExpectedCurrent, ExportMethod,
     ICloudEnvironment, Notifications, PublishReceipt, PublishRequest, PublishSource,
-    PublishSourceKind, PublishedApp, PublishedArtifact, PublishedRelease, XcodeInputs,
+    PublishSourceKind, PublishedApp, PublishedArtifact, PublishedArtwork, PublishedRelease,
+    XcodeInputs,
 };
 
 use self::checks::{Candidate, Verdict};
@@ -21,7 +22,7 @@ use self::xcode::{Tools, Verification};
 use crate::server::api::PublicationRequest;
 use crate::server::catalog::ReleaseNumbers;
 use crate::server::groups::{self, GroupReference};
-use crate::server::ipa::{self, Ipa};
+use crate::server::ipa::{self, Artwork, Ipa};
 use crate::server::oauth::now_seconds;
 use crate::server::session::Session;
 use crate::server::version::{Number, automatic_build};
@@ -412,11 +413,14 @@ impl Run<'_> {
         progress: &mut dyn FnMut(Progress<'_>),
     ) -> Result<PublishReceipt, Error> {
         let staged = upload::send(session, &upload::Payload::of(ipa), progress)?;
+        let mut artwork = None;
         if staged.state == "staged"
-            && let Some(icon) = &ipa.app.icon
-            && let Some(warning) = upload::send_artwork(session, &staged, icon, progress)
+            && let Some(fitted) = self.artwork(ipa, verdict)
         {
-            self.warnings.push(warning);
+            match upload::send_artwork(session, &staged, &fitted.png, progress) {
+                Ok(()) => artwork = Some(published_artwork(&fitted)),
+                Err(warning) => self.warnings.push(warning),
+            }
         }
         let expected = self.expected_current();
         let publication = PublicationRequest {
@@ -468,6 +472,7 @@ impl Run<'_> {
                 sha256: receipt.artifact.sha256,
                 size: ipa.size,
             }),
+            artwork,
             outcome: Some(if published.recovered { "published".into() } else { receipt.outcome }),
             current: CurrentBuild {
                 expected,
@@ -485,7 +490,7 @@ impl Run<'_> {
 
     #[expect(clippy::too_many_arguments, reason = "the receipt reports every one of them")]
     fn dry_receipt(
-        &self,
+        &mut self,
         session: &Session,
         kind: PublishSourceKind,
         source: BuildNumberSource,
@@ -497,8 +502,18 @@ impl Run<'_> {
     ) -> PublishReceipt {
         let mut unknown = Vec::new();
         if ipa.is_none() {
-            unknown.extend(["sha256".to_string(), "size".to_string()]);
+            unknown.extend(["sha256", "size", "artwork"].map(String::from));
         }
+        // The server already has these bytes: the real run finds their upload published and
+        // sends no artwork.
+        let existing = ipa.and_then(|ipa| {
+            let existing = verdict.inner.existing_artifact.as_ref();
+            existing.filter(|existing| existing.sha256 == ipa.sha256).map(|e| e.id.clone())
+        });
+        let artwork = match ipa {
+            Some(ipa) if existing.is_none() => self.artwork(ipa, verdict),
+            _ => None,
+        };
         if candidate.version.is_empty() {
             unknown.push("version".into());
         }
@@ -521,15 +536,11 @@ impl Run<'_> {
             build_number: source,
             newest_published: verdict.newest(),
             artifact: ipa.map(|ipa| PublishedArtifact {
-                id: verdict
-                    .inner
-                    .existing_artifact
-                    .as_ref()
-                    .filter(|existing| existing.sha256 == ipa.sha256)
-                    .map(|existing| existing.id.clone()),
+                id: existing,
                 sha256: ipa.sha256.clone(),
                 size: ipa.size,
             }),
+            artwork: artwork.as_ref().map(published_artwork),
             outcome: None,
             current: CurrentBuild {
                 expected: self.expected_current(),
@@ -565,7 +576,7 @@ impl Run<'_> {
             .recover(Recovery::RunAgain));
         }
         let mut unknown: Vec<String> =
-            ["app", "version", "sha256", "size"].map(String::from).to_vec();
+            ["app", "version", "sha256", "size", "artwork"].map(String::from).to_vec();
         if inputs.build_number.is_none() {
             unknown.push("build".into());
         }
@@ -588,6 +599,7 @@ impl Run<'_> {
             build_number: source,
             newest_published: None,
             artifact: None,
+            artwork: None,
             outcome: None,
             current: CurrentBuild { expected: None, selected: None, artifact_id: None },
             notifications: None,
@@ -599,6 +611,35 @@ impl Run<'_> {
             groups: self.groups.clone(),
             unknown,
         })
+    }
+
+    /// The app's icon as artwork that fits the server's limit; a warning instead when no size of
+    /// it fits.
+    fn artwork(&mut self, ipa: &Ipa, verdict: &Verdict) -> Option<Artwork> {
+        let icon = ipa.app.icon.as_ref()?;
+        let limit = u64::try_from(verdict.inner.limits.max_artwork_size).unwrap_or(0);
+        match icon.artwork(limit) {
+            Ok(artwork) => Some(artwork),
+            Err(smallest) => {
+                let used = if self.dry_run { "would not be" } else { "was not" };
+                self.warnings.push(format!(
+                    "the app icon {used} used as artwork: even at {}×{} pixels it is {} bytes, \
+                     and the server accepts at most {limit}",
+                    smallest.width,
+                    smallest.height,
+                    smallest.png.len()
+                ));
+                None
+            }
+        }
+    }
+}
+
+fn published_artwork(artwork: &Artwork) -> PublishedArtwork {
+    PublishedArtwork {
+        width: artwork.width,
+        height: artwork.height,
+        size: artwork.png.len() as u64,
     }
 }
 

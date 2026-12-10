@@ -109,18 +109,18 @@ fn part_retryable(error: &ApiError) -> bool {
         })
 }
 
-/// Sends the app icon as the catalog artwork; a refusal is a warning, not a failure.
+/// Sends `png` as the catalog artwork; a refusal is a warning, not a failure.
 pub(crate) fn send_artwork(
     session: &Session,
     upload: &Upload,
-    icon: &[u8],
+    png: &[u8],
     progress: &mut dyn FnMut(Progress<'_>),
-) -> Option<String> {
+) -> Result<(), String> {
     progress(Progress::Server(ServerStep::Artwork));
-    let length = icon.len() as u64;
-    match session.api().put_upload_artwork(&upload.id, &mut &icon[..], length) {
-        Ok(_) => None,
-        Err(error) => Some(format!("the app icon was not used as artwork: {}", describe(&error))),
+    let length = png.len() as u64;
+    match session.api().put_upload_artwork(&upload.id, &mut &png[..], length) {
+        Ok(_) => Ok(()),
+        Err(error) => Err(format!("the app icon was not used as artwork: {}", describe(&error))),
     }
 }
 

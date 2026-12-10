@@ -75,19 +75,21 @@ pub static COMMANDS: &[CommandSpec] = &[CommandSpec {
         CONFLICT; a release that is not newer, a change of iCloud, push, app group, keychain, or \
         associated-domain entitlements without --allow-compatibility-changes, or an iCloud app \
         without an iCloud environment is PRECONDITION_FAILED. It uploads in parts, resumes an \
-        interrupted upload of the same IPA, and publishes the build as current only if the \
-        current build is still the one it saw or --expect-current names; otherwise CONFLICT, and \
-        nothing is published. A new app gets All members unless --group, repeatable, names the \
-        groups that may download it instead; --group \"All members\" stands alone, and naming it \
-        together with a custom group is INVALID_ARGUMENT. Before anything is built or uploaded, \
-        --group is PRECONDITION_FAILED for an app the server already has, whose groups only `pkg \
-        server apps access` changes, and PERMISSION_DENIED with an automation credential. The \
-        receipt names the app, release, digest, outcome, current build, the groups a new app was \
-        given, and notification state, never a download link. Only --allow-provisioning-updates \
-        lets Xcode change provisioning profiles; pkg never registers devices or edits project \
-        files. --dry-run reads the configuration, the build settings or the IPA, the groups, and \
-        the server's preflight, reports the build number it would use and what it cannot know \
-        before building, and builds, uploads, and publishes nothing.",
+        interrupted upload of the same IPA, sends the app icon as artwork, halved until it fits \
+        the server's limit, and publishes the build as current only if the current build is \
+        still the one it saw or --expect-current names; otherwise CONFLICT, and nothing is \
+        published. A new app gets All members unless --group, repeatable, names the groups that \
+        may download it instead; --group \"All members\" stands alone, and naming it together \
+        with a custom group is INVALID_ARGUMENT. Before anything is built or uploaded, --group is \
+        PRECONDITION_FAILED for an app the server already has, whose groups only `pkg server \
+        apps access` changes, and PERMISSION_DENIED with an automation credential. The receipt \
+        names the app, release, digest, artwork, outcome, current build, the groups a new app \
+        was given, and notification state, never a download link. Only \
+        --allow-provisioning-updates lets Xcode change provisioning profiles; pkg never \
+        registers devices or edits project files. --dry-run reads the configuration, the build \
+        settings or the IPA, the groups, and the server's preflight, reports the build number \
+        and artwork it would use and what it cannot know before building, and builds, uploads, \
+        and publishes nothing.",
     arguments: &[
         text("ipa", "Publish this built and signed IPA instead of building with Xcode"),
         text("workspace", "The Xcode workspace to archive, instead of pkg-server.toml's"),
@@ -288,7 +290,11 @@ impl RenderOutput for PublishReceipt {
                 row("IPA", format!("{}, {}", for_people(ipa), size(artifact.size)));
                 row("sha256", artifact.sha256.clone());
             }
-            _ => row("IPA", "not built yet, so its digest and size are unknown".into()),
+            _ => row("IPA", "not built yet, so its digest, size and artwork are unknown".into()),
+        }
+        if let Some(artwork) = &self.artwork {
+            let pixels = format!("{}×{} pixels", artwork.width, artwork.height);
+            row("artwork", format!("{pixels}, {}", size(artwork.size)));
         }
         let current = match (self.status, &self.current.expected) {
             (ReceiptStatus::DryRun, Some(expected)) => format!("would replace {expected}"),
@@ -354,6 +360,7 @@ impl RenderOutput for PublishReceipt {
             "buildNumber": self.build_number,
             "newestPublished": self.newest_published,
             "artifact": self.artifact,
+            "artwork": self.artwork,
             "outcome": self.outcome,
             "current": self.current,
             "notifications": self.notifications,

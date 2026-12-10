@@ -1,100 +1,164 @@
-//! App icons as the server's artwork: a standard PNG, converted from the form Xcode leaves in an
-//! iOS app.
+//! App icons as the server's artwork.
 //!
 //! Xcode "optimizes" PNGs for iOS: a `CgBI` chunk comes first, the image data is raw deflate
 //! without zlib's header and checksum, and pixels are BGRA with premultiplied alpha. Browsers and
-//! image libraries cannot read that, so the icon is decoded, converted to straight RGBA, and
-//! written again as an ordinary PNG with no filtering.
+//! image libraries cannot read that, so pkg decodes such an icon, like the asset catalog's, and
+//! writes it as a standard PNG, halved until it fits the server's limit.
 
-use std::io::{Read, Write};
+use std::borrow::Cow;
+use std::io::Read;
 
-use flate2::Compression;
 use flate2::read::DeflateDecoder;
-use flate2::write::ZlibEncoder;
 
-const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
-/// The largest icon converted; an app icon is 1024 pixels square at most.
+use super::png;
+
+/// The largest icon read; an app icon is 1024 pixels square at most.
 const MAX_SIDE: u32 = 2048;
+/// The smallest artwork halving makes. The loose icon files pkg sends when it cannot read the
+/// asset catalog are 120 to 180 pixels, so the catalog already shows icons this small.
+const MIN_SIDE: u32 = 128;
 
-/// The icon's width in pixels, from its header, to choose the largest of several.
-pub(crate) fn width(png: &[u8]) -> Option<u32> {
-    chunks(png)?.find(|(kind, _)| kind == b"IHDR").and_then(|(_, data)| {
-        data.get(..4).and_then(|bytes| bytes.try_into().ok()).map(u32::from_be_bytes)
-    })
+/// An app icon, as pkg found it in the app.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Icon {
+    /// Pixels decoded from Xcode's optimized PNG or the asset catalog.
+    Bitmap(Bitmap),
+    /// A standard PNG the app carries, which pkg sends as it is.
+    Png { width: u32, height: u32, png: Vec<u8> },
 }
 
-/// A standard PNG of `png`: unchanged when it already is one, converted when it is Apple's CgBI
-/// form. `None` for anything else, including interlaced or non-RGBA CgBI images.
-pub(crate) fn standard_png(png: &[u8]) -> Option<Vec<u8>> {
-    let mut found = chunks(png)?.peekable();
-    if found.peek().is_some_and(|(kind, _)| kind != b"CgBI") {
-        return found.any(|(kind, _)| kind == *b"IHDR").then(|| png.to_vec());
-    }
-    let mut header = None;
-    let mut deflated = Vec::new();
-    for (kind, data) in found {
-        match &kind {
-            b"IHDR" => header = Some(data.to_vec()),
-            b"IDAT" => deflated.extend_from_slice(data),
-            _ => {}
-        }
-    }
-    let header = header?;
-    let side = |at: usize| header.get(at..at + 4)?.try_into().ok().map(u32::from_be_bytes);
-    let (width, height) = (side(0)?, side(4)?);
-    // 8-bit RGBA, standard compression and filtering, not interlaced.
-    if header.get(8..13)? != [8, 6, 0, 0, 0] || width > MAX_SIDE || height > MAX_SIDE {
-        return None;
-    }
-    let row = usize::try_from(width).ok()? * 4;
-    let rows = usize::try_from(height).ok()?;
-    let expected = (row + 1) * rows;
-    let mut filtered = Vec::new();
-    DeflateDecoder::new(&deflated[..])
-        .take(u64::try_from(expected).ok()? + 1)
-        .read_to_end(&mut filtered)
-        .ok()?;
-    if filtered.len() != expected {
-        return None;
-    }
-    let pixels = unfilter(&filtered, row)?;
-    png_from_premultiplied_bgra(width, height, &pixels)
-}
-
-/// A standard PNG of `pixels`: rows of BGRA with premultiplied alpha, `width` pixels each, as
-/// both Apple's PNGs and its asset catalogs store them.
-pub(crate) fn png_from_premultiplied_bgra(
+/// Rows of BGRA with premultiplied alpha, `width` pixels each, as both Apple's PNGs and its asset
+/// catalogs store them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Bitmap {
     width: u32,
     height: u32,
-    pixels: &[u8],
-) -> Option<Vec<u8>> {
-    let row = usize::try_from(width).ok()? * 4;
-    if width == 0 || width > MAX_SIDE || height > MAX_SIDE {
-        return None;
+    pixels: Vec<u8>,
+}
+
+/// The icon as the server's artwork: a standard PNG, and its width and height in pixels.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Artwork {
+    pub png: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Icon {
+    /// The icon in `png`: decoded when it is Apple's CgBI form, kept as it is when it is a
+    /// standard PNG. `None` for anything else, including interlaced or non-RGBA CgBI images.
+    pub(crate) fn read(png: &[u8]) -> Option<Icon> {
+        let mut found = png::chunks(png)?.peekable();
+        if found.peek().is_some_and(|(kind, _)| kind != b"CgBI") {
+            let (width, height) = png::size(png)?;
+            return Some(Icon::Png { width, height, png: png.to_vec() });
+        }
+        let mut header = None;
+        let mut deflated = Vec::new();
+        for (kind, data) in found {
+            match &kind {
+                b"IHDR" => header = Some(data),
+                b"IDAT" => deflated.extend_from_slice(data),
+                _ => {}
+            }
+        }
+        let header = header?;
+        let side = |at: usize| header.get(at..at + 4)?.try_into().ok().map(u32::from_be_bytes);
+        let (width, height) = (side(0)?, side(4)?);
+        if header.get(8..13)? != png::RGBA || width > MAX_SIDE || height > MAX_SIDE {
+            return None;
+        }
+        let row = width as usize * 4;
+        let expected = (row + 1) * height as usize;
+        let mut filtered = Vec::new();
+        DeflateDecoder::new(&deflated[..])
+            .take(u64::try_from(expected).ok()? + 1)
+            .read_to_end(&mut filtered)
+            .ok()?;
+        if filtered.len() != expected {
+            return None;
+        }
+        Bitmap::new(width, height, png::unfilter(&filtered, row, 4)?).map(Icon::Bitmap)
     }
-    if pixels.len() != row * usize::try_from(height).ok()? {
-        return None;
-    }
-    let mut scanlines = Vec::with_capacity(pixels.len() + pixels.len() / row);
-    for line in pixels.chunks(row) {
-        scanlines.push(0);
-        for pixel in line.chunks(4) {
-            scanlines.extend(straight_rgba([pixel[0], pixel[1], pixel[2], pixel[3]]));
+
+    /// Its width in pixels, to choose the largest of several.
+    pub(crate) fn width(&self) -> u32 {
+        match self {
+            Icon::Bitmap(bitmap) => bitmap.width,
+            Icon::Png { width, .. } => *width,
         }
     }
-    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
-    encoder.write_all(&scanlines).ok()?;
-    let image = encoder.finish().ok()?;
-    let mut header = Vec::with_capacity(13);
-    header.extend(width.to_be_bytes());
-    header.extend(height.to_be_bytes());
-    // 8-bit RGBA, standard compression and filtering, not interlaced.
-    header.extend([8, 6, 0, 0, 0]);
-    let mut output = SIGNATURE.to_vec();
-    chunk(&mut output, b"IHDR", &header);
-    chunk(&mut output, b"IDAT", &image);
-    chunk(&mut output, b"IEND", &[]);
-    Some(output)
+
+    /// The icon as artwork of at most `limit` bytes: whole when its PNG fits, else halved until
+    /// it fits, down to [`MIN_SIDE`] pixels on a side. A standard PNG the app carries is never
+    /// resized. `Err` holds the smallest PNG made, which does not fit.
+    pub(crate) fn artwork(&self, limit: u64) -> Result<Artwork, Artwork> {
+        let fits = |artwork: Artwork| {
+            if artwork.png.len() as u64 <= limit { Ok(artwork) } else { Err(artwork) }
+        };
+        let mut bitmap = match self {
+            Icon::Bitmap(bitmap) => Cow::Borrowed(bitmap),
+            Icon::Png { width, height, png } => {
+                return fits(Artwork { png: png.clone(), width: *width, height: *height });
+            }
+        };
+        loop {
+            let artwork = fits(bitmap.encode());
+            if artwork.is_ok() || bitmap.width / 2 < MIN_SIDE || bitmap.height / 2 < MIN_SIDE {
+                return artwork;
+            }
+            bitmap = Cow::Owned(bitmap.halved());
+        }
+    }
+}
+
+impl Bitmap {
+    /// `None` unless `pixels` holds exactly `width` by `height` pixels and each side is 1 to
+    /// [`MAX_SIDE`] pixels.
+    pub(crate) fn new(width: u32, height: u32, pixels: Vec<u8>) -> Option<Bitmap> {
+        let sides = 1..=MAX_SIDE;
+        let whole = pixels.len() == width as usize * height as usize * 4;
+        (sides.contains(&width) && sides.contains(&height) && whole).then_some(Bitmap {
+            width,
+            height,
+            pixels,
+        })
+    }
+
+    pub(crate) fn width(&self) -> u32 {
+        self.width
+    }
+
+    /// A standard PNG of the pixels, their alpha no longer premultiplied.
+    fn encode(&self) -> Artwork {
+        let rgba: Vec<u8> = self
+            .pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|pixel| straight_rgba([pixel[0], pixel[1], pixel[2], pixel[3]]))
+            .collect();
+        let png = png::encode(self.width, self.height, &rgba);
+        Artwork { png, width: self.width, height: self.height }
+    }
+
+    /// Half the width and height, each pixel the average of a two-by-two block; an odd last row
+    /// or column is dropped. Averaging premultiplied values weighs each color by its opacity, so
+    /// transparent pixels do not darken the edges they border.
+    fn halved(&self) -> Bitmap {
+        let (width, height) = (self.width / 2, self.height / 2);
+        let row = self.width as usize * 4;
+        let mut pixels = Vec::with_capacity(width as usize * height as usize * 4);
+        for rows in self.pixels.chunks_exact(2 * row) {
+            let (top, bottom) = rows.split_at(row);
+            for at in (0..width as usize * 8).step_by(8).flat_map(|start| start..start + 4) {
+                let sum: u16 =
+                    [top[at], top[at + 4], bottom[at], bottom[at + 4]].map(u16::from).iter().sum();
+                pixels.push(u8::try_from((sum + 2) / 4).expect("an average of bytes is a byte"));
+            }
+        }
+        Bitmap { width, height, pixels }
+    }
 }
 
 /// BGRA with premultiplied alpha to straight RGBA.
@@ -109,129 +173,87 @@ fn straight_rgba([blue, green, red, alpha]: [u8; 4]) -> [u8; 4] {
     [straight(red), straight(green), straight(blue), alpha]
 }
 
-/// Reverses PNG's per-scanline filters (each line starts with its filter type) for 4-byte
-/// pixels.
-fn unfilter(filtered: &[u8], row: usize) -> Option<Vec<u8>> {
-    let mut pixels: Vec<u8> = Vec::with_capacity(filtered.len());
-    for (index, line) in filtered.chunks(row + 1).enumerate() {
-        let (&filter, data) = line.split_first()?;
-        let start = index * row;
-        for column in 0..row {
-            let left = if column >= 4 { pixels[start + column - 4] } else { 0 };
-            let up = if index > 0 { pixels[start - row + column] } else { 0 };
-            let up_left =
-                if index > 0 && column >= 4 { pixels[start - row + column - 4] } else { 0 };
-            let predicted = match filter {
-                0 => 0,
-                1 => left,
-                2 => up,
-                3 => u8::try_from((u16::from(left) + u16::from(up)) / 2).ok()?,
-                4 => paeth(left, up, up_left),
-                _ => return None,
-            };
-            pixels.push(data[column].wrapping_add(predicted));
-        }
-    }
-    Some(pixels)
-}
-
-fn paeth(left: u8, up: u8, up_left: u8) -> u8 {
-    let estimate = i16::from(left) + i16::from(up) - i16::from(up_left);
-    let distance = |value: u8| (estimate - i16::from(value)).abs();
-    if distance(left) <= distance(up) && distance(left) <= distance(up_left) {
-        left
-    } else if distance(up) <= distance(up_left) {
-        up
-    } else {
-        up_left
-    }
-}
-
-/// The chunks after the signature, as (type, data), stopping at the first malformed one.
-fn chunks(png: &[u8]) -> Option<impl Iterator<Item = ([u8; 4], &[u8])>> {
-    let mut rest = png.strip_prefix(SIGNATURE)?;
-    Some(std::iter::from_fn(move || {
-        let length = usize::try_from(u32::from_be_bytes(rest.get(..4)?.try_into().ok()?)).ok()?;
-        let kind: [u8; 4] = rest.get(4..8)?.try_into().ok()?;
-        let data = rest.get(8..8 + length)?;
-        rest = rest.get(12 + length..)?;
-        Some((kind, data))
-    }))
-}
-
-fn chunk(output: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
-    let length = u32::try_from(data.len()).unwrap_or(u32::MAX);
-    output.extend(length.to_be_bytes());
-    let mut hasher = crc32fast::Hasher::new();
-    hasher.update(kind);
-    hasher.update(data);
-    output.extend(kind);
-    output.extend(data);
-    output.extend(hasher.finalize().to_be_bytes());
-}
-
 #[cfg(test)]
 mod tests {
-    use flate2::read::ZlibDecoder;
-
     use super::*;
-    use crate::server::ipa::fixture::{ICON_RGBA, ICON_SIZE, cgbi_icon};
+    use crate::server::ipa::fixture::{ICON_BGRA, ICON_RGBA, ICON_SIZE, cgbi_icon, noisy_pixels};
+    use crate::server::ipa::png::tests::decode;
 
-    /// The pixels of a PNG with unfiltered scanlines, as this module writes them.
-    fn pixels(png: &[u8]) -> Vec<[u8; 4]> {
-        let mut found = chunks(png).unwrap();
-        let (kind, header) = found.next().unwrap();
-        assert_eq!(&kind, b"IHDR");
-        assert_eq!(header[8..13], [8, 6, 0, 0, 0]);
-        let (kind, data) = found.next().unwrap();
-        assert_eq!(&kind, b"IDAT");
-        let mut scanlines = Vec::new();
-        ZlibDecoder::new(data).read_to_end(&mut scanlines).unwrap();
-        scanlines
-            .chunks(1 + 4 * ICON_SIZE as usize)
-            .flat_map(|line| {
-                assert_eq!(line[0], 0);
-                line[1..].chunks(4).map(|pixel| pixel.try_into().unwrap()).collect::<Vec<_>>()
+    fn noisy(side: u32) -> Icon {
+        Icon::Bitmap(Bitmap::new(side, side, noisy_pixels(side)).unwrap())
+    }
+
+    #[test]
+    fn apples_png_is_decoded_and_written_as_a_standard_png() {
+        let icon = Icon::read(&cgbi_icon()).unwrap();
+        let bitmap = Bitmap::new(ICON_SIZE, ICON_SIZE, ICON_BGRA.concat()).unwrap();
+        assert_eq!(icon, Icon::Bitmap(bitmap));
+        let artwork = icon.artwork(u64::MAX).unwrap();
+        assert!(png::chunks(&artwork.png).unwrap().all(|(kind, _)| &kind != b"CgBI"));
+        assert_eq!(decode(&artwork.png).rgba, ICON_RGBA.concat());
+        assert_eq!((artwork.width, artwork.height), (ICON_SIZE, ICON_SIZE));
+    }
+
+    #[test]
+    fn a_standard_png_is_sent_as_it_is() {
+        let png = Icon::read(&cgbi_icon()).unwrap().artwork(u64::MAX).unwrap().png;
+        let icon = Icon::read(&png).unwrap();
+        assert_eq!(icon.width(), ICON_SIZE);
+        assert_eq!(icon.artwork(u64::MAX).unwrap().png, png);
+        assert_eq!(icon.artwork(png.len() as u64 - 1).unwrap_err().png, png);
+    }
+
+    #[test]
+    fn halving_averages_premultiplied_pixels() {
+        // Opaque red beside transparency becomes half as opaque and stays fully red; the odd
+        // last column is dropped.
+        let (red, clear, blue) = ([0, 0, 255, 255], [0, 0, 0, 0], [255, 0, 0, 255]);
+        let bitmap = Bitmap::new(3, 2, [red, clear, blue, red, clear, blue].concat()).unwrap();
+        let halved = bitmap.halved();
+        assert_eq!(halved, Bitmap { width: 1, height: 1, pixels: vec![0, 0, 128, 128] });
+        assert_eq!(decode(&halved.encode().png).rgba, [255, 0, 0, 128]);
+    }
+
+    #[test]
+    fn an_icon_too_large_for_the_limit_is_halved_until_it_fits() {
+        let icon = noisy(1024);
+        let artwork = icon.artwork(1_000_000).unwrap();
+        assert_eq!((artwork.width, artwork.height), (512, 512));
+        assert!(artwork.png.len() <= 1_000_000, "{} bytes", artwork.png.len());
+        assert_eq!(decode(&artwork.png).rgba.len(), 512 * 512 * 4);
+    }
+
+    #[test]
+    fn any_full_size_icon_fits_the_servers_default_limit_whole() {
+        // Noise is the worst case: deflate cannot shrink it, with or without transparency.
+        let translucent: Vec<u8> = noisy_pixels(1024)
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|pixel| {
+                let alpha = pixel[0] ^ pixel[1];
+                [pixel[0].min(alpha), pixel[1].min(alpha), pixel[2].min(alpha), alpha]
             })
-            .collect()
-    }
-
-    #[test]
-    fn apples_png_becomes_a_standard_png() {
-        let converted = standard_png(&cgbi_icon()).unwrap();
-        assert!(converted.starts_with(SIGNATURE));
-        assert!(chunks(&converted).unwrap().all(|(kind, _)| &kind != b"CgBI"));
-        assert_eq!(pixels(&converted), ICON_RGBA);
-        assert_eq!(width(&converted), Some(ICON_SIZE));
-    }
-
-    #[test]
-    fn a_standard_png_is_kept_as_it_is() {
-        let converted = standard_png(&cgbi_icon()).unwrap();
-        assert_eq!(standard_png(&converted), Some(converted));
-    }
-
-    #[test]
-    fn filters_are_reversed() {
-        let row = 8;
-        let pixels: Vec<u8> = (0..16u8).map(|value| value * 7).collect();
-        let mut filtered = vec![1];
-        for column in 0..row {
-            let left = if column >= 4 { pixels[column - 4] } else { 0 };
-            filtered.push(pixels[column].wrapping_sub(left));
+            .collect();
+        let translucent = Icon::Bitmap(Bitmap::new(1024, 1024, translucent).unwrap());
+        for icon in [noisy(1024), translucent] {
+            let artwork = icon.artwork(5 << 20).unwrap();
+            assert_eq!((artwork.width, artwork.height), (1024, 1024));
         }
-        filtered.push(2);
-        for column in 0..row {
-            filtered.push(pixels[row + column].wrapping_sub(pixels[column]));
-        }
-        assert_eq!(unfilter(&filtered, row), Some(pixels));
+    }
+
+    #[test]
+    fn halving_stops_at_the_smallest_size() {
+        let artwork = noisy(512).artwork(1_000).unwrap_err();
+        assert_eq!((artwork.width, artwork.height), (MIN_SIDE, MIN_SIDE));
+        assert!(artwork.png.len() > 1_000);
     }
 
     #[test]
     fn other_data_is_not_an_icon() {
-        assert_eq!(standard_png(b"GIF89a"), None);
+        assert_eq!(Icon::read(b"GIF89a"), None);
         let mut truncated = cgbi_icon();
         truncated.truncate(40);
-        assert_eq!(standard_png(&truncated), None);
+        assert_eq!(Icon::read(&truncated), None);
     }
 }

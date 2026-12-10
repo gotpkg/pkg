@@ -322,9 +322,14 @@ fn an_ipa_dry_run_checks_it_and_asks_the_server_but_uploads_nothing() {
     );
     assert!(receipt["artifact"]["id"].is_null(), "a new build has no artifact yet");
     assert_eq!(receipt["unknown"], serde_json::json!([]));
+    assert_eq!(receipt["artwork"]["width"], 2);
     assert!(receipt["outcome"].is_null() && receipt["notifications"].is_null());
     let text = fixture.run(&[&PUBLISH_IPA[..], &["--dry-run"]].concat());
-    assert!(text.text().starts_with("Would publish Boxie 1.2 (1800000000) to "), "{}", text.stdout);
+    let text = text.text();
+    assert!(text.starts_with("Would publish Boxie 1.2 (1800000000) to "), "{text}");
+    let artwork =
+        |line: &str| line.trim_start().starts_with("artwork ") && line.ends_with(" bytes");
+    assert!(text.lines().any(|line| artwork(line) && line.contains(" 2×2 pixels, ")), "{text}");
     assert_eq!(fixture.snapshot(), before);
     let requests = fixture.server().requests();
     assert!(
