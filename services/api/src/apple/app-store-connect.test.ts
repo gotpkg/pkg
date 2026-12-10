@@ -1,5 +1,5 @@
 import { AppleDeveloperError } from "@gotpkg/server-core";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { appStoreConnectClient } from "./app-store-connect";
 import { generateTestKey, jsonResponse, scriptedFetch } from "./testing";
@@ -260,6 +260,34 @@ describe("appStoreConnectClient", () => {
             expect(failure).toBeInstanceOf(AppleDeveloperError);
             expect(failure).toMatchObject({ kind: "transient" });
         }
+    });
+
+    it("calls the runtime's own fetch as a plain function, as Workers require", async () => {
+        const receivers: unknown[] = [];
+        const spy = vi.spyOn(globalThis, "fetch").mockImplementation(function (this: unknown) {
+            receivers.push(this);
+            return Promise.resolve(jsonResponse({ data: [] }));
+        });
+        try {
+            const apple = appStoreConnectClient({ issuerId: "issuer", keyId: "KEY", privateKey });
+            expect(await apple.findDevice("00008110-000A1B2C3D4E5F6A")).toBeNull();
+        } finally {
+            spy.mockRestore();
+        }
+        // workerd refuses fetch called on any other object: "Illegal invocation".
+        expect(receivers).toHaveLength(1);
+        expect(receivers.every(self => self === undefined || self === globalThis)).toBe(true);
+    });
+
+    it("says why App Store Connect could not be reached", async () => {
+        const { fetch } = scriptedFetch(new TypeError("Network connection lost."));
+        const failure = await client(fetch)
+            .readDevice("D1")
+            .catch((error: unknown) => error);
+        expect(failure).toMatchObject({
+            kind: "transient",
+            message: "App Store Connect could not be reached: Network connection lost.",
+        });
     });
 
     it("reports other refusals as permanent with Apple's explanation and status, and never its token", async () => {

@@ -37,9 +37,11 @@ export async function appleRequest(http: AppleHttp, request: AppleRequest): Prom
         Accept: "application/json",
     };
     if (request.body !== undefined) headers["Content-Type"] = "application/json";
+    // Called on its own: Workers' fetch throws "Illegal invocation" when called as a method.
+    const { fetch } = http;
     let response: Response;
     try {
-        response = await http.fetch(url, {
+        response = await fetch(url, {
             method: request.method,
             headers,
             body: request.body === undefined ? null : JSON.stringify(request.body),
@@ -52,7 +54,7 @@ export async function appleRequest(http: AppleHttp, request: AppleRequest): Prom
             "transient",
             timedOut
                 ? `App Store Connect did not answer within ${timeoutMs / 1000} seconds.`
-                : "App Store Connect could not be reached.",
+                : `App Store Connect could not be reached: ${error instanceof Error ? error.message : String(error)}`,
         );
     }
     if (response.ok) return response;
