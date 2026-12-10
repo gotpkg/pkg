@@ -1,3 +1,37 @@
+## 0.1.3 (2026-12-10)
+
+### Features
+
+#### Choose which members can download each app on your pkg server
+
+A pkg server can now give each app to a different group of people. Every server has the group All members, which always holds everyone you have invited, and you can add your own groups, such as Family or Beta Testers. Each app is available to All members, to the custom groups you choose, or to administrators only; members outside its groups never see the app in pkg, get no notifications about it, cannot install it, and get no in-app updates for it. Administrators always see every app.
+
+Nothing changes when you upgrade: every existing app starts with All members, and so does each new app unless its first `pkg server publish --group <group>` names other groups. pkg itself always stays with All members, and an app left without any group is available to administrators only rather than to everyone. Taking someone out of a group, or a group off an app, applies at once, even to download links they already have; apps already on their iPhone keep working until their profiles expire.
+
+Manage groups on the website under Settings (Groups, Members and each app's page) or from the terminal with `pkg server groups`, `pkg server apps access` and `pkg server members add --group`. See "Choose who can download each app" in the guide to running a pkg server.
+
+#### Enroll members' iPhones and re-sign builds for them automatically
+
+Members of a pkg server can now enroll their iPhone from the server's website: Safari downloads a short-lived profile, and installing it in Settings sends the iPhone's identifier to the server and leaves nothing installed. Nobody has to look up or send a UDID anymore. The website then tells the member how far their device is, and in its settings they can enroll a replacement iPhone or an iPad, rename devices and remove old ones.
+
+With an App Store Connect API key in the server's settings, the server registers enrolled devices with Apple itself, waits out Apple's processing delay, and tells administrators by email and signed webhook when current builds miss a device. `pkg server resign` on your Mac then re-signs those builds, app extensions included, with fresh provisioning profiles and replaces them on the server in place: the version and build number stay the same and members get no new-build notification. Run it once, keep it polling with `--poll 15m`, or let it react to webhooks with `--listen`. Signing still happens only on your Mac. `pkg server devices` lists every enrolled device, its registration with Apple and the builds that miss it.
+
+Administrators manage webhook endpoints, enrolled devices and failed registrations under Provisioning and Webhooks in the website's settings. Without an App Store Connect key, the server still collects UDIDs for you to register by hand.
+
+#### Run your own pkg server for your iOS apps
+
+pkg can now run a private server for the iOS apps you build, so the people whose iPhones you have registered can install and update them without a cable, TestFlight or the App Store. You host one pkg server at your own domain, on Cloudflare Workers or with the Docker image `ghcr.io/gotpkg/pkg-server`, and invite people by email. Members sign in on the server's website with a passkey, an emailed sign-in link, or a password with an authenticator app, and get the pkg iOS app there. In pkg they install your builds and get a notification naming the app, its version and what changed when a new one arrives; the details are encrypted for each iPhone, so Apple's push service never sees them. You manage members, builds and notifications from the website's account settings.
+
+From your Mac, `pkg server login <url>` signs you in through the browser. `pkg server publish` archives, signs and uploads the app your `pkg-server.toml` describes, picking a build number newer than anything the server has; `pkg server publish --ipa <path>` publishes an IPA you already built, as in CI with an automation credential in `PKG_SERVER_TOKEN`. `pkg server list`, `pkg server info` and `pkg server members` (with `add` and `remove`) show and manage the server. Every one of them has `--dry-run` and `--output json`.
+
+Apps can also offer their own updates through pkg by adding the `PkgAppUpdates` Swift package from this repository. See the guides on running a pkg server, publishing iOS apps and adding in-app updates.
+
+### Fixes
+
+#### Confirmation dialogs on the pkg server website open in the middle of the window
+
+Dialogs that ask before an action, such as removing a member or deleting a group, opened in the top-left corner of the window.
+
 ## 0.1.2 (2026-11-23)
 
 ### Fixes
