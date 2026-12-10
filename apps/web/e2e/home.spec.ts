@@ -105,6 +105,15 @@ test("pkg keeps All members, and its app page says why", async ({ page, request 
     ).toBeVisible();
     await expect(allMembers).toBeChecked();
     expect(await appGroupIds(request, pkg.id)).toEqual(["all-members"]);
+
+    // All members' own page offers no way to take pkg off it either.
+    await page.goto("/settings/groups/all-members");
+    const row = page
+        .getByRole("list", { name: "Apps", exact: true })
+        .getByRole("listitem")
+        .filter({ hasText: "pkg" });
+    await expect(row.getByRole("button", { name: "Remove" })).toHaveCount(0);
+    await expect(row).toContainText("pkg keeps All members");
 });
 
 test.describe("on an iPhone that cannot run pkg", () => {

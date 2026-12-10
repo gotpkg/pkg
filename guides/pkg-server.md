@@ -134,7 +134,7 @@ pkg server apps access com.example.boxie --group "Beta Testers" --dry-run
 pkg server apps access com.example.boxie --group "Beta Testers"
 ```
 
-Without `--group`, the command shows the app's groups. With one or more `--group`, it replaces them: to keep everyone, include `--group "All members"`. `--clear` leaves the app to administrators only. The first publication of a new app can choose its groups too, with `pkg server publish --group "Beta Testers"`; after that, publishing never changes an app's groups. The website does the same under Settings: Groups to create groups and manage their addresses, Members to choose an address's groups, and an app's page under Apps to choose who can download it.
+Without `--group`, the command shows the app's groups. With one or more `--group`, it replaces them: to keep everyone, include `--group "All members"`. `--clear` leaves the app to administrators only. The first publication of a new app can choose its groups too, with `pkg server publish --group "Beta Testers"`; after that, publishing never changes an app's groups. The website does the same under Settings: Groups to create groups and manage their addresses and apps, Members to choose an address's groups, and an app's page under Apps to choose who can download it. Adding an app to a group on the group's page keeps the app's other groups.
 
 Two rules keep this safe:
 

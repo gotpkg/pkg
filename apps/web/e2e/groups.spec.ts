@@ -146,6 +146,43 @@ test("an invited address joins a group before it joins the server, and leaves it
     expect(await groupAddresses(request, groupId)).toEqual([]);
 });
 
+test("a group's page adds an app and removes one, asking first when it's the app's only group", async ({
+    page,
+    request,
+}) => {
+    await page.goto(`/settings/groups/${groupId}`);
+    const add = page.getByRole("form", { name: "Add an app" });
+    await add.getByRole("combobox", { name: "App" }).selectOption({ label: "Kite" });
+    await add.getByRole("button", { name: "Add" }).click();
+
+    await expect(page.getByRole("status")).toContainText("Kite was added");
+    const apps = page.getByRole("list", { name: "Apps", exact: true });
+    const kite = apps.getByRole("listitem").filter({ hasText: "Kite" });
+    await expect(kite).toBeVisible();
+    // Adding keeps the app's other groups.
+    expect((await appGroupIds(request, kiteId)).sort()).toEqual(["all-members", groupId].sort());
+    // An app already in the group is not offered again.
+    await expect(
+        add.getByRole("combobox", { name: "App" }).getByRole("option", { name: "Kite" }),
+    ).toHaveCount(0);
+
+    // Kite keeps All members, so removing this group asks nothing.
+    await kite.getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByRole("status")).toContainText("Kite was removed");
+    expect(await appGroupIds(request, kiteId)).toEqual(["all-members"]);
+
+    // Lantern has no other group: removing this one asks first, saying who keeps it.
+    await setAppGroups(request, lanternId, [groupId]);
+    await page.reload();
+    const lantern = apps.getByRole("listitem").filter({ hasText: "Lantern" });
+    await lantern.getByRole("button", { name: "Remove" }).click();
+    const dialog = page.getByRole("dialog", { name: `Remove Lantern from ${RENAMED}?` });
+    await expect(dialog).toContainText("administrators only");
+    await dialog.getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByRole("status")).toContainText("Lantern was removed");
+    expect(await appGroupIds(request, lanternId)).toEqual([]);
+});
+
 test("a group's page lists its apps and marks each one it is the only group of", async ({
     page,
     request,
@@ -189,7 +226,7 @@ test("deleting a group asks first and leaves the apps it was the only group of t
     expect((await request.get(`/settings/groups/${groupId}`)).status()).toBe(404);
 });
 
-test("All members lists every invited or active address and its apps, and can't be changed", async ({
+test("All members lists every invited or active address and its apps, and only its apps change", async ({
     page,
 }) => {
     await page.goto("/settings/groups");
@@ -197,7 +234,7 @@ test("All members lists every invited or active address and its apps, and can't 
 
     await expect(page).toHaveURL("/settings/groups/all-members");
     await expect(page.getByRole("heading", { name: "All members", level: 1 })).toBeVisible();
-    await expect(page.getByText("can’t be renamed, deleted or changed")).toBeVisible();
+    await expect(page.getByText("can’t be renamed or deleted")).toBeVisible();
     await expect(
         page
             .getByRole("list", { name: "Addresses" })
@@ -209,8 +246,18 @@ test("All members lists every invited or active address and its apps, and can't 
     await expect(apps).not.toContainText("Lantern");
     await expect(page.getByRole("form", { name: "Name and description" })).toHaveCount(0);
     await expect(page.getByRole("form", { name: "Add an address" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Remove" })).toHaveCount(0);
+    await expect(
+        page.getByRole("list", { name: "Addresses" }).getByRole("button", { name: "Remove" }),
+    ).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Delete group" })).toHaveCount(0);
+    // Its apps can change: an app can be given to everyone, or taken from them, here too.
+    await expect(page.getByRole("form", { name: "Add an app" })).toBeVisible();
+    await expect(
+        apps
+            .getByRole("listitem")
+            .filter({ hasText: "Kite" })
+            .getByRole("button", { name: "Remove" }),
+    ).toBeVisible();
 });
 
 test("a member who is not an administrator gets the not-found page", async ({

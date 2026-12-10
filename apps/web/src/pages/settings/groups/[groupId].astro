@@ -13,9 +13,11 @@ import Icon from "../../../components/Icon.astro";
 import NextPage from "../../../components/NextPage.astro";
 import Notice from "../../../components/Notice.astro";
 import Settings from "../../../layouts/Settings.astro";
+import { allApps } from "../../../lib/all-apps";
 import { memberStateLabel } from "../../../lib/format";
 import { deletionWarning, type GroupDeletion, groupRefusal } from "../../../lib/groups";
 import { hasProblemCode, problemMessage } from "../../../lib/problems";
+import { changeAppGroup } from "../../../server/app-groups";
 import { setFlash } from "../../../server/flash";
 import { afterChange, doneMessage, textField } from "../../../server/forms";
 import { isAdministrator, signedInMember } from "../../../server/member";
@@ -62,6 +64,15 @@ if (Astro.request.method === "POST") {
             return afterChange(page, "removed");
         }
         error = { email, message: groupRefusal(failure, email) };
+    } else if (intent === "add-app" || intent === "remove-app") {
+        const appId = textField(form, "app");
+        const added = intent === "add-app";
+        const failure = await changeAppGroup(client, appId, groupId, added ? "add" : "remove");
+        if (failure === undefined) {
+            const changed = `${page}?app=${encodeURIComponent(appId)}`;
+            return afterChange(changed, added ? "app-added" : "app-removed");
+        }
+        error = { email: null, message: groupRefusal(failure) };
     } else if (intent === "delete") {
         const { data, error: failure } = await deleteGroup({ client, path: { groupId } });
         if (data !== undefined) {
@@ -90,12 +101,26 @@ const { data: addresses } = await listGroupMembers({
     query: { limit: 100, ...(cursor === undefined ? {} : { cursor }) },
     throwOnError: true,
 });
+const catalog = await allApps(client);
+const { server } = Astro.locals.page;
+const pkgAppId =
+    catalog.find(app => app.teamId === server.pkgTeamId && app.bundleId === server.pkgBundleId)
+        ?.id ?? null;
+const inGroup = new Set(apps.map(app => app.id));
+const addable = catalog
+    .filter(app => !inGroup.has(app.id))
+    .sort((left, right) => left.name.localeCompare(right.name));
+const audience = builtIn ? "Every member" : "Every member of this group";
+const changedApp =
+    catalog.find(app => app.id === Astro.url.searchParams.get("app"))?.name ?? "The app";
 const done = doneMessage(Astro.url, {
     created:
-        "The group was created. Add addresses to it, then choose it under “Who can download” on an app’s page.",
+        "The group was created. Add addresses and apps to it, or choose it under “Who can download” on an app’s page.",
     saved: "The group was saved.",
     added: "The address was added.",
     removed: "The address was removed from the group.",
+    "app-added": `${changedApp} was added. ${audience} can download it.`,
+    "app-removed": `${changedApp} was removed from this group.`,
 });
 ---
 
@@ -115,9 +140,9 @@ const done = doneMessage(Astro.url, {
 
     {builtIn ? (
         <Notice>
-            All members always holds every invited or active address, so it can’t be renamed,
-            deleted or changed. To give an app to only some people, create a group under Groups and
-            choose it on the app’s page.
+            All members always holds every invited or active address, so its addresses can’t be
+            changed, and it can’t be renamed or deleted. To give an app to only some people, create
+            a group under Groups and add the app there.
         </Notice>
     ) : null}
 
@@ -178,14 +203,32 @@ const done = doneMessage(Astro.url, {
     <section aria-labelledby="group-apps" class="settings-section">
         <h2 class="section-title" id="group-apps">Apps</h2>
         <p class="muted small max-w-[64ch]">
-            {builtIn ? "Every member" : "Every member of this group"} can see and download these
-            apps. Choose an app’s groups on its page. “Only group” marks an app no other group has:
-            without this group, only administrators could download it.
+            {audience} can see and download these apps. Adding an app keeps its other groups. “Only
+            group” marks an app no other group has: without this group, only administrators could
+            download it.
         </p>
+        {addable.length === 0 ? (
+            catalog.length === 0 ? null : (
+                <p class="muted small">Every app is in this group.</p>
+            )
+        ) : (
+            <form aria-label="Add an app" class="box box-body flex flex-col gap-4" method="post">
+                <input name="intent" type="hidden" value="add-app" />
+                <div class="field max-w-sm">
+                    <label class="field-label" for="field-app">App</label>
+                    <select class="input" id="field-app" name="app" required>
+                        {addable.map(app => <option value={app.id}>{app.name}</option>)}
+                    </select>
+                </div>
+                <button class="button button-secondary self-start" type="submit">Add</button>
+            </form>
+        )}
         <ul aria-labelledby="group-apps" class="box m-0 list-none p-0">
             {apps.length === 0 ? (
                 <li class="box-empty">
-                    No app names this group. Choose it under “Who can download” on an app’s page.
+                    {catalog.length === 0
+                        ? "There are no apps yet. Publish one, then add it here."
+                        : "No app names this group yet."}
                 </li>
             ) : (
                 apps.map(app => <li class="box-row link-row">
@@ -197,6 +240,32 @@ const done = doneMessage(Astro.url, {
                         {app.soleGroup ? <span class="badge badge-brand">Only group</span> : null}
                         <Icon class="muted ml-auto" name="chevron-right" />
                     </a>
+                    {builtIn && app.id === pkgAppId ? (
+                        <span class="muted small max-w-[28ch]">
+                            pkg keeps All members: members install every other app through it.
+                        </span>
+                    ) : app.soleGroup ? (
+                        <ConfirmDialog
+                            confirm="Remove"
+                            fields={{ intent: "remove-app", app: app.id }}
+                            id={`remove-app-${app.id}`}
+                            title={`Remove ${app.name} from ${name}?`}
+                            trigger="Remove"
+                            triggerClass="button button-secondary"
+                        >
+                            <p>
+                                {name} is its only group, so {app.name} becomes available to
+                                administrators only. Members lose it, its download links and its
+                                updates at once.
+                            </p>
+                        </ConfirmDialog>
+                    ) : (
+                        <form method="post">
+                            <input name="intent" type="hidden" value="remove-app" />
+                            <input name="app" type="hidden" value={app.id} />
+                            <button class="button button-secondary" type="submit">Remove</button>
+                        </form>
+                    )}
                 </li>)
             )}
         </ul>
