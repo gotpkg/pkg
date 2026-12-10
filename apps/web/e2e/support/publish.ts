@@ -9,6 +9,8 @@ export interface FixtureRelease {
     version: string;
     build: string;
     notes?: string;
+    /** The UDIDs the build's profile lists; the fixture's own device by default. */
+    devices?: string[];
 }
 
 async function json<T>(response: Awaited<ReturnType<APIRequestContext["get"]>>): Promise<T> {

@@ -12,6 +12,10 @@ export const IOS_27_SAFARI =
 export const IOS_26_SAFARI =
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1";
 
+/** Safari on a Mac, as Safari on an iPad also presents itself by default. */
+export const MAC_SAFARI =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15";
+
 /** A UDID in the newer form, 8 and 16 hexadecimal digits, unique to the test. */
 export function newUdid(): string {
     return `00008140-${randomBytes(8).toString("hex").toUpperCase()}`;

@@ -11,9 +11,15 @@ import Field from "../../components/Field.astro";
 import LocalTime from "../../components/LocalTime.astro";
 import Notice from "../../components/Notice.astro";
 import SettingsHeading from "../../components/SettingsHeading.astro";
+import TouchScreenOnly from "../../components/TouchScreenOnly.astro";
 import Settings from "../../layouts/Settings.astro";
 import { deviceStatus, enrollmentOutcome } from "../../lib/devices";
-import { iosDeviceKind, iosMajorVersion, PKG_MINIMUM_IOS } from "../../lib/ios-version";
+import {
+    iosDeviceKind,
+    iosMajorVersion,
+    PKG_MINIMUM_IOS,
+    presentsAsMac,
+} from "../../lib/ios-version";
 import { hasProblemCode, isMalformedAt, problemMessage } from "../../lib/problems";
 import { requestedEnrollment } from "../../lib/requested-enrollment";
 import { setFlash, takeFlash } from "../../server/flash";
@@ -27,6 +33,9 @@ const userAgent = Astro.request.headers.get("user-agent") ?? "";
 const iosVersion = iosMajorVersion(userAgent);
 const tooOld = iosVersion !== undefined && iosVersion < PKG_MINIMUM_IOS;
 const kind = iosDeviceKind(userAgent);
+// Safari on an iPad presents itself as a Mac; the browser tells the two apart by touch screen.
+const enrollKind = kind ?? (presentsAsMac(userAgent) ? "iPad" : undefined);
+const openOnDevice = "To enroll an iPhone or iPad, open this page in Safari on it.";
 
 let error: string | null = null;
 if (Astro.request.method === "POST") {
@@ -196,15 +205,22 @@ const done = doneMessage(Astro.url, {
                     This device runs iOS {iosVersion}, and pkg needs iOS {PKG_MINIMUM_IOS} or later,
                     so enrolling it wouldn’t help.
                 </p>
-            ) : kind === undefined ? (
-                <p>To enroll an iPhone or iPad, open this page in Safari on it.</p>
-            ) : enrollment !== null ? (
-                <EnrollmentRequest kind={kind} requested={enrollment} />
+            ) : enrollKind === undefined ? (
+                <p>{openOnDevice}</p>
             ) : (
-                <form method="post">
-                    <input name="intent" type="hidden" value="enroll" />
-                    <button class="button button-primary" type="submit">Enroll this {kind}</button>
-                </form>
+                <TouchScreenOnly active={kind === undefined}>
+                    {enrollment !== null ? (
+                        <EnrollmentRequest kind={enrollKind} requested={enrollment} />
+                    ) : (
+                        <form method="post">
+                            <input name="intent" type="hidden" value="enroll" />
+                            <button class="button button-primary" type="submit">
+                                Enroll this {enrollKind}
+                            </button>
+                        </form>
+                    )}
+                    <p slot="fallback">{openOnDevice}</p>
+                </TouchScreenOnly>
             )}
         </div>
     </section>

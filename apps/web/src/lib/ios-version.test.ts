@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { iosDeviceKind, iosMajorVersion } from "./ios-version";
+import { iosDeviceKind, iosMajorVersion, presentsAsMac } from "./ios-version";
 
 const safari = (os: string, version: string) =>
     `Mozilla/5.0 (iPhone; CPU iPhone OS ${os} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version} Mobile/15E148 Safari/604.1`;
@@ -32,6 +32,12 @@ describe("iosMajorVersion", () => {
         const ipad =
             "Mozilla/5.0 (iPad; CPU OS 16_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1";
         expect(iosMajorVersion(ipad)).toBe(16);
+    });
+
+    it("reads an iPod touch's OS token, so the page knows it can't run pkg", () => {
+        const ipod =
+            "Mozilla/5.0 (iPod touch; CPU iPhone OS 15_8 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Mobile/15E148 Safari/604.1";
+        expect(iosMajorVersion(ipod)).toBe(15);
     });
 
     it("says nothing for other devices, including an iPad that presents itself as a Mac", () => {
@@ -66,5 +72,19 @@ describe("iosDeviceKind", () => {
             ),
         ).toBeUndefined();
         expect(iosDeviceKind("")).toBeUndefined();
+    });
+});
+
+describe("presentsAsMac", () => {
+    it("recognizes Safari on a Mac, as Safari on an iPad presents itself by default", () => {
+        const mac =
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15";
+        expect(presentsAsMac(mac)).toBe(true);
+        expect(presentsAsMac(safari("18_7", "27.3"))).toBe(false);
+        expect(
+            presentsAsMac(
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
+            ),
+        ).toBe(false);
     });
 });

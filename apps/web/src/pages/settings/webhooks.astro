@@ -30,8 +30,11 @@ if (!isAdministrator(signedInMember(Astro.locals))) {
 }
 const { client } = Astro.locals.api;
 
-/** A signing secret just issued, shown once after redirecting: the server never shows it again. */
-const Issued = z.object({ url: z.string(), secret: z.string() });
+/**
+ * A signing secret just issued, shown once after redirecting: the server never shows it again. The
+ * endpoint goes by ID, as its URL can be too long for a cookie.
+ */
+const Issued = z.object({ webhookId: z.string(), secret: z.string() });
 /** A test delivery's result, shown once after redirecting, so reloading sends no other. */
 const Tested = z.object({
     webhookId: z.string(),
@@ -68,7 +71,7 @@ if (Astro.request.method === "POST") {
         });
         if (data !== undefined) {
             setFlash(Astro.cookies, Astro.url, PAGE, "secret", {
-                url: data.endpoint.url,
+                webhookId: data.endpoint.id,
                 secret: data.secret,
             } satisfies z.infer<typeof Issued>);
             return afterChange(PAGE, "created");
@@ -99,7 +102,7 @@ if (Astro.request.method === "POST") {
         const { data, error: failure } = await rotateWebhookSecret({ client, path });
         if (data !== undefined) {
             setFlash(Astro.cookies, Astro.url, PAGE, "secret", {
-                url: data.endpoint.url,
+                webhookId: data.endpoint.id,
                 secret: data.secret,
             } satisfies z.infer<typeof Issued>);
             return afterChange(PAGE, "rotated");
@@ -143,6 +146,8 @@ const isGet = Astro.request.method === "GET";
 const issued = isGet
     ? (Issued.safeParse(takeFlash(Astro.cookies, PAGE, "secret")).data ?? null)
     : null;
+const issuedFor =
+    endpoints.data.items.find(endpoint => endpoint.id === issued?.webhookId)?.url ?? "the endpoint";
 const tested = isGet
     ? (Tested.safeParse(takeFlash(Astro.cookies, PAGE, "test")).data ?? null)
     : null;
@@ -160,7 +165,7 @@ const tested = isGet
         <Notice tone="success">
             <div class="flex flex-col gap-2">
                 <span>
-                    Copy the signing secret for {issued.url} now: it’s shown only once. Give it
+                    Copy the signing secret for {issuedFor} now: it’s shown only once. Give it
                     to{" "} <code class="mono">pkg server resign</code> as{" "}
                     <code class="mono">PKG_SERVER_WEBHOOK_SECRET</code>.
                 </span>

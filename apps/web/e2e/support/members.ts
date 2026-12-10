@@ -1,5 +1,7 @@
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
 import { expect } from "@playwright/test";
+
+import { adminApi } from "./clients";
 
 /** Lists `email` as a member and returns the invitation link to open. */
 export async function invitationLink(admin: APIRequestContext, email: string): Promise<string> {
@@ -17,6 +19,20 @@ export async function join(page: Page, link: string, name: string): Promise<void
     await page.getByRole("button", { name: "Join" }).click();
     await page.getByRole("link", { name: "Continue" }).click();
     await expect(page.getByRole("heading", { name: /^Get pkg/, level: 1 })).toBeVisible();
+}
+
+/** Lists `email` as a member through the administrator's API and joins as them with `name`. */
+export async function joinAsNewMember(
+    page: Page,
+    baseURL: string,
+    testInfo: TestInfo,
+    email: string,
+    name: string,
+): Promise<void> {
+    const admin = await adminApi(baseURL, testInfo);
+    const link = await invitationLink(admin, email);
+    await admin.dispose();
+    await join(page, link, name);
 }
 
 /** The header's link to the account settings, named for the member it belongs to. */

@@ -120,6 +120,31 @@ test("an endpoint's secret shows once, a test reaches it, and it can be disabled
     await expect(page.getByRole("listitem").filter({ hasText: endpointUrl })).toHaveCount(0);
 });
 
+test("the secret of an endpoint with the longest URL the server accepts still shows once", async ({
+    page,
+}) => {
+    const base = "https://hooks.example.com/";
+    const longUrl = `${base}${"a/".repeat((2048 - base.length) / 2)}`;
+    expect(longUrl).toHaveLength(2048);
+    await page.goto("/settings/webhooks");
+    const form = page.getByRole("form", { name: "Add an endpoint" });
+    await form.getByLabel("URL").fill(longUrl);
+    await form.getByRole("checkbox", { name: /reprovision\.needed/ }).check();
+    await form.getByRole("button", { name: "Add endpoint" }).click();
+
+    const issued = page.getByRole("status").filter({ hasText: "shown only once" });
+    await expect(issued).toContainText(longUrl);
+    await expect(issued.locator("code").filter({ hasText: /^pkgw_/ })).toHaveCount(1);
+
+    const endpoint = page.getByRole("listitem").filter({ hasText: longUrl });
+    await endpoint.getByRole("button", { name: "Delete" }).click();
+    await page
+        .getByRole("dialog", { name: "Delete this endpoint?" })
+        .getByRole("button", { name: "Delete" })
+        .click();
+    await expect(page.getByRole("listitem").filter({ hasText: longUrl })).toHaveCount(0);
+});
+
 test("an endpoint the server can't use is refused with what it accepts", async ({ page }) => {
     await page.goto("/settings/webhooks");
     const form = page.getByRole("form", { name: "Add an endpoint" });

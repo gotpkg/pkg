@@ -43,10 +43,12 @@ describe("enrollmentOutcome", () => {
     });
 
     it("still says the device wasn't enrolled for an outcome this page doesn't know", () => {
-        expect(enrollmentOutcome("on-fire", "devices")).toEqual({
-            tone: "danger",
-            message: "Your device wasn’t enrolled. Start again.",
-        });
+        for (const value of ["on-fire", "valueOf", "toString", "constructor", "__proto__"]) {
+            expect(enrollmentOutcome(value, "devices")).toEqual({
+                tone: "danger",
+                message: "Your device wasn’t enrolled. Start again.",
+            });
+        }
     });
 });
 

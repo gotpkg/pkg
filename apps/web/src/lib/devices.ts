@@ -35,10 +35,8 @@ export function enrollmentOutcome(value: string | null, page: EnrollmentPage): O
             message: `You already have as many devices as this server allows. Remove one ${where} first.`,
         };
     }
-    return {
-        tone: "danger",
-        message: REFUSALS[value] ?? "Your device wasn’t enrolled. Start again.",
-    };
+    const refusal = Object.hasOwn(REFUSALS, value) ? REFUSALS[value] : undefined;
+    return { tone: "danger", message: refusal ?? "Your device wasn’t enrolled. Start again." };
 }
 
 /** A device's status for pkg: a short label and what it means for the member. */

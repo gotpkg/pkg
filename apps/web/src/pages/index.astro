@@ -10,13 +10,14 @@ import HandOff from "../components/HandOff.astro";
 import Icon from "../components/Icon.astro";
 import InstallationHelp from "../components/InstallationHelp.astro";
 import Notice from "../components/Notice.astro";
+import TouchScreenOnly from "../components/TouchScreenOnly.astro";
 import CopyButton from "../islands/CopyButton";
 import Member from "../layouts/Member.astro";
 import { connectionLink } from "../lib/connection-link";
 import { deviceStatus, enrollmentOutcome } from "../lib/devices";
 import { findApp } from "../lib/find-app";
 import { formatVersion } from "../lib/format";
-import { iosDeviceKind, iosMajorVersion, PKG_MINIMUM_IOS } from "../lib/ios-version";
+import { iosDeviceKind, iosMajorVersion, PKG_MINIMUM_IOS, presentsAsMac } from "../lib/ios-version";
 import { problemMessage } from "../lib/problems";
 import { requestedEnrollment } from "../lib/requested-enrollment";
 import { requestedInstallation } from "../lib/requested-installation";
@@ -42,9 +43,14 @@ const { server } = Astro.locals.page;
 const userAgent = Astro.request.headers.get("user-agent") ?? "";
 const iosVersion = iosMajorVersion(userAgent);
 const tooOld = iosVersion !== undefined && iosVersion < PKG_MINIMUM_IOS;
-// The device this browser runs on, which enrollment names; none on a computer.
+// The device this browser runs on, which enrollment names; none on a computer. Safari on an iPad
+// presents itself as a Mac, so on a Mac the page offers enrolling an iPad once the browser reports
+// a touch screen.
 const kind = iosDeviceKind(userAgent);
+const enrollKind = kind ?? (presentsAsMac(userAgent) ? "iPad" : undefined);
 const deviceNoun = kind === "iPad" ? "iPad" : "iPhone";
+const openOnIphone =
+    "A build installs only on devices it lists, so the operator needs to know your iPhone. To enroll it, open this page in Safari on your iPhone.";
 
 let installFailure: string | null = null;
 let enrollFailure: string | null = null;
@@ -164,29 +170,32 @@ const done = doneMessage(Astro.url, {
                             <a class="text-link" href="/settings/devices">Devices</a> in your
                             account settings.
                         </p>
-                    ) : enrollment !== null && kind !== undefined ? (
-                        <EnrollmentRequest kind={kind} requested={enrollment} />
-                    ) : kind !== undefined ? (
-                        <form class="flex flex-col gap-3" method="post">
-                            <p>
-                                A build installs only on devices it lists, so the operator needs to
-                                know this {kind}. Enrolling downloads a short-lived profile;
-                                installing it in Settings sends the {kind}’s identifier to this
-                                server and leaves nothing installed.
-                            </p>
-                            <input name="intent" type="hidden" value="enroll" />
-                            <button
-                                class="button button-primary button-large self-start"
-                                type="submit"
-                            >
-                                Enroll this {kind} <Icon name="arrow-right" />
-                            </button>
-                        </form>
+                    ) : enrollKind === undefined ? (
+                        <p>{openOnIphone}</p>
                     ) : (
-                        <p>
-                            A build installs only on devices it lists, so the operator needs to know
-                            your iPhone. To enroll it, open this page in Safari on your iPhone.
-                        </p>
+                        <TouchScreenOnly active={kind === undefined}>
+                            {enrollment !== null ? (
+                                <EnrollmentRequest kind={enrollKind} requested={enrollment} />
+                            ) : (
+                                <form class="flex flex-col gap-3" method="post">
+                                    <p>
+                                        A build installs only on devices it lists, so the operator
+                                        needs to know this {enrollKind}. Enrolling downloads a
+                                        short-lived profile; installing it in Settings sends
+                                        the{" "} {enrollKind}’s identifier to this server and leaves
+                                        nothing installed.
+                                    </p>
+                                    <input name="intent" type="hidden" value="enroll" />
+                                    <button
+                                        class="button button-primary button-large self-start"
+                                        type="submit"
+                                    >
+                                        Enroll this {enrollKind} <Icon name="arrow-right" />
+                                    </button>
+                                </form>
+                            )}
+                            <p slot="fallback">{openOnIphone}</p>
+                        </TouchScreenOnly>
                     )}
                     {enrollFailure === null ? null : (
                         <p class="parcel-error" role="alert">{enrollFailure}</p>

@@ -1,32 +1,19 @@
-import type { Page, TestInfo } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
-import { adminApi } from "./support/clients";
 import {
     IOS_26_SAFARI,
     IOS_27_SAFARI,
+    MAC_SAFARI,
     newUdid,
     respondAsDevice,
     startEnrollment,
 } from "./support/devices";
 import { expect, test } from "./support/fixtures";
-import { invitationLink, join } from "./support/members";
+import { joinAsNewMember } from "./support/members";
 
 // Enrolling a device on the home page before pkg (README "Enrolling a device"). Each test joins as
 // a member of its own, so no other file's choices change what it is offered. These servers have no
 // App Store Connect key, so a received device waits for the operator to register it.
-
-async function joinAsNewMember(
-    page: Page,
-    baseURL: string,
-    testInfo: TestInfo,
-    email: string,
-    name: string,
-): Promise<void> {
-    const admin = await adminApi(baseURL, testInfo);
-    const link = await invitationLink(admin, email);
-    await admin.dispose();
-    await join(page, link, name);
-}
 
 function installStep(page: Page) {
     return page
@@ -158,4 +145,49 @@ test("a computer's browser is told to open the page in Safari on the iPhone to e
         page.getByText("To enroll an iPhone or iPad, open this page in Safari on it."),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: /^Enroll this/ })).toHaveCount(0);
+});
+
+test.describe("on an iPad whose Safari presents itself as a Mac", () => {
+    test.use({ userAgent: MAC_SAFARI, hasTouch: true });
+
+    test("the page tells the iPad from a Mac by its touch screen and enrolls it", async ({
+        page,
+        baseURL,
+    }, testInfo) => {
+        await joinAsNewMember(page, baseURL!, testInfo, "ines@example.test", "Ines Tablet");
+        await expect(
+            page.getByText("To enroll it, open this page in Safari on your iPhone."),
+        ).toBeHidden();
+        await startEnrollment(page, "Enroll this iPad");
+        await expect(
+            page.getByText("Open Settings, tap Profile Downloaded, then Install."),
+        ).toBeVisible();
+
+        await page.goto("/settings/devices");
+        await expect(page.getByRole("button", { name: "Enroll this iPad" })).toBeVisible();
+        await expect(
+            page.getByText("To enroll an iPhone or iPad, open this page in Safari on it."),
+        ).toBeHidden();
+    });
+});
+
+test.describe("in Safari on a Mac", () => {
+    test.use({ userAgent: MAC_SAFARI });
+
+    test("the page offers no enrollment, as a Mac has no touch screen", async ({
+        page,
+        baseURL,
+    }, testInfo) => {
+        await joinAsNewMember(page, baseURL!, testInfo, "milo@example.test", "Milo Mac");
+        await expect(
+            page.getByText("To enroll it, open this page in Safari on your iPhone."),
+        ).toBeVisible();
+        await expect(page.getByRole("button", { name: /^Enroll this/ })).toHaveCount(0);
+
+        await page.goto("/settings/devices");
+        await expect(
+            page.getByText("To enroll an iPhone or iPad, open this page in Safari on it."),
+        ).toBeVisible();
+        await expect(page.getByRole("button", { name: /^Enroll this/ })).toHaveCount(0);
+    });
 });

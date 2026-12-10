@@ -1,7 +1,7 @@
 /** The oldest major iOS version pkg runs on (README "Getting pkg"). */
 export const PKG_MINIMUM_IOS = 27;
 
-const IOS_DEVICE = /\((?:iPhone|iPad|iPod);[^)]*like Mac OS X\)/;
+const IOS_DEVICE = /\((?:iPhone|iPad|iPod(?: touch)?);[^)]*like Mac OS X\)/;
 const OS_TOKEN = /OS (\d+)_(\d+)/;
 const SAFARI_VERSION = /Version\/(\d+)/;
 
@@ -42,4 +42,14 @@ const DEVICE_KIND = /\((iPhone|iPad|iPod touch);[^)]*like Mac OS X\)/;
  */
 export function iosDeviceKind(userAgent: string): IosDeviceKind | undefined {
     return DEVICE_KIND.exec(userAgent)?.[1] as IosDeviceKind | undefined;
+}
+
+const MAC = /\(Macintosh;/;
+
+/**
+ * Whether the browser presents itself as a Mac, as Safari on an iPad does by default. Only the
+ * browser can tell such an iPad from a Mac, by its touch screen.
+ */
+export function presentsAsMac(userAgent: string): boolean {
+    return MAC.test(userAgent);
 }

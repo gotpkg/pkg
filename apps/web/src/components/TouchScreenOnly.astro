@@ -1,0 +1,34 @@
+---
+/**
+ * What the page offers an iPad whose Safari presents itself as a Mac, which the server can't tell
+ * from a Mac. When `active`, the slot stays hidden, and the `fallback` slot shows, unless the
+ * browser reports a touch screen, which a Mac's never does. Otherwise the slot shows as is.
+ */
+interface Props {
+    active: boolean;
+}
+
+const { active } = Astro.props;
+---
+
+{active ? (
+    <>
+        <div hidden>
+            <slot />
+        </div>
+        <div>
+            <slot name="fallback" />
+        </div>
+        {/* Runs as the page is parsed, before HandOff's module script hands a request to iOS: once
+        that starts a navigation, the page runs no later module script. */}
+        <script is:inline>
+            if (navigator.maxTouchPoints > 0) {
+                const fallback = document.currentScript.previousElementSibling;
+                fallback.hidden = true;
+                fallback.previousElementSibling.hidden = false;
+            }
+        </script>
+    </>
+) : (
+    <slot />
+)}
