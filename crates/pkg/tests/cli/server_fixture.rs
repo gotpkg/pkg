@@ -9,7 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
-use crate::fake_server::{self, FakeServer, Response, Tokens};
+use crate::fake_server::{self, DEVICE, FakeServer, Response, Tokens};
 use crate::ipa_fixture::IpaFixture;
 use crate::support::{Fixture, Outcome};
 
@@ -18,6 +18,10 @@ pub(crate) const MEMBER: &str = "noah@example.com";
 pub(crate) const INVITED: &str = "sam@example.com";
 pub(crate) const TEAM: &str = "ABCDE12345";
 pub(crate) const BOXIE: &str = "com.example.boxie";
+pub(crate) const WIDGET: &str = "com.example.boxie.widget";
+pub(crate) const NOTES: &str = "com.example.notes";
+/// The member's device, which the seeded builds do not cover.
+pub(crate) const NEW_DEVICE: &str = "00008120-001A2B3C4D5E6F70";
 /// Boxie's current build in the seeded server, version 1.2.
 pub(crate) const CURRENT_BUILD: &str = "1700000000";
 /// The build of the seeded `Boxie.ipa`, version 1.2.
@@ -79,6 +83,91 @@ printf '@NAME@ %s\n' "$*" >> "$tools/calls"
 if [ -f "$tools/fail-@NAME@" ]; then echo "@NAME@: failed" >&2; exit 1; fi
 "#;
 
+/// A stand-in for codesign. It logs each call and its environment, and acts by what the call
+/// asks: `--extract-certificates=<prefix>` writes `certificate.der` as `<prefix>0`; `-d
+/// --entitlements` prints entitlements naming the bundle; `--sign` copies the entitlements file it
+/// is given to `signed-<bundle>.entitlements` and rewrites the bundle's signature; `--verify`
+/// succeeds. A file `fail-codesign` fails every call, `fail-codesign-<action>` (`sign`, `verify`,
+/// `entitlements`, `extract-certificates`) only that action, and `fail-codesign-<action>-<bundle>`
+/// only that action on the bundle with that file name, such as `Notes.app`.
+const CODESIGN: &str = r#"#!/bin/sh
+tools='@TOOLS@'
+printf 'codesign %s\n' "$*" >> "$tools/calls"
+{ echo "== codesign"; env; } >> "$tools/env"
+if [ -f "$tools/fail-codesign" ]; then echo "codesign: failed" >&2; exit 1; fi
+action=other
+for argument in "$@"; do
+  case "$argument" in
+    --verify) action=verify;;
+    --sign) action=sign;;
+    --extract-certificates=*) action=extract-certificates; prefix=${argument#--extract-certificates=};;
+    --entitlements) [ "$action" = other ] && action=entitlements;;
+  esac
+done
+for bundle; do :; done
+name=$(basename "$bundle")
+if [ -f "$tools/fail-codesign-$action" ] || [ -f "$tools/fail-codesign-$action-$name" ]; then
+  echo "codesign: $action failed for $name" >&2; exit 1
+fi
+case "$action" in
+  extract-certificates) cp "$tools/certificate.der" "${prefix}0";;
+  entitlements)
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n\t<key>application-identifier</key>\n\t<string>ABCDE12345.%s</string>\n</dict>\n</plist>\n' "$name";;
+  sign)
+    while [ $# -gt 0 ]; do
+      if [ "$1" = --entitlements ]; then cp "$2" "$tools/signed-$name.entitlements"; fi
+      shift
+    done
+    mkdir -p "$bundle/_CodeSignature"
+    printf 'signed again\n' > "$bundle/_CodeSignature/CodeResources";;
+esac
+"#;
+
+/// A stand-in for security. It logs each call and its environment; `find-identity` prints the
+/// file `identities`. A file `fail-security` fails every call, and `fail-security-<command>` only
+/// that command.
+const SECURITY: &str = r#"#!/bin/sh
+tools='@TOOLS@'
+printf 'security %s\n' "$*" >> "$tools/calls"
+{ echo "== security"; env; } >> "$tools/env"
+if [ -f "$tools/fail-security" ] || [ -f "$tools/fail-security-$1" ]; then
+  echo "security: $1 failed" >&2; exit 1
+fi
+if [ "$1" = find-identity ]; then cat "$tools/identities"; fi
+"#;
+
+/// The certificate the fake codesign extracts from every app, and the SHA-1 the Keychain names the
+/// identity it belongs to by.
+pub(crate) const CERTIFICATE: &[u8] = b"fake Apple Development certificate for ABCDE12345";
+pub(crate) const IDENTITY: &str = "F0D531C3D62B8F968C5B8A59FEF91679395C4421";
+pub(crate) const IDENTITY_NAME: &str = "Apple Development: Mark Example (ABCDE12345)";
+
+/// `security find-identity -v -p codesigning`'s answer for a Keychain with these identities, each
+/// its SHA-1 and name.
+pub(crate) fn identities(identities: &[(&str, &str)]) -> String {
+    let mut text = String::new();
+    for (index, (hash, name)) in identities.iter().enumerate() {
+        text.push_str(&format!("  {}) {hash} \"{name}\"\n", index + 1));
+    }
+    text.push_str(&format!("     {} valid identities found\n", identities.len()));
+    text
+}
+
+/// The seeded current Boxie 1.2, with its widget extension.
+pub(crate) fn boxie_ipa() -> IpaFixture {
+    IpaFixture::new(CURRENT_BUILD).extension("BoxieWidget", WIDGET)
+}
+
+/// The seeded current Notes 2.0.
+pub(crate) fn notes_ipa() -> IpaFixture {
+    IpaFixture {
+        bundle_id: NOTES.into(),
+        name: "Notes".into(),
+        version: "2.0".into(),
+        ..IpaFixture::new("1700000000")
+    }
+}
+
 /// A fixture's fake server, and the app its fake xcodebuild builds.
 pub(crate) struct ServerSide {
     server: FakeServer,
@@ -114,11 +203,15 @@ impl ServerSide {
                 .replace("@NAME@", name)
         };
         fake_server::write_script(&tools.join("xcodebuild"), &fill(XCODEBUILD, "xcodebuild"));
-        for name in ["codesign", "security", "tuist"] {
-            fake_server::write_script(&tools.join(name), &fill(TOOL, name));
-        }
+        fake_server::write_script(&tools.join("codesign"), &fill(CODESIGN, "codesign"));
+        fake_server::write_script(&tools.join("security"), &fill(SECURITY, "security"));
+        fake_server::write_script(&tools.join("tuist"), &fill(TOOL, "tuist"));
+        std::fs::write(tools.join("certificate.der"), CERTIFICATE).expect("the certificate");
+        std::fs::write(tools.join("identities"), identities(&[(IDENTITY, IDENTITY_NAME)]))
+            .expect("the Keychain's identities");
         std::fs::write(tools.join("build-settings.json"), build_settings(None))
             .expect("the build settings");
+        server.state().profile_certificates = vec![CERTIFICATE.to_vec()];
         ServerSide { server, app }
     }
 }
@@ -150,9 +243,11 @@ impl Fixture {
     }
 
     /// What `seeded` adds: a server with an administrator (who is logged in, and whose server is
-    /// the default), a member, an invited address, Boxie 1.1 and 1.2 (current) and Notes 2.0,
-    /// and two members subscribed to notifications; `pkg-server.toml` for Boxie and `Boxie.ipa`
-    /// at [`IPA_BUILD`] in the directory pkg runs in.
+    /// the default), a member, an invited address, Boxie 1.1 and 1.2 (current, with a widget
+    /// extension) and Notes 2.0, whose current IPAs can be downloaded, the administrator's
+    /// enabled [`DEVICE`], which every build covers, and the member's enabled [`NEW_DEVICE`],
+    /// which none does, and two members subscribed to notifications; `pkg-server.toml` for Boxie
+    /// and `Boxie.ipa` at [`IPA_BUILD`] in the directory pkg runs in.
     pub(crate) fn seed_server(&self) {
         let server = self.server();
         {
@@ -164,9 +259,13 @@ impl Fixture {
             state.subscribers = 2;
             let boxie = state.add_app(TEAM, BOXIE, "Boxie");
             state.add_release(&boxie, "1.1", "1690000000");
-            state.add_release(&boxie, "1.2", CURRENT_BUILD);
-            let notes = state.add_app(TEAM, "com.example.notes", "Notes");
-            state.add_release(&notes, "2.0", "1700000000");
+            let current = state.add_release(&boxie, "1.2", CURRENT_BUILD);
+            state.attach_ipa(&current, boxie_ipa().bytes(), &[WIDGET]);
+            let notes = state.add_app(TEAM, NOTES, "Notes");
+            let current = state.add_release(&notes, "2.0", "1700000000");
+            state.attach_ipa(&current, notes_ipa().bytes(), &[]);
+            state.add_device(ADMIN, DEVICE, "Mark's iPhone", "enabled");
+            state.add_device(MEMBER, NEW_DEVICE, "Noah's iPhone", "enabled");
         }
         self.save_login(server, ADMIN, true);
         std::fs::write(self.path("pkg-server.toml"), PROJECT).expect("pkg-server.toml");

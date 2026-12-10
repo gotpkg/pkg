@@ -6,7 +6,7 @@ use std::cmp::Ordering;
 use serde_json::{Value, json};
 
 use super::http::{Request, Response};
-use super::{App, Artifact, DEVICE, Member, PROFILE_EXPIRES_AT, PUBLISHED_AT, State};
+use super::{App, Artifact, Member, PROFILE_EXPIRES_AT, PUBLISHED_AT, State};
 
 const INVITATION_EXPIRES_AT: &str = "2026-12-15T10:00:00Z";
 
@@ -178,7 +178,7 @@ impl State {
 }
 
 /// One page of `items`, as `?limit` and `?cursor` ask.
-fn page(items: Vec<Value>, request: &Request) -> Answer {
+pub(super) fn page(items: Vec<Value>, request: &Request) -> Answer {
     let limit = match request.param("limit").map(str::parse::<usize>) {
         None => 50,
         Some(Ok(limit)) if (1..=100).contains(&limit) => limit,
@@ -194,7 +194,7 @@ fn page(items: Vec<Value>, request: &Request) -> Answer {
     Ok(Response::json(200, &json!({ "items": items[start..end], "nextCursor": next })))
 }
 
-fn no_app(id: &str) -> Response {
+pub(super) fn no_app(id: &str) -> Response {
     Response::problem(404, "app.not-found", &format!("no app {id}"))
 }
 
@@ -210,7 +210,7 @@ fn address(email: &str) -> Result<String, Response> {
     }
 }
 
-fn member_id(email: &str) -> String {
+pub(super) fn member_id(email: &str) -> String {
     format!("member-{}", email.split('@').next().unwrap_or(email))
 }
 
@@ -282,7 +282,7 @@ fn artifact_json(app: &App, artifact: &Artifact, administrator: bool) -> Value {
         "minimumOS": "17.0",
         "notes": artifact.notes,
         "profileExpiresAt": PROFILE_EXPIRES_AT,
-        "provisionedDevices": administrator.then(|| vec![DEVICE]),
+        "provisionedDevices": administrator.then_some(&artifact.provisioned),
         "publishedAt": PUBLISHED_AT,
         "sha256": artifact.sha256,
         "signingMode": "development",

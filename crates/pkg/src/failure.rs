@@ -92,11 +92,13 @@ impl ErrorCode {
                 "The machine or the config is not ready: mise is missing, the package is declared \
                  in a config file pkg does not edit, or removing it would also uninstall packages \
                  no config declares. For `pkg server` commands: no server is chosen, the credential \
-                 store cannot be used, Xcode is missing, or the server would refuse the release."
+                 store cannot be used, Xcode is missing, the server would refuse the release, or \
+                 re-signing lacks macOS, a matching signing identity, the server's App Store \
+                 Connect credentials, or PKG_SERVER_WEBHOOK_SECRET."
             }
             ErrorCode::Unavailable => {
-                "The Homebrew or App Store catalog, or the pkg server, could not be reached; retry \
-                 the same command."
+                "The Homebrew or App Store catalog, or the pkg server, could not be reached, or \
+                 `--listen` could not open its address; retry the same command."
             }
             ErrorCode::MiseFailed => {
                 "mise reported a failure; `details.output` holds the end of its output, and \
@@ -116,7 +118,7 @@ impl ErrorCode {
                  would be removed; `details.reason` says which."
             }
             ErrorCode::BuildFailed => {
-                "A tool pkg ran to build or verify an app (the project's prepare command, \
+                "A tool pkg ran to build, sign, or verify an app (the project's prepare command, \
                  xcodebuild, codesign, or security) failed; its output went to stderr and \
                  `details.output` holds the end of it."
             }
@@ -194,7 +196,7 @@ impl Failure {
     }
 
     /// The failure for people: the message, each refusal when there are several, mise's own
-    /// output when it failed, and suggestions.
+    /// output when it failed, what was completed before it, and suggestions.
     pub fn to_text(&self) -> String {
         let mut text = format!("error: {}\n", self.message);
         if let Some(refusals) =
@@ -208,6 +210,10 @@ impl Failure {
             for line in output.iter().filter_map(Value::as_str) {
                 text.push_str(&format!("  | {line}\n"));
             }
+        }
+        if let Some(completed) = self.details.get("completed").and_then(Value::as_array) {
+            let completed: Vec<&str> = completed.iter().filter_map(Value::as_str).collect();
+            text.push_str(&format!("completed before the failure: {}\n", completed.join(", ")));
         }
         for suggestion in &self.suggestions {
             text.push_str(&format!("hint: {suggestion}\n"));

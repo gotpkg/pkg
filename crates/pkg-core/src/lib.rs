@@ -165,12 +165,15 @@
 //!
 //! `server_resign` re-signs, on macOS only, the current build of each app the server lists as
 //! pending, or of the one app the request names: it downloads the IPA and checks its digest,
-//! unpacks it under `Settings::cache_dir`, picks the request's signing identity or the Keychain
-//! identity whose certificate signed the build (`codesign -d --extract-certificates`, `security
-//! find-identity`), asks the server for fresh `pkg-managed` profiles for the app and each
-//! extension in `PlugIns` and `Extensions`, signs every extension and then the app with
-//! `codesign`, keeping each one's signed entitlements, verifies the result, packs it, uploads it
-//! like `server_publish`, and asks the server to replace the build in place. It holds an exclusive
+//! unpacks it under `Settings::cache_dir`, refusing links that point up or outside, picks the
+//! Keychain identity the request names (by SHA-1, name, or part of one name) or the one whose
+//! certificate signed the build (`codesign -d --extract-certificates`, `security find-identity`),
+//! asks the server for fresh `pkg-managed` profiles for the app and each extension in `PlugIns`
+//! and `Extensions`, refuses with `PreconditionFailed` before signing when a profile does not list
+//! that identity's certificate, signs every extension and then the app with `codesign`, keeping
+//! each one's signed entitlements, verifies the result, packs it, uploads it like
+//! `server_publish`, and asks the server to replace the build in place. A download that receives
+//! nothing for a minute fails with `Unavailable`. It holds an exclusive
 //! lock on a file in `Settings::cache_dir` while it works, so runs on one machine never overlap, and
 //! stops at the first app that fails, listing the apps it finished in `ErrorDetails::completed`. A
 //! dry run downloads and unpacks the IPA and reads the identity, and generates no profile, signs

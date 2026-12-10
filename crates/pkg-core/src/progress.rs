@@ -1,3 +1,6 @@
+use std::net::SocketAddr;
+use std::time::Duration;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OutputStream {
     Stdout,
@@ -23,14 +26,18 @@ pub enum Progress<'a> {
     Server(ServerStep<'a>),
 }
 
-/// What `server_login` and `server_publish` are doing, for a person watching. Each step lasts
-/// until the next one or until the method returns.
+/// What `server_login`, `server_publish`, and the re-signing operations are doing, for a person
+/// watching. Each step lasts until the next one or until the method returns.
 ///
 /// - `server_login`: `SignIn`, once the browser is asked to open the server's sign-in page.
 /// - `server_publish`: `Prepare` (only with a configured preparation command), `Archive`,
 ///   `Export`, `Verify`, `Preflight`, then for an upload `Upload` per part sent (with `Retry`
 ///   before a part is sent again), `Artwork` when the app has an icon, and `Publish`. A dry run
 ///   reports only `Preflight`; an IPA the server already has reports no upload steps.
+/// - `server_resign`: for each app, `Download`, then, unless it is a dry run, `Profiles`, `Sign`
+///   per bundle (extensions first), `Verify`, `Upload` per part sent (with `Retry`), and
+///   `Reprovision`.
+/// - `server_resign_watch`: `Watch` once it listens or polls, then each run's steps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ServerStep<'a> {
     /// Waiting for the person to sign in at `url`, which holds no credential, in a browser.
@@ -53,6 +60,16 @@ pub enum ServerStep<'a> {
     Artwork,
     /// Asking the server to publish the upload.
     Publish,
+    /// Downloading an app's current build to re-sign it.
+    Download { app: &'a str, version: &'a str, build: &'a str },
+    /// Asking the server for fresh provisioning profiles.
+    Profiles,
+    /// Signing one bundle, named by its file name, such as `BoxieWidget.appex`.
+    Sign { bundle: &'a str },
+    /// Asking the server to replace the build in place with the re-signed upload.
+    Reprovision,
+    /// Waiting for webhook deliveries on `address`, checking the server every `poll`, or both.
+    Watch { address: Option<SocketAddr>, poll: Option<Duration> },
 }
 
 /// A stretch of an operation's own work, reported as [`Progress::Step`] by `install`, `update`,

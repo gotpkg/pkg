@@ -130,15 +130,19 @@ fn respond<T: Serialize + RenderOutput>(
     outcome: Result<Outcome<T>, pkg_core::Error>,
     forwarded_output: bool,
 ) -> Result<Response, Failure> {
-    let outcome = outcome.map_err(|mut error| {
-        if forwarded_output && error.details.output_streamed {
-            error.details.output = Some(Vec::new());
-        }
-        Failure::from(error)
-    })?;
+    let outcome = outcome.map_err(|error| failure(error, forwarded_output))?;
     let mut response = Response::new(&outcome.result, invocation.output);
     response.warnings = outcome.warnings;
     Ok(response)
+}
+
+/// The failure for `error`, without the output of the tool that failed once that output
+/// reached stderr.
+pub fn failure(mut error: pkg_core::Error, forwarded_output: bool) -> Failure {
+    if forwarded_output && error.details.output_streamed {
+        error.details.output = Some(Vec::new());
+    }
+    Failure::from(error)
 }
 
 /// An absolute path from a result, for text: under the home directory, written as mise resolved

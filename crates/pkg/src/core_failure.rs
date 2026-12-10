@@ -2,7 +2,9 @@ use pkg_core::{Error, ErrorKind, Recovery};
 
 use crate::NAME;
 use crate::commands::common::for_people;
-use crate::environment::{MISE_VARIABLE, SERVER_TOKEN_VARIABLE, SERVER_URL_VARIABLE};
+use crate::environment::{
+    MISE_VARIABLE, SERVER_TOKEN_VARIABLE, SERVER_URL_VARIABLE, SERVER_WEBHOOK_SECRET_VARIABLE,
+};
 use crate::failure::{ErrorCode, Failure};
 
 impl From<Error> for Failure {
@@ -137,5 +139,13 @@ fn hint(recovery: Recovery) -> String {
                                   choose Trust & Enable for each macro; then run the same \
                                   command again"
             .into(),
+        Recovery::SigningIdentity => "Add the signing identity whose certificate signed the \
+                                      build to your Keychain, such as by signing in to its \
+                                      developer account in Xcode, or name one with --identity"
+            .into(),
+        Recovery::WebhookSecret => format!(
+            "Set {SERVER_WEBHOOK_SECRET_VARIABLE} to the signing secret the server's website \
+             showed for the webhook endpoint"
+        ),
     }
 }

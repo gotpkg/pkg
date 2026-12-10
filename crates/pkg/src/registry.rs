@@ -64,6 +64,8 @@ pub enum Requirement {
     Server,
     /// Xcode's `xcodebuild` on a Mac, which builds and signs the app.
     Xcode,
+    /// macOS's `codesign` and `security`, with the signing identity in the Keychain.
+    Signing,
 }
 
 impl Requirement {
@@ -73,6 +75,7 @@ impl Requirement {
             Requirement::Network => "network",
             Requirement::Server => "server",
             Requirement::Xcode => "xcode",
+            Requirement::Signing => "signing",
         }
     }
 }
@@ -316,7 +319,8 @@ pub struct CommandDescription {
     pub effect: EffectDescription,
     /// What the command needs besides pkg: `mise` (the executable, run in your home directory),
     /// `network` (the Homebrew or App Store catalog), `server` (a pkg server with a login or an
-    /// automation credential), or `xcode` (Xcode on a Mac).
+    /// automation credential), `xcode` (Xcode on a Mac), or `signing` (macOS's `codesign` and
+    /// `security`, with the signing identity in the Keychain).
     pub requires: Vec<String>,
     /// Whether the command accepts `--dry-run`.
     pub dry_run: bool,

@@ -23,6 +23,9 @@ pub(crate) const MISE_INSTALLER_VARIABLE: &str = "PKG_MISE_INSTALLER";
 pub(crate) const SERVER_URL_VARIABLE: &str = "PKG_SERVER_URL";
 /// An automation credential for the server, used instead of a saved login.
 pub(crate) const SERVER_TOKEN_VARIABLE: &str = "PKG_SERVER_TOKEN";
+/// The webhook endpoint's signing secret, which `pkg server resign --listen` checks deliveries
+/// with.
+pub(crate) const SERVER_WEBHOOK_SECRET_VARIABLE: &str = "PKG_SERVER_WEBHOOK_SECRET";
 
 pub(crate) const DEFAULT_HOMEBREW_API: &str = "https://formulae.brew.sh/api";
 pub(crate) const DEFAULT_APP_STORE_API: &str = "https://itunes.apple.com";
@@ -34,14 +37,20 @@ pub(crate) fn from_process() -> Result<Settings, Failure> {
     let mut settings = resolve(|key| {
         snapshot.get(std::ffi::OsStr::new(key)).filter(|value| !value.is_empty()).cloned()
     })?;
-    // The credential is pkg's alone: no program pkg runs receives it.
+    // The credentials are pkg's alone: no program pkg runs receives them.
     snapshot.remove(OsStr::new(SERVER_TOKEN_VARIABLE));
+    snapshot.remove(OsStr::new(SERVER_WEBHOOK_SECRET_VARIABLE));
     #[cfg(debug_assertions)]
     if let Some(directory) = snapshot.remove(OsStr::new(crate::test_secrets::VARIABLE)) {
         settings.secrets = Arc::new(crate::test_secrets::DirectorySecrets::new(directory.into()));
     }
     settings.child_env = snapshot;
     Ok(settings)
+}
+
+/// The webhook signing secret from the process environment, unless it is unset or empty.
+pub(crate) fn webhook_secret() -> Option<String> {
+    std::env::var(SERVER_WEBHOOK_SECRET_VARIABLE).ok().filter(|secret| !secret.is_empty())
 }
 
 fn resolve(variable: impl Fn(&str) -> Option<OsString>) -> Result<Settings, Failure> {

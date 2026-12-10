@@ -141,8 +141,8 @@ For each app the server lists as pending (`GET /api/provisioning/pending`), or o
 
 1. downloads the current build's IPA and checks its SHA-256 against the server's;
 2. unpacks it under pkg's cache directory (`$XDG_CACHE_HOME/pkg/server/resign`, else `~/.cache/pkg/server/resign`) and finds the app and the app extensions in its `PlugIns` and `Extensions` folders;
-3. chooses the signing identity: `--identity`, as `codesign -s` accepts it (a SHA-1 hash or a name), or else the identity in the Keychain whose certificate signed the build; when the Keychain has none, it stops with `PRECONDITION_FAILED`;
-4. asks the server for fresh `pkg-managed` profiles for the app and each extension, and writes each into its bundle as `embedded.mobileprovision`;
+3. chooses the signing identity: `--identity`, which names one in the Keychain by its SHA-1 hash, its name, or part of its name (as `codesign -s` takes it), or else the identity in the Keychain whose certificate signed the build; when the Keychain has none, it stops with `PRECONDITION_FAILED`;
+4. asks the server for fresh `pkg-managed` profiles for the app and each extension, stops with `PRECONDITION_FAILED` before signing anything when a profile does not allow the identity's certificate, and writes each into its bundle as `embedded.mobileprovision`;
 5. signs each extension, then the app, with that identity, keeping the entitlements each one was signed with (`codesign --force --sign <identity> --entitlements <its own> --generate-entitlement-der --timestamp=none`), and checks the result with `codesign --verify --deep --strict`;
 6. packs the IPA again, uploads it in parts like a publish, and asks the server to replace the build in place (`POST /api/uploads/{uploadId}/reprovisioning`).
 

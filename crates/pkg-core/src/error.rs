@@ -191,6 +191,10 @@ pub enum Recovery {
     InstallXcode,
     /// Trust the project's package macros in Xcode on this Mac, then run the command again.
     TrustMacros,
+    /// Put the identity whose certificate signed the build in the Keychain, or name one.
+    SigningIdentity,
+    /// Set the webhook signing secret in the environment.
+    WebhookSecret,
 }
 
 impl Error {

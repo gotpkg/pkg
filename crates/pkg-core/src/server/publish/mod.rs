@@ -3,8 +3,8 @@
 mod checks;
 mod project;
 mod request;
-mod upload;
-mod xcode;
+pub(super) mod upload;
+pub(super) mod xcode;
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -346,7 +346,7 @@ impl Run<'_> {
         description: Option<String>,
         progress: &mut dyn FnMut(Progress<'_>),
     ) -> Result<PublishReceipt, Error> {
-        let staged = upload::send(session, ipa, progress)?;
+        let staged = upload::send(session, &upload::Payload::of(ipa), progress)?;
         if staged.state == "staged"
             && let Some(icon) = &ipa.app.icon
             && let Some(warning) = upload::send_artwork(session, &staged, icon, progress)

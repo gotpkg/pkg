@@ -43,6 +43,8 @@ pub(crate) struct IpaFixture {
     pub(crate) simulator: bool,
     pub(crate) profile: bool,
     pub(crate) icon: bool,
+    /// App extensions in `PlugIns/`, each its name and bundle identifier, signed like the app.
+    pub(crate) extensions: Vec<(String, String)>,
     /// Extra archive entries, by name, such as an unsafe path.
     pub(crate) extra: Vec<(String, Vec<u8>)>,
 }
@@ -66,6 +68,7 @@ impl IpaFixture {
             simulator: false,
             profile: true,
             icon: true,
+            extensions: Vec::new(),
             extra: Vec::new(),
         }
     }
@@ -86,29 +89,51 @@ impl IpaFixture {
         self
     }
 
+    /// Adds the app extension `<name>.appex` with `bundle_id` to `PlugIns/`.
+    #[must_use]
+    pub(crate) fn extension(mut self, name: &str, bundle_id: &str) -> IpaFixture {
+        self.extensions.push((name.into(), bundle_id.into()));
+        self
+    }
+
+    /// The IPA: its executables are executable (0755), its other files 0644.
     pub(crate) fn bytes(&self) -> Vec<u8> {
         let mut archive = zip::ZipWriter::new(Cursor::new(Vec::new()));
-        let options = SimpleFileOptions::default();
-        let app = format!("Payload/{}.app/", self.name);
-        let mut add = |name: &str, bytes: &[u8]| {
+        let mut add = |name: &str, bytes: &[u8], mode: u32| {
+            let options = SimpleFileOptions::default().unix_permissions(mode);
             archive.start_file(name, options).expect("a zip entry");
             archive.write_all(bytes).expect("zip bytes");
         };
-        add(&format!("{app}Info.plist"), &self.info_plist());
-        if self.profile {
-            add(&format!("{app}embedded.mobileprovision"), &cms(&self.profile_plist()));
-        }
-        add(&format!("{app}{}", self.name), &self.executable());
-        if self.signed {
-            add(&format!("{app}_CodeSignature/CodeResources"), b"<plist/>");
-        }
+        self.add_bundle(&format!("Payload/{}.app/", self.name), &mut add);
         if self.icon {
-            add(&format!("{app}AppIcon60x60@2x.png"), &cgbi_icon());
+            add(&format!("Payload/{}.app/AppIcon60x60@2x.png", self.name), &cgbi_icon(), 0o644);
+        }
+        for (name, bundle_id) in &self.extensions {
+            let extension =
+                IpaFixture { name: name.clone(), bundle_id: bundle_id.clone(), ..self.clone() };
+            extension
+                .add_bundle(&format!("Payload/{}.app/PlugIns/{name}.appex/", self.name), &mut add);
         }
         for (name, bytes) in &self.extra {
-            add(name, bytes);
+            add(name, bytes, 0o644);
         }
         archive.finish().expect("a zip").into_inner()
+    }
+
+    /// A bundle's `Info.plist`, profile, executable, and signature at `directory`.
+    fn add_bundle(&self, directory: &str, add: &mut impl FnMut(&str, &[u8], u32)) {
+        add(&format!("{directory}Info.plist"), &self.info_plist(), 0o644);
+        if self.profile {
+            add(
+                &format!("{directory}embedded.mobileprovision"),
+                &cms(&self.profile_plist()),
+                0o644,
+            );
+        }
+        add(&format!("{directory}{}", self.name), &self.executable(), 0o755);
+        if self.signed {
+            add(&format!("{directory}_CodeSignature/CodeResources"), b"<plist/>", 0o644);
+        }
     }
 
     pub(crate) fn write(&self, path: &std::path::Path) {
