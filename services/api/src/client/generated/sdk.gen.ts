@@ -616,7 +616,7 @@ export const putUploadPart = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Attach app artwork to an upload.
  *
- * Optional. The body is a PNG of at most 1 MB (image/png). Publication makes it the app's artwork; later uploads without artwork keep the app's existing artwork.
+ * Optional. The body is a PNG (image/png) of at most the preflight's limits.maxArtworkSize bytes, 5 MiB by default, which fits any 1024-pixel app icon. Publication makes it the app's artwork; later uploads without artwork keep the app's existing artwork.
  *
  * Problem codes: upload.not-found (404), request.length-required (411), image.too-large (413), image.unsupported-type (415), image.malformed (422), image.dimensions-too-large (422), upload.closed (409), upload.expired (410).
  */

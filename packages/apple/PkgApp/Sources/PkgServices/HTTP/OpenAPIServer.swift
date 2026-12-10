@@ -15,8 +15,9 @@ public struct OpenAPIServerFactory: ServerAPIFactory {
 
 /// The server API over the client generated from `services/api/openapi.canonical.json`.
 final class OpenAPIServer: ServerAPI {
-    /// Profile images and artwork are at most a few megabytes.
-    private static let maximumImageBytes = 4 * 1024 * 1024
+    /// Profile images and artwork are at most a few megabytes: a server accepts artwork of up to
+    /// 5 MiB by default, enough for any 1024-pixel app icon.
+    private static let maximumImageBytes = 5 * 1024 * 1024
     private static let pageSize = 50
 
     private let origin: ServerOrigin
