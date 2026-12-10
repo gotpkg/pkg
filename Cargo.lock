@@ -1226,7 +1226,7 @@ dependencies = [
 
 [[package]]
 name = "pkg"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "base64",
  "clap",
@@ -1248,7 +1248,7 @@ dependencies = [
 
 [[package]]
 name = "pkg-core"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "apple-native-keyring-store",
  "base64",
