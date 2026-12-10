@@ -25,7 +25,7 @@ You need:
 - An Apple Push Notification service authentication key (a `.p8` file) from the same Apple team, for new-build notifications.
 - A Mac with Xcode 27.2, or the later version pkg pins, to build and sign apps. The server needs neither macOS nor Xcode.
 - For Workers, a Cloudflare account on the Workers Paid plan, which Containers require, and Docker with Buildx on the machine you deploy from, which builds the notification Container's image. For Docker, a Linux host with persistent storage and ports 80 and 443 reachable from the internet.
-- Optionally, an App Store Connect API key, so the server registers enrolled devices and generates provisioning profiles itself. In App Store Connect, under Users and Access, Integrations, create a team key with the Admin role, or App Manager with access to Certificates, Identifiers & Profiles, which may register devices and create development and ad hoc profiles; download its `.p8` file and note its key ID and the issuer ID shown above the keys. The key must belong to the team in `PKG_SERVER_PKG_TEAM_ID`. It cannot sign apps: signing stays on your Mac.
+- Optionally, an App Store Connect API key, so the server registers enrolled devices and generates provisioning profiles itself. Open App Store Connect's API page, [appstoreconnect.apple.com/access/integrations/api](https://appstoreconnect.apple.com/access/integrations/api), as the Account Holder or an Admin, choose Team Keys, and generate a key with the Admin role. Download its `.p8` file, which Apple offers only once, and note its key ID and the issuer ID shown above the keys. The key must belong to the team in `PKG_SERVER_PKG_TEAM_ID`. It cannot sign apps: signing stays on your Mac.
 
 ### Configure the server
 
