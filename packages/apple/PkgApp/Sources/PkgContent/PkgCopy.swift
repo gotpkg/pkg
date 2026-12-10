@@ -141,6 +141,14 @@ public enum PkgCopy {
         }
     }
 
+    public static func audience(_ audience: Audience) -> String {
+        switch audience {
+        case .allMembers: "All members"
+        case .groups(let names): names.formatted(.list(type: .or))
+        case .administratorsOnly: "Administrators only"
+        }
+    }
+
     public static func signingMode(_ mode: Artifact.SigningMode) -> String {
         switch mode {
         case .development: "Development"

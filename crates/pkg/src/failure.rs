@@ -10,7 +10,8 @@ use serde_json::{Value, json};
 pub enum ErrorCode {
     /// Input is missing or malformed.
     InvalidArgument,
-    /// A named package, tap, command, document, or app or member on a pkg server does not exist.
+    /// A named package, tap, command, document, or app, member, or group on a pkg server does not
+    /// exist.
     NotFound,
     /// The machine or the config is not in a state the command can work with.
     PreconditionFailed,

@@ -3,6 +3,7 @@ import {
     getApp,
     listAppInstallations,
     listReleases,
+    setAppGroups,
     setCurrentArtifact,
     withdrawArtifact,
 } from "../../../api/generated";
@@ -13,7 +14,15 @@ import LocalTime from "../../../components/LocalTime.astro";
 import NextPage from "../../../components/NextPage.astro";
 import Notice from "../../../components/Notice.astro";
 import Settings from "../../../layouts/Settings.astro";
+import { allGroups } from "../../../lib/all-groups";
 import { formatVersion } from "../../../lib/format";
+import {
+    appGroups,
+    audienceGroupIds,
+    audienceOf,
+    audienceSentence,
+    groupRefusal,
+} from "../../../lib/groups";
 import { hasProblemCode, problemMessage } from "../../../lib/problems";
 import { afterChange, doneMessage, textField } from "../../../server/forms";
 import { isAdministrator, signedInMember } from "../../../server/member";
@@ -26,10 +35,33 @@ const appId = Astro.params.appId ?? "";
 const page = `/settings/apps/${appId}`;
 
 let error: string | null = null;
+let audienceError: string | null = null;
+// The audience the administrator chose, shown again when it could not be saved.
+let draft: { audience: string; checked: string[] } | null = null;
 if (Astro.request.method === "POST") {
     const form = await Astro.request.formData();
+    const intent = textField(form, "intent");
     const artifactId = textField(form, "build");
-    if (textField(form, "intent") === "make-current") {
+    if (intent === "groups") {
+        draft = {
+            audience: textField(form, "audience"),
+            checked: form.getAll("group").filter(value => typeof value === "string"),
+        };
+        const choice = audienceGroupIds(draft.audience, draft.checked);
+        if ("error" in choice) {
+            audienceError = choice.error;
+        } else {
+            const { error: failure } = await setAppGroups({
+                client,
+                path: { appId },
+                body: { groupIds: choice.groupIds },
+            });
+            if (failure === undefined) {
+                return afterChange(page, "audience");
+            }
+            audienceError = groupRefusal(failure);
+        }
+    } else if (intent === "make-current") {
         const expected = textField(form, "expected");
         const { error: failure } = await setCurrentArtifact({
             client,
@@ -60,7 +92,7 @@ if (app.data === undefined) {
     throw new Error(`The API refused GET /api/apps/${appId}: ${problemMessage(app.error)}`);
 }
 const cursor = Astro.url.searchParams.get("cursor") ?? undefined;
-const [releases, installations] = await Promise.all([
+const [releases, installations, groups] = await Promise.all([
     listReleases({
         client,
         path: { appId },
@@ -68,9 +100,20 @@ const [releases, installations] = await Promise.all([
         throwOnError: true,
     }),
     listAppInstallations({ client, path: { appId }, query: { limit: 100 }, throwOnError: true }),
+    allGroups(client),
 ]);
 const { name, bundleId, teamId, current } = app.data;
+const { server } = Astro.locals.page;
+// The server's pkg app keeps All members: members install every other app through it.
+const isPkg = teamId === server.pkgTeamId && bundleId === server.pkgBundleId;
+const stored = appGroups(app.data);
+const audience = draft?.audience ?? audienceOf(stored);
+const checked = new Set(
+    draft?.checked ?? stored.filter(group => !group.builtIn).map(group => group.id),
+);
+const customGroups = groups.filter(group => !group.builtIn);
 const done = doneMessage(Astro.url, {
+    audience: `Who can download ${name} was saved.`,
     "made-current": "The current build was changed. Members get it from pkg.",
     withdrawn: "The build was withdrawn. Copies already installed keep working.",
 });
@@ -97,6 +140,77 @@ const STATES: Record<string, string> = {
     {app.data.description === null ? null : <p class="max-w-[64ch]">{app.data.description}</p>}
     {done === null ? null : <Notice tone="success">{done}</Notice>}
     {error === null ? null : <Notice tone="danger">{error}</Notice>}
+
+    <section aria-labelledby="audience" class="settings-section">
+        <h2 class="section-title" id="audience">Who can download</h2>
+        <form aria-labelledby="audience" class="box box-body flex flex-col gap-4" method="post">
+            <input name="intent" type="hidden" value="groups" />
+            <p class="font-semibold">{audienceSentence(stored, name)}</p>
+            <fieldset aria-describedby="audience-help" class="flex flex-col gap-3">
+                <legend class="sr-only">Who can download {name}</legend>
+                <label class="choice">
+                    <input
+                        checked={audience === "all-members"}
+                        name="audience"
+                        required
+                        type="radio"
+                        value="all-members"
+                    />
+                    All members
+                </label>
+                <div class="audience-groups flex flex-col gap-2">
+                    <label class="choice">
+                        <input
+                            checked={audience === "groups"}
+                            disabled={isPkg || customGroups.length === 0}
+                            name="audience"
+                            type="radio"
+                            value="groups"
+                        />
+                        Only members of these groups
+                    </label>
+                    {customGroups.length === 0 ? (
+                        isPkg ? null : (
+                            <p class="field-description ml-7">
+                                There are no custom groups yet. Create one under{" "}
+                                <a class="text-link" href="/settings/groups">Groups</a> first.
+                            </p>
+                        )
+                    ) : (
+                        <fieldset class="audience-group-list ml-7 flex-col gap-2">
+                            <legend class="sr-only">Groups</legend>
+                            {customGroups.map(group => <label class="choice">
+                                <input
+                                    checked={checked.has(group.id)}
+                                    name="group"
+                                    type="checkbox"
+                                    value={group.id}
+                                />
+                                {group.name}
+                            </label>)}
+                        </fieldset>
+                    )}
+                </div>
+                <label class="choice">
+                    <input
+                        checked={audience === "administrators"}
+                        disabled={isPkg}
+                        name="audience"
+                        type="radio"
+                        value="administrators"
+                    />
+                    Administrators only
+                </label>
+            </fieldset>
+            <p class="field-description max-w-[64ch]" id="audience-help">
+                {isPkg
+                    ? "All members stays chosen on pkg: members install every other app through it."
+                    : "Members outside the chosen audience lose the app, its download links, notifications and updates at once. Administrators can always download every app."}
+            </p>
+            {audienceError === null ? null : <Notice tone="danger">{audienceError}</Notice>}
+            <button class="button button-primary self-start" type="submit">Save</button>
+        </form>
+    </section>
 
     <section aria-labelledby="builds" class="settings-section">
         <h2 class="section-title" id="builds">Builds</h2>
@@ -187,3 +301,13 @@ const STATES: Record<string, string> = {
         </ul>
     </section>
 </Settings>
+
+<style>
+    /* The custom groups show only while their choice is selected, without scripts. */
+    .audience-group-list {
+        display: none;
+    }
+    .audience-groups:has(> .choice input:checked) .audience-group-list {
+        display: flex;
+    }
+</style>

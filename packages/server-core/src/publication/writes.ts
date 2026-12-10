@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 
+import { assignGroups } from "../access/app-groups";
 import { auditStatement } from "../audit";
 import type { ServerContext } from "../context";
 import { apps, artifacts, type StoredInspection, uploads } from "../db/catalog";
@@ -57,6 +58,8 @@ export async function publishExisting(
 /** What publication decided for a new artifact. */
 export interface NewPublication {
     readonly app: AppRow | null;
+    /** The groups a new app gets; unused when the app exists. */
+    readonly groupIds: readonly string[];
     readonly assessment: PublicationAssessment;
     readonly version: { readonly key: string };
     readonly build: { readonly key: string };
@@ -93,6 +96,17 @@ export async function publishNew(
                   createdAt: now,
                   updatedAt: now,
               }),
+        ...(decision.app
+            ? []
+            : [
+                  ...assignGroups(context, appId, decision.groupIds),
+                  auditStatement(context, {
+                      action: "app.groups-changed",
+                      actor: publisherActor(publisher),
+                      subject: appId,
+                      details: { groupIds: decision.groupIds, previous: [] },
+                  }),
+              ]),
         db.insert(artifacts).values(
             artifactValues(publisher, upload, inspection, input, decision, {
                 appId,

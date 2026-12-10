@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNull, lte, or } from "drizzle-orm";
 
+import { memberAppAccess } from "../access/rule";
 import type { ServerContext } from "../context";
 import { apps, artifacts } from "../db/catalog";
 import { notificationOutbox, pushSubscriptions } from "../db/delivery";
@@ -43,7 +44,7 @@ export async function drainNotifications(context: ServerContext): Promise<DrainS
             outcomes.push({
                 id: row.id,
                 outcome: "cancelled",
-                reason: "The member unsubscribed or was removed.",
+                reason: "The member unsubscribed, was removed, or lost access to the app.",
             });
     }
     outcomes.push(...(await send(context, deliveries)));
@@ -100,9 +101,12 @@ async function loadRecipients(
         .innerJoin(apps, eq(apps.id, notificationOutbox.appId))
         .innerJoin(artifacts, eq(artifacts.id, notificationOutbox.artifactId))
         .where(
-            inArray(
-                notificationOutbox.id,
-                rows.map(row => row.id),
+            and(
+                inArray(
+                    notificationOutbox.id,
+                    rows.map(row => row.id),
+                ),
+                memberAppAccess(notificationOutbox.memberId, notificationOutbox.appId),
             ),
         );
     const { origin } = context.config.public;

@@ -11,6 +11,8 @@ public struct CatalogApp: Identifiable, Equatable, Sendable {
     /// The build the server offers for installation, or `nil` when it offers none.
     public let current: Artifact?
     public let caller: CallerAppState
+    /// Who may download the app; the server tells administrators only, so `nil` for members.
+    public let audience: Audience?
 
     public init(
         id: String,
@@ -20,7 +22,8 @@ public struct CatalogApp: Identifiable, Equatable, Sendable {
         teamID: String,
         hasArtwork: Bool,
         current: Artifact?,
-        caller: CallerAppState
+        caller: CallerAppState,
+        audience: Audience? = nil
     ) {
         self.id = id
         self.name = name
@@ -30,6 +33,38 @@ public struct CatalogApp: Identifiable, Equatable, Sendable {
         self.hasArtwork = hasArtwork
         self.current = current
         self.caller = caller
+        self.audience = audience
+    }
+}
+
+/// Who may download an app: the members of any of its groups, and administrators always.
+public enum Audience: Equatable, Sendable {
+    /// The app names All members, the built-in group of everyone invited.
+    case allMembers
+    /// The members of these custom groups, by name.
+    case groups([String])
+    /// The app names no group.
+    case administratorsOnly
+
+    /// One of an app's groups, as the server names it.
+    public struct Group: Equatable, Sendable {
+        public let name: String
+        public let isBuiltIn: Bool
+
+        public init(name: String, isBuiltIn: Bool) {
+            self.name = name
+            self.isBuiltIn = isBuiltIn
+        }
+    }
+
+    public init(groups: [Group]) {
+        if groups.contains(where: \.isBuiltIn) {
+            self = .allMembers
+        } else if groups.isEmpty {
+            self = .administratorsOnly
+        } else {
+            self = .groups(groups.map(\.name))
+        }
     }
 }
 

@@ -1,0 +1,124 @@
+---
+import { z } from "zod";
+
+import { createGroup, type Group, listGroups } from "../../../api/generated";
+import Field from "../../../components/Field.astro";
+import Icon from "../../../components/Icon.astro";
+import NextPage from "../../../components/NextPage.astro";
+import Notice from "../../../components/Notice.astro";
+import SettingsHeading from "../../../components/SettingsHeading.astro";
+import Settings from "../../../layouts/Settings.astro";
+import { deletionReport, type GroupDeletion, groupRefusal, groupSize } from "../../../lib/groups";
+import { hasProblemCode } from "../../../lib/problems";
+import { takeFlash } from "../../../server/flash";
+import { afterChange, doneMessage, textField } from "../../../server/forms";
+import { isAdministrator, signedInMember } from "../../../server/member";
+
+const PAGE = "/settings/groups";
+if (!isAdministrator(signedInMember(Astro.locals))) {
+    return Astro.rewrite("/404");
+}
+const { client } = Astro.locals.api;
+
+/** What deleting a group did, which the group's page hands to this one to say once. */
+const Deletion: z.ZodType<GroupDeletion> = z.object({
+    name: z.string(),
+    administratorOnly: z.array(z.string()),
+});
+
+let draft = { name: "", description: "" };
+let nameError: string | null = null;
+let error: string | null = null;
+
+if (Astro.request.method === "POST") {
+    const form = await Astro.request.formData();
+    draft = { name: textField(form, "name"), description: textField(form, "description") };
+    const { data, error: failure } = await createGroup({ client, body: draft });
+    if (data !== undefined) {
+        return afterChange(`${PAGE}/${data.id}`, "created");
+    }
+    if (hasProblemCode(failure, "group.name-taken")) {
+        nameError = groupRefusal(failure);
+    } else {
+        error = groupRefusal(failure);
+    }
+}
+
+const cursor = Astro.url.searchParams.get("cursor") ?? undefined;
+const { data: groups } = await listGroups({
+    client,
+    query: { limit: 100, ...(cursor === undefined ? {} : { cursor }) },
+    throwOnError: true,
+});
+const deletion =
+    Astro.request.method === "GET"
+        ? (Deletion.safeParse(takeFlash(Astro.cookies, PAGE, "deletion")).data ?? null)
+        : null;
+const done =
+    deletion === null
+        ? doneMessage(Astro.url, { deleted: "The group was deleted." })
+        : deletionReport(deletion);
+
+function about(group: Group): string | null {
+    return group.description ?? (group.builtIn ? "Every invited or active address" : null);
+}
+---
+
+<Settings title="Groups">
+    <SettingsHeading title="Groups">
+        Groups decide who can download each app. All members always holds every invited or active
+        address; a custom group holds the addresses you add. Each app names its groups, and
+        administrators can download every app.
+    </SettingsHeading>
+    {done === null ? null : <Notice tone="success">{done}</Notice>}
+
+    <ul aria-label="Groups" class="box m-0 list-none p-0">
+        {groups.items.map(group => <li class="box-row group-row">
+            <a class="flex min-w-0 flex-1 items-center gap-4" href={`${PAGE}/${group.id}`}>
+                <span class="flex min-w-0 flex-col gap-0.5">
+                    <span class="flex flex-wrap items-center gap-2">
+                        <span class="font-semibold">{group.name}</span>
+                        {group.builtIn ? <span class="badge">Built-in</span> : null}
+                    </span>
+                    {about(group) === null ? null : <span class="muted small">{about(group)}</span>}
+                </span>
+                <span class="muted small ml-auto whitespace-nowrap">{groupSize(group)}</span>
+                <Icon class="muted" name="chevron-right" />
+            </a>
+        </li>)}
+    </ul>
+    <NextPage cursor={groups.nextCursor} />
+
+    <section aria-labelledby="new-group" class="settings-section">
+        <h2 class="section-title" id="new-group">New group</h2>
+        <form aria-labelledby="new-group" class="box box-body flex flex-col gap-4" method="post">
+            <Field
+                autocomplete="off"
+                class="max-w-sm"
+                error={nameError}
+                label="Name"
+                maxlength="100"
+                name="name"
+                required
+                value={draft.name === "" ? undefined : draft.name}
+            />
+            <Field
+                autocomplete="off"
+                class="max-w-lg"
+                description="Optional: who it’s for, such as “People trying early builds”."
+                label="Description"
+                maxlength="500"
+                name="description"
+                value={draft.description === "" ? undefined : draft.description}
+            />
+            {error === null ? null : <Notice tone="danger">{error}</Notice>}
+            <button class="button button-primary self-start" type="submit">Create group</button>
+        </form>
+    </section>
+</Settings>
+
+<style>
+    .group-row:hover {
+        background: var(--control-hover);
+    }
+</style>

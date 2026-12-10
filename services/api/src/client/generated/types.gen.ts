@@ -55,7 +55,7 @@ export type Sha256 = string;
 export type Url = string;
 
 /**
- * A member's role. Administrators publish, withdraw builds, manage the allow list and issue automation credentials. Handle values you do not know.
+ * A member's role. Administrators publish, withdraw builds, manage the allow list, groups and which groups may download each app, and issue automation credentials. Handle values you do not know.
  */
 export type Role = string;
 
@@ -234,6 +234,10 @@ export type Member = {
      */
     invitationExpiresAt: Timestamp | null;
     addedAt: Timestamp;
+    /**
+     * The custom groups listing this address, by name. Every invited or active address also belongs to All members, which is not listed here.
+     */
+    groups: Array<GroupReference>;
 };
 
 export type MemberPage = {
@@ -245,7 +249,7 @@ export type MemberPage = {
 };
 
 /**
- * Allow-list an address, or send a new invitation to one already listed. A role, when given, also sets the entry's role.
+ * Allow-list an address, or send a new invitation to one already listed. A role, when given, also sets the entry's role; groups, when given, add the address to those custom groups.
  */
 export type MemberPut = {
     role?: RoleInput;
@@ -253,6 +257,10 @@ export type MemberPut = {
      * email sends the invitation to the address; link sends nothing and returns invitationUrl so the administrator can deliver it another way.
      */
     delivery: 'email' | 'link';
+    /**
+     * Custom groups to add the address to, in the same write as the listing; groups it already belongs to stay. They apply before the address joins.
+     */
+    groupIds?: Array<Id>;
 };
 
 export type MemberInvitationReceipt = {
@@ -276,10 +284,14 @@ export type MemberInvitationReceipt = {
 };
 
 /**
- * A JSON Merge Patch of the entry's role.
+ * A JSON Merge Patch of the entry's role or custom groups.
  */
 export type MemberPatch = {
-    role: RoleInput;
+    role?: RoleInput;
+    /**
+     * Replaces the custom groups listing this address. A disabled address belongs to none.
+     */
+    groupIds?: Array<Id>;
 };
 
 /**
@@ -301,6 +313,139 @@ export type MemberRemovalReceipt = {
      */
     outcome: string;
     revoked: RevocationCounts;
+};
+
+/**
+ * A group, named.
+ */
+export type GroupReference = {
+    id: Id;
+    name: string;
+    /**
+     * Whether this is All members, the server's built-in group.
+     */
+    builtIn: boolean;
+};
+
+/**
+ * A member group. Every server has the built-in group All members, ID all-members, whose members are always every invited or active address on the allow list; it cannot be renamed, deleted or edited. Administrators create custom groups of invited or active addresses. Each app names the groups that may download it.
+ */
+export type Group = {
+    id: Id;
+    /**
+     * Unique among the server's groups, compared without regard to case or surrounding spaces.
+     */
+    name: string;
+    description: string | null;
+    /**
+     * true for All members.
+     */
+    builtIn: boolean;
+    /**
+     * The invited or active addresses in the group.
+     */
+    memberCount: number;
+    /**
+     * The apps the group may download.
+     */
+    appCount: number;
+};
+
+/**
+ * An app a group may download.
+ */
+export type GroupApp = {
+    id: Id;
+    name: string;
+    /**
+     * Whether this is the app's only group, so that without it only administrators can see and download the app.
+     */
+    soleGroup: boolean;
+};
+
+/**
+ * A group and the apps it may download.
+ */
+export type GroupDetails = {
+    id: Id;
+    /**
+     * Unique among the server's groups, compared without regard to case or surrounding spaces.
+     */
+    name: string;
+    description: string | null;
+    /**
+     * true for All members.
+     */
+    builtIn: boolean;
+    /**
+     * The invited or active addresses in the group.
+     */
+    memberCount: number;
+    /**
+     * The apps the group may download.
+     */
+    appCount: number;
+    /**
+     * Every app the group may download, by name.
+     */
+    apps: Array<GroupApp>;
+};
+
+export type GroupPage = {
+    items: Array<Group>;
+    /**
+     * Pass as cursor to read the next page; null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+/**
+ * A new custom group.
+ */
+export type GroupCreate = {
+    /**
+     * Trimmed. Refused with 409 group.name-taken when another group, All members included, has it without regard to case, and for all-members, All members' ID.
+     */
+    name: string;
+    /**
+     * Trimmed; empty or null for none.
+     */
+    description?: string | null;
+};
+
+/**
+ * A JSON Merge Patch of a custom group's name or description.
+ */
+export type GroupPatch = {
+    /**
+     * Trimmed. Refused with 409 group.name-taken when another group has it without regard to case, and for all-members, All members' ID.
+     */
+    name?: string;
+    /**
+     * Trimmed; empty or null removes it.
+     */
+    description?: string | null;
+};
+
+/**
+ * What deleting a custom group did.
+ */
+export type GroupDeletionReceipt = {
+    group: GroupReference;
+    /**
+     * The apps the group could download, by name. soleGroup marks each app left with no group, which only administrators can now see and download.
+     */
+    apps: Array<GroupApp>;
+};
+
+/**
+ * The groups that may download an app, replacing the ones it has.
+ */
+export type AppGroupsPut = {
+    /**
+     * all-members alone for every member, or custom group IDs, never both (422 app.all-members-combined). An empty list leaves the app to administrators only. The server's pkg app must keep all-members.
+     */
+    groupIds: Array<Id>;
 };
 
 /**
@@ -443,6 +588,10 @@ export type App = {
         version: Version;
         build: Version;
     } | null;
+    /**
+     * The groups that may download the app, All members first: for administrators only, null for everyone else. Empty when only administrators can see and download it.
+     */
+    groups: Array<GroupReference> | null;
     caller: CallerAppState;
     updatedAt: Timestamp;
 };
@@ -485,9 +634,12 @@ export type CurrentSelection = {
 export type Installation = {
     id: Id;
     /**
-     * The server's app with this team and bundle identifier; null when the server has none.
+     * The server's app with this team and bundle identifier; null when the server has none, or the member may not access it.
      */
     appId: Id | null;
+    /**
+     * The app's name; null whenever appId is.
+     */
     appName: string | null;
     teamId: TeamId;
     bundleId: BundleId;
@@ -497,7 +649,7 @@ export type Installation = {
     firstSeenAt: Timestamp;
     lastSeenAt: Timestamp;
     /**
-     * Whether the server's current build is newer than the reported one.
+     * Whether the server's current build is newer than the reported one; false whenever appId is null.
      */
     updateAvailable: boolean;
 };
@@ -686,6 +838,10 @@ export type PublicationRequest = {
      * Permit a change of iCloud containers or environment, push environment, app groups, keychain access groups or associated domains.
      */
     allowCompatibilityChanges: boolean;
+    /**
+     * The groups that may download a new app, instead of All members: all-members alone, custom group IDs (never both; 422 app.all-members-combined), or an empty list for administrators only. Only for an app the server does not have yet (409 publication.existing-app-groups otherwise), and only from an administrator (403 auth.forbidden for an automation credential). Omit it to keep the default, or an existing app's groups.
+     */
+    groupIds?: Array<Id>;
 };
 
 /**
@@ -725,7 +881,7 @@ export type PublicationReceipt = {
     };
     notifications: {
         /**
-         * queued: notifications to opted-in members were recorded for delivery in the same transaction. none: nothing was queued (an existing artifact, or no subscribers). Handle values you do not know.
+         * queued: notifications to opted-in members who may access the app were recorded for delivery in the same transaction. none: nothing was queued (an existing artifact, or no subscribers). Handle values you do not know.
          */
         state: string;
         recipients: number;
@@ -883,7 +1039,7 @@ export type UpdateRelease = {
  */
 export type UpdateCheck = {
     /**
-     * up-to-date: the running build is the current one or newer. available: release is newer and installable on this OS. unavailable: release is newer but cannot be installed (reason). unknown-app: the server has no app with this team and bundle identifier. Handle values you do not know.
+     * up-to-date: the running build is the current one or newer. available: release is newer and installable on this OS. unavailable: release is newer but cannot be installed (reason). unknown-app: the server has no app with this team and bundle identifier, or the credential's member may not access it. Handle values you do not know.
      */
     outcome: string;
     /**
@@ -1320,37 +1476,9 @@ export type RateLimitWritable = {
     lastRequest: number;
 };
 
-/**
- * The most items the page holds, 1 to 100. Larger values are reduced to 100.
- */
-export type Limit = number;
-
-/**
- * The nextCursor of the previous page. Omit it for the first page.
- */
-export type Cursor2 = Cursor;
-
 export type AppId = Id;
 
 export type ArtifactId = Id;
-
-export type MemberId = Id;
-
-/**
- * The allow-listed address, percent-encoded. Matched case-insensitively after trimming.
- */
-export type MemberEmail = Email;
-
-export type UploadId = Id;
-
-/**
- * 1 to partCount.
- */
-export type PartNumber = number;
-
-export type InstallationId = Id;
-
-export type CredentialId = Id;
 
 /**
  * A random identifier the pkg app created for this installation of itself.
@@ -1362,20 +1490,53 @@ export type ClientInstallationId = string;
  */
 export type ContentDigest = string;
 
+export type CredentialId = Id;
+
+/**
+ * The nextCursor of the previous page. Omit it for the first page.
+ */
+export type Cursor2 = Cursor;
+
 /**
  * The download capability from an installation grant.
  */
 export type DownloadToken = string;
 
 /**
- * One byte range (RFC 9110), such as bytes=0-1023 or bytes=-500. A valid request for several ranges is answered with the whole file (200).
+ * The group's ID; all-members for All members.
  */
-export type Range = string;
+export type GroupId = Id;
 
 /**
  * ETags the client holds; a match answers 304. Evaluated only after the capability is validated.
  */
 export type IfNoneMatch = string;
+
+export type InstallationId = Id;
+
+/**
+ * The most items the page holds, 1 to 100. Larger values are reduced to 100.
+ */
+export type Limit = number;
+
+/**
+ * The allow-listed address, percent-encoded. Matched case-insensitively after trimming.
+ */
+export type MemberEmail = Email;
+
+export type MemberId = Id;
+
+/**
+ * 1 to partCount.
+ */
+export type PartNumber = number;
+
+/**
+ * One byte range (RFC 9110), such as bytes=0-1023 or bytes=-500. A valid request for several ranges is answered with the whole file (200).
+ */
+export type Range = string;
+
+export type UploadId = Id;
 
 export type GetHealthData = {
     body?: never;
@@ -1818,6 +1979,410 @@ export type PutMemberResponses = {
 
 export type PutMemberResponse = PutMemberResponses[keyof PutMemberResponses];
 
+export type ListGroupsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The most items the page holds, 1 to 100. Larger values are reduced to 100.
+         */
+        limit?: number;
+        /**
+         * The nextCursor of the previous page. Omit it for the first page.
+         */
+        cursor?: Cursor;
+    };
+    url: '/groups';
+};
+
+export type ListGroupsErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type ListGroupsError = ListGroupsErrors[keyof ListGroupsErrors];
+
+export type ListGroupsResponses = {
+    /**
+     * One page of groups.
+     */
+    200: GroupPage;
+};
+
+export type ListGroupsResponse = ListGroupsResponses[keyof ListGroupsResponses];
+
+export type CreateGroupData = {
+    body: GroupCreate;
+    path?: never;
+    query?: never;
+    url: '/groups';
+};
+
+export type CreateGroupErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * The request body's media type is not one this operation accepts (request.unsupported-media-type, or a code the operation lists).
+     */
+    415: Problem;
+    /**
+     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
+     */
+    422: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type CreateGroupError = CreateGroupErrors[keyof CreateGroupErrors];
+
+export type CreateGroupResponses = {
+    /**
+     * The new group.
+     */
+    201: Group;
+};
+
+export type CreateGroupResponse = CreateGroupResponses[keyof CreateGroupResponses];
+
+export type DeleteGroupData = {
+    body?: never;
+    path: {
+        /**
+         * The group's ID; all-members for All members.
+         */
+        groupId: Id;
+    };
+    query?: never;
+    url: '/groups/{groupId}';
+};
+
+export type DeleteGroupErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type DeleteGroupError = DeleteGroupErrors[keyof DeleteGroupErrors];
+
+export type DeleteGroupResponses = {
+    /**
+     * The deleted group and the apps it could download.
+     */
+    200: GroupDeletionReceipt;
+};
+
+export type DeleteGroupResponse = DeleteGroupResponses[keyof DeleteGroupResponses];
+
+export type GetGroupData = {
+    body?: never;
+    path: {
+        /**
+         * The group's ID; all-members for All members.
+         */
+        groupId: Id;
+    };
+    query?: never;
+    url: '/groups/{groupId}';
+};
+
+export type GetGroupErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type GetGroupError = GetGroupErrors[keyof GetGroupErrors];
+
+export type GetGroupResponses = {
+    /**
+     * The group.
+     */
+    200: GroupDetails;
+};
+
+export type GetGroupResponse = GetGroupResponses[keyof GetGroupResponses];
+
+export type UpdateGroupData = {
+    body: GroupPatch;
+    path: {
+        /**
+         * The group's ID; all-members for All members.
+         */
+        groupId: Id;
+    };
+    query?: never;
+    url: '/groups/{groupId}';
+};
+
+export type UpdateGroupErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * The request body's media type is not one this operation accepts (request.unsupported-media-type, or a code the operation lists).
+     */
+    415: Problem;
+    /**
+     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
+     */
+    422: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type UpdateGroupError = UpdateGroupErrors[keyof UpdateGroupErrors];
+
+export type UpdateGroupResponses = {
+    /**
+     * The changed group.
+     */
+    200: Group;
+};
+
+export type UpdateGroupResponse = UpdateGroupResponses[keyof UpdateGroupResponses];
+
+export type ListGroupMembersData = {
+    body?: never;
+    path: {
+        /**
+         * The group's ID; all-members for All members.
+         */
+        groupId: Id;
+    };
+    query?: {
+        /**
+         * The most items the page holds, 1 to 100. Larger values are reduced to 100.
+         */
+        limit?: number;
+        /**
+         * The nextCursor of the previous page. Omit it for the first page.
+         */
+        cursor?: Cursor;
+    };
+    url: '/groups/{groupId}/members';
+};
+
+export type ListGroupMembersErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type ListGroupMembersError = ListGroupMembersErrors[keyof ListGroupMembersErrors];
+
+export type ListGroupMembersResponses = {
+    /**
+     * One page of allow-list entries.
+     */
+    200: MemberPage;
+};
+
+export type ListGroupMembersResponse = ListGroupMembersResponses[keyof ListGroupMembersResponses];
+
+export type RemoveGroupMemberData = {
+    body?: never;
+    path: {
+        /**
+         * The group's ID; all-members for All members.
+         */
+        groupId: Id;
+        /**
+         * The allow-listed address, percent-encoded. Matched case-insensitively after trimming.
+         */
+        email: Email;
+    };
+    query?: never;
+    url: '/groups/{groupId}/members/{email}';
+};
+
+export type RemoveGroupMemberErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
+     */
+    422: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type RemoveGroupMemberError = RemoveGroupMemberErrors[keyof RemoveGroupMemberErrors];
+
+export type RemoveGroupMemberResponses = {
+    /**
+     * The address's entry, with its groups.
+     */
+    200: Member;
+};
+
+export type RemoveGroupMemberResponse = RemoveGroupMemberResponses[keyof RemoveGroupMemberResponses];
+
+export type AddGroupMemberData = {
+    body?: never;
+    path: {
+        /**
+         * The group's ID; all-members for All members.
+         */
+        groupId: Id;
+        /**
+         * The allow-listed address, percent-encoded. Matched case-insensitively after trimming.
+         */
+        email: Email;
+    };
+    query?: never;
+    url: '/groups/{groupId}/members/{email}';
+};
+
+export type AddGroupMemberErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
+     */
+    422: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type AddGroupMemberError = AddGroupMemberErrors[keyof AddGroupMemberErrors];
+
+export type AddGroupMemberResponses = {
+    /**
+     * The address's entry, with its groups.
+     */
+    200: Member;
+};
+
+export type AddGroupMemberResponse = AddGroupMemberResponses[keyof AddGroupMemberResponses];
+
 export type ListAppsData = {
     body?: never;
     path?: never;
@@ -2036,6 +2601,61 @@ export type SetCurrentArtifactResponses = {
 };
 
 export type SetCurrentArtifactResponse = SetCurrentArtifactResponses[keyof SetCurrentArtifactResponses];
+
+export type SetAppGroupsData = {
+    body: AppGroupsPut;
+    path: {
+        appId: Id;
+    };
+    query?: never;
+    url: '/apps/{appId}/groups';
+};
+
+export type SetAppGroupsErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * The request body's media type is not one this operation accepts (request.unsupported-media-type, or a code the operation lists).
+     */
+    415: Problem;
+    /**
+     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
+     */
+    422: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type SetAppGroupsError = SetAppGroupsErrors[keyof SetAppGroupsErrors];
+
+export type SetAppGroupsResponses = {
+    /**
+     * The app with its new groups.
+     */
+    200: App;
+};
+
+export type SetAppGroupsResponse = SetAppGroupsResponses[keyof SetAppGroupsResponses];
 
 export type ListAppInstallationsData = {
     body?: never;

@@ -1,5 +1,7 @@
 import { and, eq } from "drizzle-orm";
 
+import { appGroupIds } from "../access/app-groups";
+import { ALL_MEMBERS } from "../access/rule";
 import type { ServerContext } from "../context";
 import { apps, artifacts, type StoredInspection } from "../db/catalog";
 import { ServerError } from "../errors";
@@ -25,6 +27,11 @@ export interface PublicationInput {
     /** The current artifact the publisher last saw; null for none or a new app. */
     readonly expectedCurrentArtifactId: string | null;
     readonly allowCompatibilityChanges: boolean;
+    /**
+     * The groups that may download a new app instead of All members; empty for administrators
+     * only. Only for an app the server does not have, and only from an administrator.
+     */
+    readonly groupIds?: readonly string[];
 }
 
 /**
@@ -32,7 +39,8 @@ export interface PublicationInput {
  * on the current artifact the publisher saw. The artifact, the selection and the notification
  * outbox rows are written in one atomic unit; any refusal leaves the upload staged and publishes
  * nothing. Repeating it, or publishing identical bytes and metadata again, returns the existing
- * artifact with outcome `existing` and changes nothing.
+ * artifact with outcome `existing` and changes nothing. A new app gets All members, or the groups
+ * the input names; publishing to an app the server has never changes its groups.
  */
 export async function publishUpload(
     context: ServerContext,
@@ -41,6 +49,12 @@ export async function publishUpload(
     input: PublicationInput,
 ): Promise<PublicationReceipt> {
     requirePublisher(publisher);
+    if (input.groupIds !== undefined && publisher.kind === "automation") {
+        throw new ServerError(
+            "auth.forbidden",
+            "Only administrators can choose an app's groups; automation credentials cannot.",
+        );
+    }
     const { limits } = context.config;
     if (
         input.notes.length > limits.releaseNotesMaxLength ||
@@ -81,6 +95,12 @@ async function publishInspected(
         .from(apps)
         .where(and(eq(apps.teamId, inspection.teamId), eq(apps.bundleId, inspection.bundleId)));
     if (!mayPublishTo(publisher, app?.id ?? null)) throw notInScope();
+    if (app && input.groupIds !== undefined) {
+        throw new ServerError(
+            "publication.existing-app-groups",
+            "Groups can be chosen only when publishing a new app. Change this app's groups instead; publishing never changes them.",
+        );
+    }
     const releases = app
         ? await db.select().from(artifacts).where(eq(artifacts.appId, app.id))
         : [];
@@ -107,8 +127,12 @@ async function publishInspected(
     const currentArtifactId = app?.currentArtifactId ?? null;
     if (currentArtifactId !== input.expectedCurrentArtifactId)
         throw currentChanged(currentArtifactId);
+    const groupIds = app
+        ? []
+        : await appGroupIds(context, inspection, input.groupIds ?? [ALL_MEMBERS.id]);
     return publishNew(context, publisher, upload, inspection, input, {
         app: app ?? null,
+        groupIds,
         assessment,
         version,
         build,

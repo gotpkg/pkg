@@ -1,5 +1,6 @@
 import { and, asc, eq, gt, lte, sql } from "drizzle-orm";
 
+import { memberAppAccess } from "../access/rule";
 import { compareRelease } from "../catalog/apps";
 import { artifactState } from "../catalog/artifacts";
 import type { ActiveMember, ServerContext } from "../context";
@@ -85,6 +86,10 @@ export async function recordLaunchReport(
         });
 }
 
+/**
+ * The member's own launch reports. One from an app the member may not access shows no app and no
+ * update, as one from an app the server does not have.
+ */
 export async function listMyInstallations(
     context: ServerContext,
     memberId: string,
@@ -98,7 +103,11 @@ export async function listMyInstallations(
         .from(launchReports)
         .leftJoin(
             apps,
-            and(eq(apps.teamId, launchReports.teamId), eq(apps.bundleId, launchReports.bundleId)),
+            and(
+                eq(apps.teamId, launchReports.teamId),
+                eq(apps.bundleId, launchReports.bundleId),
+                memberAppAccess(memberId, apps.id),
+            ),
         )
         .leftJoin(artifacts, eq(artifacts.id, apps.currentArtifactId))
         .where(

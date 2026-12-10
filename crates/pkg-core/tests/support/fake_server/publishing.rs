@@ -264,12 +264,20 @@ impl State {
             .cloned()
             .ok_or_else(|| Response::problem(422, "ipa.metadata-invalid", "unreadable IPA"))?;
         let concurrent = self.faults.concurrent_release.take();
+        let groups = match body.get("groupIds") {
+            Some(ids) => Some(self.publication_groups(caller, &release, ids)?),
+            None => None,
+        };
         let app_id = match self.find_app(&release) {
             Some(app) => app.id.clone(),
             None => {
                 let bundle_id = release["bundleId"].as_str().unwrap_or_default().to_string();
                 let team = release["teamId"].as_str().unwrap_or_default().to_string();
-                self.add_app(&team, &bundle_id, &bundle_id)
+                let id = self.add_app(&team, &bundle_id, &bundle_id);
+                if let Some(groups) = groups {
+                    self.apps.iter_mut().find(|app| app.id == id).expect("the app").groups = groups;
+                }
+                id
             }
         };
         if let Some((version, build)) = concurrent {

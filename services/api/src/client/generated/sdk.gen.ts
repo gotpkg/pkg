@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddPasswordData, AddPasswordErrors, AddPasswordResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckForUpdateData, CheckForUpdateErrors, CheckForUpdateResponses, CreateAutomationCredentialData, CreateAutomationCredentialErrors, CreateAutomationCredentialResponses, CreateInstallationGrantData, CreateInstallationGrantErrors, CreateInstallationGrantResponses, CreateUpdateGrantData, CreateUpdateGrantErrors, CreateUpdateGrantResponses, CreateUploadData, CreateUploadErrors, CreateUploadResponses, DeleteClientData, DeleteClientErrors, DeleteClientResponses, DeleteMyImageData, DeleteMyImageErrors, DeleteMyImageResponses, DeleteMyInstallationData, DeleteMyInstallationErrors, DeleteMyInstallationResponses, DeletePushSubscriptionData, DeletePushSubscriptionErrors, DeletePushSubscriptionResponses, DeleteUploadData, DeleteUploadErrors, DeleteUploadResponses, GeneratePasskeyRegistrationOptionsData, GeneratePasskeyRegistrationOptionsErrors, GeneratePasskeyRegistrationOptionsResponses, GetAppArtworkData, GetAppArtworkErrors, GetAppArtworkResponses, GetAppData, GetAppErrors, GetAppResponses, GetArtifactData, GetArtifactErrors, GetArtifactResponses, GetAuthErrorData, GetAuthErrorErrors, GetAuthErrorResponses, GetAuthOauth2AuthorizeData, GetAuthOauth2AuthorizeErrors, GetAuthOauth2PublicClientData, GetAuthOauth2PublicClientErrors, GetAuthOkData, GetAuthOkErrors, GetAuthOkResponses, GetAuthPasskeyListUserPasskeysData, GetAuthPasskeyListUserPasskeysErrors, GetAuthPasskeyListUserPasskeysResponses, GetDownloadArtifactData, GetDownloadArtifactErrors, GetDownloadArtifactResponses, GetDownloadManifestData, GetDownloadManifestErrors, GetDownloadManifestResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMemberImageData, GetMemberImageErrors, GetMemberImageResponses, GetMeResponses, GetServerData, GetServerErrors, GetServerResponses, GetSessionData, GetSessionErrors, GetSessionPostData, GetSessionPostErrors, GetSessionPostResponses, GetSessionResponses, GetUploadData, GetUploadErrors, GetUploadResponses, HeadDownloadArtifactData, HeadDownloadArtifactErrors, HeadDownloadArtifactResponses, HeadDownloadManifestData, HeadDownloadManifestErrors, HeadDownloadManifestResponses, InspectInvitationData, InspectInvitationErrors, InspectInvitationResponses, IssueUpdateCredentialData, IssueUpdateCredentialErrors, IssueUpdateCredentialResponses, ListAppInstallationsData, ListAppInstallationsErrors, ListAppInstallationsResponses, ListAppsData, ListAppsErrors, ListAppsResponses, ListAutomationCredentialsData, ListAutomationCredentialsErrors, ListAutomationCredentialsResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListMyInstallationsData, ListMyInstallationsErrors, ListMyInstallationsResponses, ListNotificationFailuresData, ListNotificationFailuresErrors, ListNotificationFailuresResponses, ListReleasesData, ListReleasesErrors, ListReleasesResponses, ListUserAccountsData, ListUserAccountsErrors, ListUserAccountsResponses, ListUserSessionsData, ListUserSessionsErrors, ListUserSessionsResponses, PasskeyGenerateAuthenticateOptionsData, PasskeyGenerateAuthenticateOptionsErrors, PasskeyGenerateAuthenticateOptionsResponses, PasskeyVerifyAuthenticationData, PasskeyVerifyAuthenticationErrors, PasskeyVerifyAuthenticationResponses, PasskeyVerifyRegistrationData, PasskeyVerifyRegistrationErrors, PasskeyVerifyRegistrationResponses, PostAuthOauth2AuthorizeData, PostAuthOauth2AuthorizeErrors, PostAuthOauth2ConsentData, PostAuthOauth2ConsentErrors, PostAuthOauth2ConsentResponses, PostAuthOauth2ContinueData, PostAuthOauth2ContinueErrors, PostAuthOauth2ContinueResponses, PostAuthOauth2RevokeData, PostAuthOauth2RevokeErrors, PostAuthOauth2RevokeResponses, PostAuthOauth2TokenData, PostAuthOauth2TokenErrors, PostAuthOauth2TokenResponses, PostAuthPasskeyDeletePasskeyData, PostAuthPasskeyDeletePasskeyErrors, PostAuthPasskeyDeletePasskeyResponses, PostAuthPasskeyUpdatePasskeyData, PostAuthPasskeyUpdatePasskeyErrors, PostAuthPasskeyUpdatePasskeyResponses, PostAuthRevokeOtherSessionsData, PostAuthRevokeOtherSessionsErrors, PostAuthRevokeOtherSessionsResponses, PostAuthRevokeSessionData, PostAuthRevokeSessionErrors, PostAuthRevokeSessionResponses, PostAuthRevokeSessionsData, PostAuthRevokeSessionsErrors, PostAuthRevokeSessionsResponses, PostAuthSignInUsernameData, PostAuthSignInUsernameErrors, PostAuthSignInUsernameResponses, PostAuthTwoFactorDisableData, PostAuthTwoFactorDisableErrors, PostAuthTwoFactorDisableResponses, PostAuthTwoFactorEnableData, PostAuthTwoFactorEnableErrors, PostAuthTwoFactorEnableResponses, PostAuthTwoFactorVerifyTotpData, PostAuthTwoFactorVerifyTotpErrors, PostAuthTwoFactorVerifyTotpResponses, PreflightPublicationData, PreflightPublicationErrors, PreflightPublicationResponses, PublishUploadData, PublishUploadErrors, PublishUploadResponses, PutMemberData, PutMemberErrors, PutMemberResponses, PutMyImageData, PutMyImageErrors, PutMyImageResponses, PutPushSubscriptionData, PutPushSubscriptionErrors, PutPushSubscriptionResponses, PutUploadArtworkData, PutUploadArtworkErrors, PutUploadArtworkResponses, PutUploadPartData, PutUploadPartErrors, PutUploadPartResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RenewInvitationData, RenewInvitationErrors, RenewInvitationResponses, ReportLaunchData, ReportLaunchErrors, ReportLaunchResponses, RequestPasswordResetData, RequestPasswordResetErrors, RequestPasswordResetResponses, ResetPasswordCallbackData, ResetPasswordCallbackErrors, ResetPasswordCallbackResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RevokeAutomationCredentialData, RevokeAutomationCredentialErrors, RevokeAutomationCredentialResponses, RevokeFoundUpdateCredentialData, RevokeFoundUpdateCredentialErrors, RevokeFoundUpdateCredentialResponses, RevokeUpdateCredentialData, RevokeUpdateCredentialErrors, RevokeUpdateCredentialResponses, SetCurrentArtifactData, SetCurrentArtifactErrors, SetCurrentArtifactResponses, SignInEmailData, SignInEmailErrors, SignInEmailResponses, SignInWithMagicLinkData, SignInWithMagicLinkErrors, SignInWithMagicLinkResponses, SignOutData, SignOutErrors, SignOutResponses, UpdateMeData, UpdateMeErrors, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateMeResponses, VerifyMagicLinkData, VerifyMagicLinkErrors, VerifyMagicLinkResponses, WithdrawArtifactData, WithdrawArtifactErrors, WithdrawArtifactResponses } from './types.gen';
+import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddGroupMemberData, AddGroupMemberErrors, AddGroupMemberResponses, AddPasswordData, AddPasswordErrors, AddPasswordResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckForUpdateData, CheckForUpdateErrors, CheckForUpdateResponses, CreateAutomationCredentialData, CreateAutomationCredentialErrors, CreateAutomationCredentialResponses, CreateGroupData, CreateGroupErrors, CreateGroupResponses, CreateInstallationGrantData, CreateInstallationGrantErrors, CreateInstallationGrantResponses, CreateUpdateGrantData, CreateUpdateGrantErrors, CreateUpdateGrantResponses, CreateUploadData, CreateUploadErrors, CreateUploadResponses, DeleteClientData, DeleteClientErrors, DeleteClientResponses, DeleteGroupData, DeleteGroupErrors, DeleteGroupResponses, DeleteMyImageData, DeleteMyImageErrors, DeleteMyImageResponses, DeleteMyInstallationData, DeleteMyInstallationErrors, DeleteMyInstallationResponses, DeletePushSubscriptionData, DeletePushSubscriptionErrors, DeletePushSubscriptionResponses, DeleteUploadData, DeleteUploadErrors, DeleteUploadResponses, GeneratePasskeyRegistrationOptionsData, GeneratePasskeyRegistrationOptionsErrors, GeneratePasskeyRegistrationOptionsResponses, GetAppArtworkData, GetAppArtworkErrors, GetAppArtworkResponses, GetAppData, GetAppErrors, GetAppResponses, GetArtifactData, GetArtifactErrors, GetArtifactResponses, GetAuthErrorData, GetAuthErrorErrors, GetAuthErrorResponses, GetAuthOauth2AuthorizeData, GetAuthOauth2AuthorizeErrors, GetAuthOauth2PublicClientData, GetAuthOauth2PublicClientErrors, GetAuthOkData, GetAuthOkErrors, GetAuthOkResponses, GetAuthPasskeyListUserPasskeysData, GetAuthPasskeyListUserPasskeysErrors, GetAuthPasskeyListUserPasskeysResponses, GetDownloadArtifactData, GetDownloadArtifactErrors, GetDownloadArtifactResponses, GetDownloadManifestData, GetDownloadManifestErrors, GetDownloadManifestResponses, GetGroupData, GetGroupErrors, GetGroupResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMemberImageData, GetMemberImageErrors, GetMemberImageResponses, GetMeResponses, GetServerData, GetServerErrors, GetServerResponses, GetSessionData, GetSessionErrors, GetSessionPostData, GetSessionPostErrors, GetSessionPostResponses, GetSessionResponses, GetUploadData, GetUploadErrors, GetUploadResponses, HeadDownloadArtifactData, HeadDownloadArtifactErrors, HeadDownloadArtifactResponses, HeadDownloadManifestData, HeadDownloadManifestErrors, HeadDownloadManifestResponses, InspectInvitationData, InspectInvitationErrors, InspectInvitationResponses, IssueUpdateCredentialData, IssueUpdateCredentialErrors, IssueUpdateCredentialResponses, ListAppInstallationsData, ListAppInstallationsErrors, ListAppInstallationsResponses, ListAppsData, ListAppsErrors, ListAppsResponses, ListAutomationCredentialsData, ListAutomationCredentialsErrors, ListAutomationCredentialsResponses, ListGroupMembersData, ListGroupMembersErrors, ListGroupMembersResponses, ListGroupsData, ListGroupsErrors, ListGroupsResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListMyInstallationsData, ListMyInstallationsErrors, ListMyInstallationsResponses, ListNotificationFailuresData, ListNotificationFailuresErrors, ListNotificationFailuresResponses, ListReleasesData, ListReleasesErrors, ListReleasesResponses, ListUserAccountsData, ListUserAccountsErrors, ListUserAccountsResponses, ListUserSessionsData, ListUserSessionsErrors, ListUserSessionsResponses, PasskeyGenerateAuthenticateOptionsData, PasskeyGenerateAuthenticateOptionsErrors, PasskeyGenerateAuthenticateOptionsResponses, PasskeyVerifyAuthenticationData, PasskeyVerifyAuthenticationErrors, PasskeyVerifyAuthenticationResponses, PasskeyVerifyRegistrationData, PasskeyVerifyRegistrationErrors, PasskeyVerifyRegistrationResponses, PostAuthOauth2AuthorizeData, PostAuthOauth2AuthorizeErrors, PostAuthOauth2ConsentData, PostAuthOauth2ConsentErrors, PostAuthOauth2ConsentResponses, PostAuthOauth2ContinueData, PostAuthOauth2ContinueErrors, PostAuthOauth2ContinueResponses, PostAuthOauth2RevokeData, PostAuthOauth2RevokeErrors, PostAuthOauth2RevokeResponses, PostAuthOauth2TokenData, PostAuthOauth2TokenErrors, PostAuthOauth2TokenResponses, PostAuthPasskeyDeletePasskeyData, PostAuthPasskeyDeletePasskeyErrors, PostAuthPasskeyDeletePasskeyResponses, PostAuthPasskeyUpdatePasskeyData, PostAuthPasskeyUpdatePasskeyErrors, PostAuthPasskeyUpdatePasskeyResponses, PostAuthRevokeOtherSessionsData, PostAuthRevokeOtherSessionsErrors, PostAuthRevokeOtherSessionsResponses, PostAuthRevokeSessionData, PostAuthRevokeSessionErrors, PostAuthRevokeSessionResponses, PostAuthRevokeSessionsData, PostAuthRevokeSessionsErrors, PostAuthRevokeSessionsResponses, PostAuthSignInUsernameData, PostAuthSignInUsernameErrors, PostAuthSignInUsernameResponses, PostAuthTwoFactorDisableData, PostAuthTwoFactorDisableErrors, PostAuthTwoFactorDisableResponses, PostAuthTwoFactorEnableData, PostAuthTwoFactorEnableErrors, PostAuthTwoFactorEnableResponses, PostAuthTwoFactorVerifyTotpData, PostAuthTwoFactorVerifyTotpErrors, PostAuthTwoFactorVerifyTotpResponses, PreflightPublicationData, PreflightPublicationErrors, PreflightPublicationResponses, PublishUploadData, PublishUploadErrors, PublishUploadResponses, PutMemberData, PutMemberErrors, PutMemberResponses, PutMyImageData, PutMyImageErrors, PutMyImageResponses, PutPushSubscriptionData, PutPushSubscriptionErrors, PutPushSubscriptionResponses, PutUploadArtworkData, PutUploadArtworkErrors, PutUploadArtworkResponses, PutUploadPartData, PutUploadPartErrors, PutUploadPartResponses, RemoveGroupMemberData, RemoveGroupMemberErrors, RemoveGroupMemberResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RenewInvitationData, RenewInvitationErrors, RenewInvitationResponses, ReportLaunchData, ReportLaunchErrors, ReportLaunchResponses, RequestPasswordResetData, RequestPasswordResetErrors, RequestPasswordResetResponses, ResetPasswordCallbackData, ResetPasswordCallbackErrors, ResetPasswordCallbackResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RevokeAutomationCredentialData, RevokeAutomationCredentialErrors, RevokeAutomationCredentialResponses, RevokeFoundUpdateCredentialData, RevokeFoundUpdateCredentialErrors, RevokeFoundUpdateCredentialResponses, RevokeUpdateCredentialData, RevokeUpdateCredentialErrors, RevokeUpdateCredentialResponses, SetAppGroupsData, SetAppGroupsErrors, SetAppGroupsResponses, SetCurrentArtifactData, SetCurrentArtifactErrors, SetCurrentArtifactResponses, SignInEmailData, SignInEmailErrors, SignInEmailResponses, SignInWithMagicLinkData, SignInWithMagicLinkErrors, SignInWithMagicLinkResponses, SignOutData, SignOutErrors, SignOutResponses, UpdateGroupData, UpdateGroupErrors, UpdateGroupResponses, UpdateMeData, UpdateMeErrors, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateMeResponses, VerifyMagicLinkData, VerifyMagicLinkErrors, VerifyMagicLinkResponses, WithdrawArtifactData, WithdrawArtifactErrors, WithdrawArtifactResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -156,7 +156,7 @@ export const listMembers = <ThrowOnError extends boolean = false>(options?: Opti
 /**
  * Remove an address: withdraw its invitation, or disable its account.
  *
- * An address without an account is removed from the allow list and its invitation stops working. An account is disabled: it cannot sign in, and its sessions, OAuth tokens, update credentials, outstanding download grants and push subscriptions are revoked and its launch reports deleted. The entry stays listed as disabled. The last active administrator cannot be removed.
+ * An address without an account is removed from the allow list and its invitation stops working. An account is disabled: it cannot sign in, and its sessions, OAuth tokens, update credentials, outstanding download grants and push subscriptions are revoked and its launch reports deleted. Either way, the address leaves every custom group. The entry stays listed as disabled. The last active administrator cannot be removed.
  *
  * Problem codes: auth.forbidden (403), member.not-found (404), member.invalid-email (422), member.last-administrator (409).
  */
@@ -175,11 +175,11 @@ export const removeMember = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
- * Change an allow-list entry's role.
+ * Change an allow-list entry's role or custom groups.
  *
- * Changing an active account's role takes effect on its next request.
+ * Changing an active account's role takes effect on its next request. groupIds replaces the custom groups listing the address, and access follows at once. A disabled address cannot join a group.
  *
- * Problem codes: auth.forbidden (403), member.not-found (404), member.invalid-email (422), member.last-administrator (409).
+ * Problem codes: auth.forbidden (403), member.not-found (404), member.invalid-email (422), member.last-administrator (409), group.unknown (422), group.built-in (409), member.disabled (409).
  */
 export const updateMember = <ThrowOnError extends boolean = false>(options: Options<UpdateMemberData, ThrowOnError>): RequestResult<UpdateMemberResponses, UpdateMemberErrors, ThrowOnError> => (options.client ?? client).patch<UpdateMemberResponses, UpdateMemberErrors, ThrowOnError>({
     security: [{
@@ -202,9 +202,9 @@ export const updateMember = <ThrowOnError extends boolean = false>(options: Opti
 /**
  * Allow-list an address and invite it, or invite an already listed address again.
  *
- * Adding an address that is already listed never creates a second entry. A new invitation replaces the previous one, which stops working at once. An invitation works only for its address, only once, and for 7 days. Re-inviting a disabled entry lets that account join again with its existing member ID. With delivery link, nothing is emailed and the response holds the link; with delivery email the response holds no link. An invitation email that cannot be delivered is reported in emailSent and emailFailure.
+ * Adding an address that is already listed never creates a second entry. A new invitation replaces the previous one, which stops working at once. An invitation works only for its address, only once, and for 7 days. Re-inviting a disabled entry lets that account join again with its existing member ID. With delivery link, nothing is emailed and the response holds the link; with delivery email the response holds no link. An invitation email that cannot be delivered is reported in emailSent and emailFailure. groupIds adds the address to those custom groups in the same write; it keeps any groups it already belongs to.
  *
- * Problem codes: auth.forbidden (403), member.invalid-email (422), member.last-administrator (409).
+ * Problem codes: auth.forbidden (403), member.invalid-email (422), member.last-administrator (409), group.unknown (422), group.built-in (409).
  */
 export const putMember = <ThrowOnError extends boolean = false>(options: Options<PutMemberData, ThrowOnError>): RequestResult<PutMemberResponses, PutMemberErrors, ThrowOnError> => (options.client ?? client).put<PutMemberResponses, PutMemberErrors, ThrowOnError>({
     security: [{
@@ -225,7 +225,181 @@ export const putMember = <ThrowOnError extends boolean = false>(options: Options
 });
 
 /**
+ * List the server's groups, one page at a time: All members first, then custom groups by name.
+ *
+ * Problem codes: pagination.invalid-cursor (400), auth.forbidden (403).
+ */
+export const listGroups = <ThrowOnError extends boolean = false>(options?: Options<ListGroupsData, ThrowOnError>): RequestResult<ListGroupsResponses, ListGroupsErrors, ThrowOnError> => (options?.client ?? client).get<ListGroupsResponses, ListGroupsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/groups',
+    ...options
+});
+
+/**
+ * Create a custom group.
+ *
+ * The group starts with no members and no apps.
+ *
+ * Problem codes: auth.forbidden (403), request.invalid (422), group.name-taken (409).
+ */
+export const createGroup = <ThrowOnError extends boolean = false>(options: Options<CreateGroupData, ThrowOnError>): RequestResult<CreateGroupResponses, CreateGroupErrors, ThrowOnError> => (options.client ?? client).post<CreateGroupResponses, CreateGroupErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/groups',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a custom group.
+ *
+ * In one write, the group loses its members and every app stops naming it. An app it was the only group of is left with none, so only administrators can see and download it; the app never falls back to All members. All members cannot be deleted.
+ *
+ * Problem codes: auth.forbidden (403), group.not-found (404), group.built-in (409).
+ */
+export const deleteGroup = <ThrowOnError extends boolean = false>(options: Options<DeleteGroupData, ThrowOnError>): RequestResult<DeleteGroupResponses, DeleteGroupErrors, ThrowOnError> => (options.client ?? client).delete<DeleteGroupResponses, DeleteGroupErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/groups/{groupId}',
+    ...options
+});
+
+/**
+ * Read a group and the apps it may download.
+ *
+ * Problem codes: auth.forbidden (403), group.not-found (404).
+ */
+export const getGroup = <ThrowOnError extends boolean = false>(options: Options<GetGroupData, ThrowOnError>): RequestResult<GetGroupResponses, GetGroupErrors, ThrowOnError> => (options.client ?? client).get<GetGroupResponses, GetGroupErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/groups/{groupId}',
+    ...options
+});
+
+/**
+ * Rename a custom group or change its description.
+ *
+ * All members cannot be changed.
+ *
+ * Problem codes: auth.forbidden (403), group.not-found (404), group.built-in (409), group.name-taken (409), request.invalid (422).
+ */
+export const updateGroup = <ThrowOnError extends boolean = false>(options: Options<UpdateGroupData, ThrowOnError>): RequestResult<UpdateGroupResponses, UpdateGroupErrors, ThrowOnError> => (options.client ?? client).patch<UpdateGroupResponses, UpdateGroupErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/groups/{groupId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/merge-patch+json',
+        ...options.headers
+    }
+});
+
+/**
+ * List a group's addresses, one page at a time, in address order.
+ *
+ * All members lists every invited or active address on the allow list.
+ *
+ * Problem codes: pagination.invalid-cursor (400), auth.forbidden (403), group.not-found (404).
+ */
+export const listGroupMembers = <ThrowOnError extends boolean = false>(options: Options<ListGroupMembersData, ThrowOnError>): RequestResult<ListGroupMembersResponses, ListGroupMembersErrors, ThrowOnError> => (options.client ?? client).get<ListGroupMembersResponses, ListGroupMembersErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/groups/{groupId}/members',
+    ...options
+});
+
+/**
+ * Take an address out of a custom group.
+ *
+ * Idempotent: removing an address the group does not list changes nothing. The address loses access at once to every app it could download only through this group, including through download links it already holds. All members cannot be edited.
+ *
+ * Problem codes: auth.forbidden (403), group.not-found (404), member.not-found (404), member.invalid-email (422), group.built-in (409).
+ */
+export const removeGroupMember = <ThrowOnError extends boolean = false>(options: Options<RemoveGroupMemberData, ThrowOnError>): RequestResult<RemoveGroupMemberResponses, RemoveGroupMemberErrors, ThrowOnError> => (options.client ?? client).delete<RemoveGroupMemberResponses, RemoveGroupMemberErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/groups/{groupId}/members/{email}',
+    ...options
+});
+
+/**
+ * Add an invited or active address to a custom group.
+ *
+ * Idempotent: adding an address the group already lists changes nothing. An invited address can be added before it joins. A disabled or unlisted address cannot, and All members cannot be edited.
+ *
+ * Problem codes: auth.forbidden (403), group.not-found (404), member.not-found (404), member.invalid-email (422), group.built-in (409), member.disabled (409).
+ */
+export const addGroupMember = <ThrowOnError extends boolean = false>(options: Options<AddGroupMemberData, ThrowOnError>): RequestResult<AddGroupMemberResponses, AddGroupMemberErrors, ThrowOnError> => (options.client ?? client).put<AddGroupMemberResponses, AddGroupMemberErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/groups/{groupId}/members/{email}',
+    ...options
+});
+
+/**
  * List the catalog's apps, one page at a time, by name.
+ *
+ * Members see only the apps they may access: those assigned to All members or to a custom group that lists their address. Administrators see every app, with its groups. The filter applies before paging, so pages and cursors reveal nothing about other apps.
  *
  * Problem codes: pagination.invalid-cursor (400).
  */
@@ -246,6 +420,8 @@ export const listApps = <ThrowOnError extends boolean = false>(options?: Options
 /**
  * Read an app with its current build.
  *
+ * An app the caller may not access answers exactly like a missing one.
+ *
  * Problem codes: app.not-found (404).
  */
 export const getApp = <ThrowOnError extends boolean = false>(options: Options<GetAppData, ThrowOnError>): RequestResult<GetAppResponses, GetAppErrors, ThrowOnError> => (options.client ?? client).get<GetAppResponses, GetAppErrors, ThrowOnError>({
@@ -265,7 +441,7 @@ export const getApp = <ThrowOnError extends boolean = false>(options: Options<Ge
 /**
  * Read an app's artwork.
  *
- * An app without artwork answers 404.
+ * An app without artwork answers 404. An app the caller may not access answers exactly like a missing one.
  *
  * Problem codes: app.not-found (404), image.not-found (404).
  */
@@ -286,7 +462,7 @@ export const getAppArtwork = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * List an app's retained builds, newest version/build first.
  *
- * Retaining a build does not promise that it can safely replace a newer one's data.
+ * Retaining a build does not promise that it can safely replace a newer one's data. An app the caller may not access answers exactly like a missing one.
  *
  * Problem codes: pagination.invalid-cursor (400), app.not-found (404).
  */
@@ -330,6 +506,31 @@ export const setCurrentArtifact = <ThrowOnError extends boolean = false>(options
 });
 
 /**
+ * Choose the groups that may download an app.
+ *
+ * Replaces the app's groups. Members outside every chosen group stop seeing the app, and lose its builds, download links, notifications and updates, at once; an empty list leaves the app to administrators only. The server's pkg app, the app with PKG_SERVER_PKG_TEAM_ID and PKG_SERVER_PKG_BUNDLE_ID, must keep All members, because members install every other app through it. All members already holds every address a custom group can hold, so it is chosen alone or not at all: a list with both is refused.
+ *
+ * Problem codes: auth.forbidden (403), app.not-found (404), group.unknown (422), app.all-members-required (409), app.all-members-combined (422).
+ */
+export const setAppGroups = <ThrowOnError extends boolean = false>(options: Options<SetAppGroupsData, ThrowOnError>): RequestResult<SetAppGroupsResponses, SetAppGroupsErrors, ThrowOnError> => (options.client ?? client).put<SetAppGroupsResponses, SetAppGroupsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/apps/{appId}/groups',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * List each member's most recently reported installation of an app.
  *
  * Only apps that embed the in-app updates SDK report launches.
@@ -353,6 +554,8 @@ export const listAppInstallations = <ThrowOnError extends boolean = false>(optio
 /**
  * Read one build.
  *
+ * A build of an app the caller may not access answers exactly like a missing one.
+ *
  * Problem codes: artifact.not-found (404).
  */
 export const getArtifact = <ThrowOnError extends boolean = false>(options: Options<GetArtifactData, ThrowOnError>): RequestResult<GetArtifactResponses, GetArtifactErrors, ThrowOnError> => (options.client ?? client).get<GetArtifactResponses, GetArtifactErrors, ThrowOnError>({
@@ -372,7 +575,7 @@ export const getArtifact = <ThrowOnError extends boolean = false>(options: Optio
 /**
  * Request installation of a build: a short-lived download capability for iOS.
  *
- * Records an installation request for the caller. The capability expires after 15 minutes, allows repeated and ranged downloads of this one artifact until then, and is checked against the caller's membership and the artifact's availability on every download request. It authorizes nothing else.
+ * Records an installation request for the caller. The capability expires after 15 minutes, allows repeated and ranged downloads of this one artifact until then, and is checked against the caller's membership, their access to the app and the artifact's availability on every download request. It authorizes nothing else. A build of an app the caller may not access answers exactly like a missing one.
  *
  * Problem codes: member.inactive (403), artifact.not-found (404), artifact.withdrawn (410), artifact.expired (410).
  */
@@ -413,6 +616,8 @@ export const withdrawArtifact = <ThrowOnError extends boolean = false>(options: 
 
 /**
  * List the signed-in member's reported app installations.
+ *
+ * Every launch report the member's apps sent, including apps the member may no longer access; for those, appId and appName are null and updateAvailable is false, as for an app the server does not have.
  *
  * Problem codes: pagination.invalid-cursor (400).
  */
@@ -642,9 +847,9 @@ export const putUploadArtwork = <ThrowOnError extends boolean = false>(options: 
 /**
  * Validate a complete upload and publish it as an immutable artifact.
  *
- * Idempotent: repeating it after success returns the same artifact with outcome existing, and so does publishing identical bytes and metadata already published by another upload; neither changes the current build nor queues notifications again. The server verifies every part and the whole digest, then reads the IPA's real Info.plist and embedded provisioning profile; it trusts no filename or client-declared metadata. Publication of the artifact, its selection as current and the notification outbox entries happen in one transaction. A refusal leaves the upload staged and publishes nothing.
+ * Idempotent: repeating it after success returns the same artifact with outcome existing, and so does publishing identical bytes and metadata already published by another upload; neither changes the current build nor queues notifications again. The server verifies every part and the whole digest, then reads the IPA's real Info.plist and embedded provisioning profile; it trusts no filename or client-declared metadata. Publication of the artifact, its selection as current and the notification outbox entries, one for each opted-in subscriber who may access the app, happen in one transaction. A new app may be downloaded by All members unless groupIds names its groups; publishing to an app the server has never changes its groups. A refusal leaves the upload staged and publishes nothing.
  *
- * Problem codes: upload.not-found (404), upload.parts-missing (409), upload.closed (409), upload.expired (410), upload.length-mismatch (422), upload.digest-mismatch (422), ipa.invalid-archive (422), ipa.limits-exceeded (422), ipa.unsafe-path (422), ipa.app-bundle (422), ipa.metadata-invalid (422), ipa.unsigned (422), ipa.simulator (422), ipa.profile-unsupported (422), ipa.profile-mismatch (422), ipa.profile-expired (422), publication.version-build-reused (409), publication.metadata-conflict (409), publication.not-newer (409), publication.compatibility-change (409), publication.compatibility-notes-required (422), publication.current-changed (409), publication.app-not-in-scope (403), publication.text-too-long (422).
+ * Problem codes: upload.not-found (404), upload.parts-missing (409), upload.closed (409), upload.expired (410), upload.length-mismatch (422), upload.digest-mismatch (422), ipa.invalid-archive (422), ipa.limits-exceeded (422), ipa.unsafe-path (422), ipa.app-bundle (422), ipa.metadata-invalid (422), ipa.unsigned (422), ipa.simulator (422), ipa.profile-unsupported (422), ipa.profile-mismatch (422), ipa.profile-expired (422), publication.version-build-reused (409), publication.metadata-conflict (409), publication.not-newer (409), publication.compatibility-change (409), publication.compatibility-notes-required (422), publication.current-changed (409), publication.app-not-in-scope (403), publication.text-too-long (422), auth.forbidden (403), group.unknown (422), publication.existing-app-groups (409), app.all-members-required (409), app.all-members-combined (422).
  */
 export const publishUpload = <ThrowOnError extends boolean = false>(options: Options<PublishUploadData, ThrowOnError>): RequestResult<PublishUploadResponses, PublishUploadErrors, ThrowOnError> => (options.client ?? client).post<PublishUploadResponses, PublishUploadErrors, ThrowOnError>({
     security: [
@@ -857,7 +1062,7 @@ export const listNotificationFailures = <ThrowOnError extends boolean = false>(o
 /**
  * Check whether a newer build of the calling app is available.
  *
- * The bundle identifier is the app's claim. The response is at most 256 KiB and contains no URL.
+ * The bundle identifier is the app's claim. The response is at most 256 KiB and contains no URL. An app the credential's member may not access answers unknown-app, as an app the server does not have does.
  *
  * Problem codes: update.credential-missing (401), update.credential-expired (401), update.credential-revoked (401), update.team-mismatch (403), update.invalid-request (422), rate-limited (429), server.unavailable (503).
  */
@@ -878,7 +1083,7 @@ export const checkForUpdate = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Request installation of the calling app's current build.
  *
- * update.offer-stale when the app is unknown, or the artifact is not its current, available build signed by the credential's team. The grant has the same limits as an installation grant and records an installation request for the credential's member.
+ * update.offer-stale when the app is unknown, the credential's member may not access it, or the artifact is not its current, available build signed by the credential's team. The grant has the same limits as an installation grant and records an installation request for the credential's member.
  *
  * Problem codes: update.credential-missing (401), update.credential-expired (401), update.credential-revoked (401), update.team-mismatch (403), update.invalid-request (422), update.offer-stale (409), rate-limited (429), server.unavailable (503).
  */
@@ -920,7 +1125,7 @@ export const reportLaunch = <ThrowOnError extends boolean = false>(options: Opti
 /**
  * Read the installation manifest iOS fetches for a grant.
  *
- * No other credential is needed or used, and the answer is never a redirect to sign-in. The capability is validated on every request, HEAD and conditional requests included: membership, artifact availability and expiry. Responses are Cache-Control: private, no-store, and the URL is never logged.
+ * No other credential is needed or used, and the answer is never a redirect to sign-in. The capability is validated on every request, HEAD and conditional requests included: membership, the member's access to the app, artifact availability and expiry. A member who lost access to the app gets 403 download.revoked. Responses are Cache-Control: private, no-store, and the URL is never logged.
  */
 export const getDownloadManifest = <ThrowOnError extends boolean = false>(options: Options<GetDownloadManifestData, ThrowOnError>): RequestResult<GetDownloadManifestResponses, GetDownloadManifestErrors, ThrowOnError> => (options.client ?? client).get<GetDownloadManifestResponses, GetDownloadManifestErrors, ThrowOnError>({ url: '/dl/{token}/manifest.plist', ...options });
 
@@ -934,7 +1139,7 @@ export const headDownloadManifest = <ThrowOnError extends boolean = false>(optio
 /**
  * Download the IPA a grant covers, whole or one byte range.
  *
- * No other credential is needed or used, and the answer is never a redirect to sign-in. The capability is validated on every request, HEAD and conditional requests included: membership, artifact availability and expiry. Responses are Cache-Control: private, no-store, and the URL is never logged. Repeated and ranged requests are allowed until the grant expires. A stream already in progress is not interrupted by a later withdrawal.
+ * No other credential is needed or used, and the answer is never a redirect to sign-in. The capability is validated on every request, HEAD and conditional requests included: membership, the member's access to the app, artifact availability and expiry. A member who lost access to the app gets 403 download.revoked. Responses are Cache-Control: private, no-store, and the URL is never logged. Repeated and ranged requests are allowed until the grant expires. A stream already in progress is not interrupted by a later withdrawal.
  */
 export const getDownloadArtifact = <ThrowOnError extends boolean = false>(options: Options<GetDownloadArtifactData, ThrowOnError>): RequestResult<GetDownloadArtifactResponses, GetDownloadArtifactErrors, ThrowOnError> => (options.client ?? client).get<GetDownloadArtifactResponses, GetDownloadArtifactErrors, ThrowOnError>({ url: '/dl/{token}/app.ipa', ...options });
 

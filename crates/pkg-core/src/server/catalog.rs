@@ -210,7 +210,7 @@ pub(crate) fn check_limit(limit: u64) -> Result<(), Error> {
 }
 
 /// The app `name` means: an app ID, or the bundle identifier of exactly one app.
-fn find_app(session: &Session, name: &str) -> Result<api::App, Error> {
+pub(crate) fn find_app(session: &Session, name: &str) -> Result<api::App, Error> {
     let api = session.api();
     match api.get_app(name) {
         Ok(app) => return Ok(app),

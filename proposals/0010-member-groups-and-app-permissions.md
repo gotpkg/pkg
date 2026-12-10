@@ -2,8 +2,8 @@
 id: proposal.0010
 title: Member Groups and Per-App Download Permissions
 authors: [Mark Malstrom]
-status: awaiting-implementation
-pull-request: https://github.com/gotpkg/pkg/pull/21
+status: implemented
+pull-request: https://github.com/gotpkg/pkg/pull/23
 issues: []
 supersedes: []
 ---
@@ -30,7 +30,7 @@ Today, every active member on a `pkg server`'s allow list can see, download, rec
 
 ### Relevant constraints and principles
 
-- **One simple group concept:** `All members` is a built-in, undeletable, unrenamable group whose membership is always every non-disabled address on the allow list. There is no separate "audience mode" switch above groups: every app simply has a set of permitted groups and defaults to `All members` unless an administrator changes it.
+- **One simple group concept:** `All members` is a built-in, undeletable, unrenamable group whose membership is always every non-disabled address on the allow list. There is no separate "audience mode" switch above groups: every app simply has a set of permitted groups and defaults to `All members` unless an administrator changes it. Because `All members` already holds every address a custom group can hold, an app names either `All members` alone or custom groups, never both.
 - **Administrators always see everything:** Administrators manage the entire server and can always browse, inspect, download, and publish every app regardless of group membership.
 - **`pkg` stays accessible to all members:** Because members need `pkg` to install any app from the server, `All members` cannot be removed from the server's configured `pkg` app.
 - **Fail closed:** An app with no assigned groups is accessible only to administrators. Deleting a custom group removes it from any apps it was assigned to; an app that loses its last group becomes administrator-only rather than silently opening up to `All members`.
@@ -90,6 +90,7 @@ Admin updates "Boxie" -> removes "All members", selects "Beta Testers"
   - All existing apps on an upgraded server start assigned to `All members`.
   - Newly published apps default to `All members` unless the publisher specifies initial groups on first publication. Subsequent publishes of an existing app preserve its existing group assignments.
   - Administrators can change an app's assigned groups at any time — including removing all groups to make an app administrator-only — except that `All members` cannot be removed from the server's configured `pkg` app.
+  - An app is assigned `All members` alone, one or more custom groups, or no group. Combining `All members` with a custom group would grant nothing more and would hide which audience applies, so the API refuses it wherever groups are given for an app (changing an app's groups and first publication), and the CLI and website never send it.
 - A signed-in user may access an app if and only if they are an **administrator**, or they are an **active member** and the app is assigned to `All members` or to at least one custom group containing their address.
 
 ### Consistent behavior across every member surface
@@ -102,26 +103,26 @@ Admin updates "Boxie" -> removes "All members", selects "Beta Testers"
 
 ### Website administration
 
-- **Groups settings (administrators only):** Administrators can see `All members` (marked as built-in) alongside all custom groups with member and app counts, create a custom group, rename or edit its description, add or remove allow-listed addresses (invited or active), view which apps use each group, and delete a custom group after seeing how many apps will be affected — including a clear warning if any app will become administrator-only.
+- **Groups settings (administrators only):** Administrators can see `All members` (marked as built-in) alongside all custom groups with member and app counts, create a custom group, rename or edit its description, add or remove allow-listed addresses (invited or active), see, add, and remove the apps each group may download, and delete a custom group after seeing how many apps will be affected — including a clear warning if any app will become administrator-only. Adding an app that is assigned `All members` to a custom group limits the app to that group, after a confirmation that says who loses it; adding an app to `All members` replaces its custom groups and says which it left.
 - **Members settings:** Administrators can see each allow-listed person's custom groups, choose initial custom groups when inviting a new address, and update a person's custom groups from their entry.
-- **App settings:** Administrators can see and change which groups may download an app, see the resulting audience clearly (all members, specific groups, or administrators only), and are told why `All members` remains required on `pkg` itself.
+- **App settings:** Administrators choose one audience for an app — all members, one or more custom groups, or administrators only — see the resulting audience clearly, and are told why `All members` remains required on `pkg` itself.
 
 ### CLI commands (`pkg server groups` and `pkg server apps access`)
 
 Declare every new command and option once in the command registry with text output by default, `--output json`, and `--dry-run` on modifying commands:
 
-| Command                                                       | Contract                                                                                                                                          |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pkg server groups`                                           | List all groups (`All members` first, then custom groups) with built-in status, member counts, and assigned app counts. Administrators only.      |
-| `pkg server groups create <name> [--description <text>]`      | Create a custom group. Refuses duplicate names (case-insensitive).                                                                                |
-| `pkg server groups rename <group> <new-name> [--description]` | Rename or update a custom group (accepts group ID or exact name). Refuses modifying `All members`.                                                |
-| `pkg server groups delete <group>`                            | Delete a custom group and report any apps that became administrator-only. Refuses deleting `All members`.                                         |
-| `pkg server groups members <group>`                           | List allow-listed addresses in a group.                                                                                                           |
-| `pkg server groups members add\|remove <group> <email>...`    | Add or remove allow-listed addresses in a custom group. Refuses modifying `All members` or adding unlisted/disabled addresses.                    |
-| `pkg server apps access <app> [--group <group>...] [--clear]` | Show or replace the groups permitted to download an app (`--clear` sets administrator-only access; removing `All members` from `pkg` is refused). |
+| Command                                                       | Contract                                                                                                                                                                                                 |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pkg server groups`                                           | List all groups (`All members` first, then custom groups) with built-in status, member counts, and assigned app counts. Administrators only.                                                             |
+| `pkg server groups create <name> [--description <text>]`      | Create a custom group. Refuses duplicate names (case-insensitive).                                                                                                                                       |
+| `pkg server groups rename <group> <new-name> [--description]` | Rename or update a custom group (accepts group ID or exact name). Refuses modifying `All members`.                                                                                                       |
+| `pkg server groups delete <group>`                            | Delete a custom group and report any apps that became administrator-only. Refuses deleting `All members`.                                                                                                |
+| `pkg server groups members <group>`                           | List allow-listed addresses in a group.                                                                                                                                                                  |
+| `pkg server groups members add\|remove <group> <email>...`    | Add or remove allow-listed addresses in a custom group. Refuses modifying `All members` or adding unlisted/disabled addresses.                                                                           |
+| `pkg server apps access <app> [--group <group>...] [--clear]` | Show or replace the groups permitted to download an app (`--clear` sets administrator-only access; removing `All members` from `pkg` is refused; `All members` combined with a custom group is refused). |
 
 - `pkg server members add <email> [--group <group>...]` accepts optional custom group(s) so an invitee can be placed into groups in one command.
-- `pkg server publish [--group <group>...]` accepts optional group(s) when creating a brand-new app on first publication; on an already-existing app it refuses with a message pointing to `pkg server apps access` rather than silently overwriting existing permissions.
+- `pkg server publish [--group <group>...]` accepts optional group(s) when creating a brand-new app on first publication, under the same rule that `All members` is never combined with a custom group; on an already-existing app it refuses with a message pointing to `pkg server apps access` rather than silently overwriting existing permissions.
 
 ### Cross-proposal boundary with Proposal 0009
 
@@ -160,7 +161,7 @@ Proposal 0010 is independently implementable without [Proposal 0009](0009-automa
 - Access: private preview origin accessible only to invited review accounts; never bind preview deployments to production resources.
 - Exercise:
   1. Verify existing apps default to `All members`, and that `All members` cannot be deleted, renamed, or removed from `pkg`.
-  2. Create a custom group (`Beta Testers`) through the website and CLI, invite a member directly into it before acceptance, and restrict an app to `Beta Testers`.
+  2. Create a custom group (`Beta Testers`) through the website and CLI, invite a member directly into it before acceptance, and restrict an app to `Beta Testers`, both from the app's page and by adding the app on the group's page; verify `All members` can't be combined with `Beta Testers` on the website or through `pkg server apps access`.
   3. Sign in on the `pkg` iOS app as a member inside `Beta Testers` and as a member outside `Beta Testers`: verify the outside member never sees the restricted app, gets `404` on direct app/release/artwork/grant requests, receives no push notifications for new builds, and sees `unknown-app` from `PkgAppUpdates`.
   4. Mint a download link for a member in `Beta Testers`, remove them from `Beta Testers` before the link expires, and confirm fetching the manifest or IPA fails immediately.
   5. Delete a custom group that is an app's sole group and verify the app becomes administrator-only rather than reverting to `All members`.
@@ -182,7 +183,7 @@ Proposal 0010 is independently implementable without [Proposal 0009](0009-automa
 
 ## Alternatives considered
 
-- **Separate "audience mode" switch (`all members` vs `selected groups`) above groups:** Adds a second concept and extra state transitions. Treating `All members` as a built-in, undeletable group keeps one uniform model while preserving all-member access as the default.
+- **Separate "audience mode" switch (`all members` vs `selected groups`) above groups:** Adds a second concept and extra state transitions. Treating `All members` as a built-in, undeletable group keeps one uniform model while preserving all-member access as the default. The website still presents the three audiences as one exclusive choice, but it stores the choice as the app's groups.
 - **Administrator-only default for newly published apps:** Prevents accidental exposure before groups are chosen, but adds friction for the common single-operator case where most apps are meant for everyone. Defaulting to `All members` with an optional `--group` flag on first publish supports both workflows cleanly.
 - **Showing restricted apps in the catalog as locked/unavailable:** Leaks the existence, names, and icons of private apps to people outside their audience. Hiding restricted apps completely keeps audiences private.
 - **Website-only management (no CLI commands):** Smaller initial diff, but breaks `pkg`'s agent-complete contract where operators and agents drive server administration consistently through `pkg server`.

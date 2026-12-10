@@ -2,14 +2,15 @@
 
 use pkg_core::ReceiptStatus;
 use pkg_core::server::{
-    MemberAddReceipt, MemberAddRequest, MemberRemoveReceipt, MemberRemoveRequest, ServerMembers,
-    ServerMembersRequest,
+    MemberAddReceipt, MemberAddRequest, MemberRemoveReceipt, MemberRemoveRequest, ServerMember,
+    ServerMembers, ServerMembersRequest,
 };
 use schemars::schema_for;
 
 use super::common::{execute_server, table};
 use super::list::CURSOR;
 use super::server::{PAGE_LIMIT, SERVER, date};
+use super::server_groups::{group_option, names};
 use crate::NAME;
 use crate::failure::{ErrorCode, Failure};
 use crate::invocation::Invocation;
@@ -44,8 +45,9 @@ pub static COMMANDS: &[CommandSpec] = &[
         summary: "List who may join the server",
         description: "Lists one page of the server's allow list: each address with its state \
             (`invited`, `active`, or `disabled`), its role (`member` or `administrator`), the \
-            account's name once it has joined, and when an outstanding invitation expires. \
-            Administrators only; others get PERMISSION_DENIED. Never changes anything.",
+            account's name once it has joined, when an outstanding invitation expires, and the \
+            custom groups it belongs to. Administrators only; others get PERMISSION_DENIED. Never \
+            changes anything.",
         arguments: &[SERVER, PAGE_LIMIT, CURSOR],
         effect: Effect::Reads,
         requires: &[Requirement::Server],
@@ -67,8 +69,13 @@ pub static COMMANDS: &[CommandSpec] = &[
             a new invitation, which makes the earlier link stop working. --admin makes it an \
             administrator. --print-link sends no email and prints the invitation link instead, \
             to deliver another way: anyone holding it can join as that address, so pkg prints it \
-            only then. The receipt says whether the email was sent. Administrators only. \
-            --dry-run reads the allow list, reports what would happen, and sends nothing.",
+            only then. --group, repeatable, also adds the address to those custom groups in the \
+            same change, so its access is in place before it joins; it keeps the groups it \
+            already has. NOT_FOUND for a group the server does not have, and CONFLICT for All \
+            members, which every invited or active address belongs to. The receipt says whether \
+            the email was sent and lists the address's custom groups. Administrators only. \
+            --dry-run reads the allow list, and the groups with --group, reports what would \
+            happen, and sends nothing.",
         arguments: &[
             EMAIL,
             ArgumentSpec {
@@ -90,6 +97,9 @@ pub static COMMANDS: &[CommandSpec] = &[
                 summary: "Send no email and print the invitation link, which lets whoever holds \
                           it join as this address",
             },
+            group_option(
+                "Also add the address to this custom group, by ID or name; repeat for several",
+            ),
             SERVER,
             DRY_RUN,
         ],
@@ -97,7 +107,15 @@ pub static COMMANDS: &[CommandSpec] = &[
         requires: &[Requirement::Server],
         dry_run: true,
         idempotent: false,
-        errors: SERVER_ERRORS,
+        errors: &[
+            ErrorCode::InvalidArgument,
+            ErrorCode::NotFound,
+            ErrorCode::PreconditionFailed,
+            ErrorCode::Unauthenticated,
+            ErrorCode::PermissionDenied,
+            ErrorCode::Conflict,
+            ErrorCode::Unavailable,
+        ],
         examples: &[
             Example {
                 summary: "Preview inviting someone",
@@ -110,6 +128,10 @@ pub static COMMANDS: &[CommandSpec] = &[
             Example {
                 summary: "Invite an administrator and print the link to send yourself",
                 args: &["server", "members", "add", "alex@example.com", "--admin", "--print-link"],
+            },
+            Example {
+                summary: "Invite someone straight into a group",
+                args: &["server", "members", "add", "jo@example.com", "--group", "Family"],
             },
         ],
         synonyms: &["invite", "allow", "member", "join", "user", "resend"],
@@ -172,6 +194,7 @@ fn add(invocation: &Invocation) -> Result<Response, Failure> {
         email: invocation.string("email").unwrap_or_default(),
         administrator: invocation.flag("admin"),
         print_link: invocation.flag("print-link"),
+        groups: invocation.strings("group"),
         mode: invocation.mode(),
     };
     execute_server(invocation, |client, progress| client.server_member_add(request, progress))
@@ -186,28 +209,33 @@ fn remove(invocation: &Invocation) -> Result<Response, Failure> {
     execute_server(invocation, |client, progress| client.server_member_remove(request, progress))
 }
 
+/// One row per address: its email, state, role, name, and custom groups.
+pub fn member_rows(members: &[ServerMember]) -> Vec<Vec<String>> {
+    members
+        .iter()
+        .map(|member| {
+            let state = match (&member.state[..], &member.invitation_expires_at) {
+                ("invited", Some(expires)) => format!("invited until {}", date(expires)),
+                (state, _) => state.to_string(),
+            };
+            let groups: Vec<&str> = member.groups.iter().map(|group| group.name.as_str()).collect();
+            vec![
+                member.email.clone(),
+                state,
+                member.role.clone(),
+                member.name.clone().unwrap_or_default(),
+                groups.join(", "),
+            ]
+        })
+        .collect()
+}
+
 impl RenderOutput for ServerMembers {
     fn render_text(&self) -> String {
         if self.items.is_empty() {
             return format!("{}'s allow list is empty.", self.server);
         }
-        let rows: Vec<Vec<String>> = self
-            .items
-            .iter()
-            .map(|member| {
-                let state = match (&member.state[..], &member.invitation_expires_at) {
-                    ("invited", Some(expires)) => format!("invited until {}", date(expires)),
-                    (state, _) => state.to_string(),
-                };
-                vec![
-                    member.email.clone(),
-                    state,
-                    member.role.clone(),
-                    member.name.clone().unwrap_or_default(),
-                ]
-            })
-            .collect();
-        let mut text = table(&rows);
+        let mut text = table(&member_rows(&self.items));
         if let Some(cursor) = &self.next_cursor {
             text.push_str(&format!("More members: {NAME} server members --cursor {cursor}\n"));
         }
@@ -218,6 +246,11 @@ impl RenderOutput for ServerMembers {
 impl RenderOutput for MemberAddReceipt {
     fn render_text(&self) -> String {
         let role = if self.role == "administrator" { " as an administrator" } else { "" };
+        let groups = if self.groups.is_empty() {
+            String::new()
+        } else {
+            format!(" Groups: {}.", names(&self.groups))
+        };
         if self.status == ReceiptStatus::DryRun {
             let action = match self.outcome.as_str() {
                 "already-active" => format!("{} already has an account; no invitation", self.email),
@@ -231,7 +264,7 @@ impl RenderOutput for MemberAddReceipt {
                 (_, "link") => " and print the invitation link".into(),
                 _ => " and email the invitation".into(),
             };
-            return format!("{action}{delivery}.\nDry run: nothing was changed or sent.\n");
+            return format!("{action}{delivery}.{groups}\nDry run: nothing was changed or sent.\n");
         }
         let mut text = match self.outcome.as_str() {
             "added" => format!("Added {}{role} to {}'s allow list.", self.email, self.server),
@@ -243,6 +276,7 @@ impl RenderOutput for MemberAddReceipt {
             }
             other => format!("{}: {other}.", self.email),
         };
+        text.push_str(&groups);
         match (&self.invitation_url, self.email_sent, &self.email_failure) {
             (Some(url), _, _) => text.push_str(&format!(
                 " No email was sent. Send them this link, which lets whoever holds it join as {}:\n  {url}",

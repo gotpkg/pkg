@@ -105,6 +105,13 @@ fn hint(recovery: Recovery) -> String {
         ),
         Recovery::ServerApps => format!("{NAME} server list"),
         Recovery::ServerMembers => format!("{NAME} server members"),
+        Recovery::ServerGroups => format!("{NAME} server groups"),
+        Recovery::ServerAppAccess(app) => {
+            format!("Change who can download it instead: {NAME} server apps access {app} --group <group>")
+        }
+        Recovery::AllMembersAlone => "Pass --group \"All members\" alone to let every member \
+                                      download the app, or name only custom groups"
+            .into(),
         Recovery::ServerInfo(app) => format!("{NAME} server info {app}"),
         Recovery::PublishIpa { ipa, expect_current } => format!(
             "Publish the same build against the new current build: {NAME} server publish --ipa {} \

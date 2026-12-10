@@ -1,7 +1,7 @@
 //! `pkg server members`, `members add`, and `members remove`: the fake server's allow list. Only
 //! `--print-link` prints an invitation link, and dry runs send and change nothing.
 
-use crate::server_fixture::{ADMIN, INVITED, MEMBER};
+use crate::server_fixture::{ADMIN, FAMILY, INVITED, MEMBER};
 use crate::support::{Fixture, assert_matches_output_schema};
 
 /// Whether the server received anything but reads of the allow list.
@@ -225,4 +225,84 @@ fn addresses_that_are_not_listed_or_not_addresses_are_refused() {
         .assert_failed(2, "INVALID_ARGUMENT");
     assert_eq!(error["details"]["argument"], "email", "{error}");
     assert!(fixture.server().requests_to("PUT", "/api/members/").is_empty());
+}
+
+#[test]
+fn members_lists_each_addresss_custom_groups() {
+    let fixture = Fixture::seeded();
+    let page = fixture.json(&["server", "members"]).success();
+    let noah = page["items"].as_array().unwrap().iter().find(|item| item["email"] == MEMBER);
+    let noah = noah.expect("the member");
+    assert_eq!(noah["groups"].as_array().map(Vec::len), Some(1), "{noah}");
+    assert_eq!(noah["groups"][0]["name"], FAMILY);
+    assert_eq!(noah["groups"][0]["builtIn"], false);
+    let text = fixture.run(&["server", "members"]);
+    let row = text.text().lines().find(|line| line.contains(MEMBER)).expect("the member's row");
+    assert!(row.trim_end().ends_with(FAMILY), "{row}");
+}
+
+#[test]
+fn members_add_with_groups_places_the_address_in_them_as_it_invites() {
+    let fixture = Fixture::seeded();
+    let family = fixture.server().state().group_named(FAMILY).unwrap().id.clone();
+    let testers = fixture.server().state().add_group("Beta Testers", None);
+
+    let dry = fixture
+        .json(&["server", "members", "add", MEMBER, "--group", "beta testers", "--dry-run"])
+        .success();
+    let names: Vec<&str> = dry["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|group| group["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["Beta Testers", FAMILY], "the groups it would have");
+    assert!(fixture.server().requests_to("PUT", "/api/members/").is_empty());
+
+    let outcome = fixture.json(&[
+        "server",
+        "members",
+        "add",
+        "jo@example.com",
+        "--group",
+        FAMILY,
+        "--group",
+        &testers,
+    ]);
+    let receipt = outcome.success();
+    assert_matches_output_schema(&["server", "members", "add"], &receipt);
+    let put = fixture.server().requests_to("PUT", "/api/members/").remove(0);
+    assert_eq!(
+        put.json(),
+        serde_json::json!({ "delivery": "email", "groupIds": [family, testers] })
+    );
+    let names: Vec<&str> = receipt["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|group| group["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["Beta Testers", FAMILY]);
+    let text = fixture.run(&["server", "members", "add", "kim@example.com", "--group", FAMILY]);
+    assert!(text.text().contains("Groups: Family."), "{}", text.stdout);
+}
+
+#[test]
+fn members_add_refuses_all_members_and_unknown_groups_before_inviting() {
+    let fixture = Fixture::seeded();
+    for dry_run in [&["--dry-run"][..], &[]] {
+        let args = [
+            &["server", "members", "add", "jo@example.com", "--group", "All members"][..],
+            dry_run,
+        ]
+        .concat();
+        let error = fixture.json(&args).assert_failed(3, "CONFLICT");
+        assert_eq!(error["details"]["reason"], "group.built-in", "{error}");
+        let args =
+            [&["server", "members", "add", "jo@example.com", "--group", "Nobody"][..], dry_run]
+                .concat();
+        fixture.json(&args).assert_failed(3, "NOT_FOUND");
+    }
+    assert!(fixture.server().requests_to("PUT", "/api/members/").is_empty());
+    assert!(fixture.server().state().emails.is_empty());
 }

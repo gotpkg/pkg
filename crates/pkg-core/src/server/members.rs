@@ -5,6 +5,7 @@ use serde::Serialize;
 
 use crate::server::api::{self, MemberPut, MemberPutDelivery, RoleInput};
 use crate::server::catalog::{MAX_PAGE, check_limit};
+use crate::server::groups::{self, GroupReference};
 use crate::server::session::Session;
 use crate::{
     Client, Error, ErrorDetails, ErrorKind, Mode, Outcome, Progress, ReceiptStatus, Recovery,
@@ -26,6 +27,8 @@ pub struct MemberAddRequest {
     pub administrator: bool,
     /// Send no email and return the invitation link instead.
     pub print_link: bool,
+    /// Custom groups to add the address to, by ID or name; it keeps those it already belongs to.
+    pub groups: Vec<String>,
     pub mode: Mode,
 }
 
@@ -62,6 +65,9 @@ pub struct ServerMember {
     /// When the newest invitation link stops working; null when none is outstanding.
     pub invitation_expires_at: Option<String>,
     pub added_at: String,
+    /// The custom groups listing the address; every invited or active address also belongs to
+    /// All members, which is not listed.
+    pub groups: Vec<GroupReference>,
 }
 
 /// What adding an address did, or would do.
@@ -85,6 +91,8 @@ pub struct MemberAddReceipt {
     /// The invitation link, only with `print_link` and not in a dry run. Anyone holding it can
     /// join as this address until it is used, expires, or is replaced.
     pub invitation_url: Option<String>,
+    /// The custom groups listing the address afterwards.
+    pub groups: Vec<GroupReference>,
 }
 
 /// What removing an address did, or would do.
@@ -138,12 +146,14 @@ impl Client {
         }))
     }
 
-    /// Allow-lists an address and invites it, or invites a listed address again. A dry run reads
-    /// the allow list and sends nothing.
+    /// Allow-lists an address and invites it, or invites a listed address again, adding it to
+    /// the request's custom groups in the same write. A dry run reads the allow list, and the
+    /// groups when there are any, and sends nothing.
     ///
     /// # Errors
     ///
-    /// `InvalidArgument` for something that is not an email address; otherwise as
+    /// `InvalidArgument` for something that is not an email address; `NotFound` for a group the
+    /// server does not have; `Conflict` for All members, which cannot be joined; otherwise as
     /// [`Client::server_members`].
     pub fn server_member_add(
         &mut self,
@@ -153,6 +163,7 @@ impl Client {
         let email = address(&request.email)?;
         let session = Session::open(&self.settings, request.server.as_deref())?;
         let delivery = if request.print_link { "link" } else { "email" };
+        let groups = custom_groups(&session, &request.groups)?;
         if request.mode.is_dry_run() {
             let listed = listed(&session, &email)?;
             let (outcome, role) = match &listed {
@@ -167,6 +178,15 @@ impl Client {
             } else {
                 role.unwrap_or_else(|| "member".into())
             };
+            let mut afterwards: Vec<GroupReference> = listed
+                .map(|member| member.groups.into_iter().map(GroupReference::from).collect())
+                .unwrap_or_default();
+            for group in groups {
+                if !afterwards.contains(&group) {
+                    afterwards.push(group);
+                }
+            }
+            groups::sort(&mut afterwards);
             return Ok(Outcome::new(MemberAddReceipt {
                 status: ReceiptStatus::DryRun,
                 server: session.origin().to_string(),
@@ -177,6 +197,7 @@ impl Client {
                 email_sent: false,
                 email_failure: None,
                 invitation_url: None,
+                groups: afterwards,
             }));
         }
         let body = MemberPut {
@@ -186,6 +207,8 @@ impl Client {
                 MemberPutDelivery::Email
             },
             role: request.administrator.then_some(RoleInput::Administrator),
+            group_ids: (!groups.is_empty())
+                .then(|| groups.into_iter().map(|group| group.id).collect()),
         };
         let receipt =
             session.api().put_member(&email, &body).map_err(|error| session.error(error))?;
@@ -204,6 +227,7 @@ impl Client {
                 email_sent: receipt.email_sent,
                 email_failure: receipt.email_failure,
                 invitation_url: if request.print_link { receipt.invitation_url } else { None },
+                groups: receipt.member.groups.into_iter().map(GroupReference::from).collect(),
             },
             warnings,
         })
@@ -283,7 +307,7 @@ impl Client {
 }
 
 /// An email address as the server matches it: trimmed and lowercased.
-fn address(email: &str) -> Result<String, Error> {
+pub(crate) fn address(email: &str) -> Result<String, Error> {
     let email = email.trim().to_lowercase();
     let well_formed = email.split_once('@').is_some_and(|(local, domain)| {
         !local.is_empty()
@@ -305,20 +329,35 @@ fn address(email: &str) -> Result<String, Error> {
     }
 }
 
-fn not_listed(session: &Session, email: &str) -> Error {
+pub(crate) fn not_listed(session: &Session, email: &str) -> Error {
     Error::not_found(format!("{email} is not on {}'s allow list", session.origin()))
         .with_details(ErrorDetails {
             server: Some(session.origin().to_string()),
+            value: Some(email.to_string()),
             ..Default::default()
         })
         .recover(Recovery::ServerMembers)
+}
+
+/// The custom groups `names` mean; All members is refused, since every invited or active address
+/// already belongs to it.
+fn custom_groups(session: &Session, names: &[String]) -> Result<Vec<GroupReference>, Error> {
+    if names.is_empty() {
+        return Ok(Vec::new());
+    }
+    let all = groups::all_groups(session)?;
+    let found = groups::find_all(session, &all, names)?;
+    for group in all.iter().filter(|group| found.iter().any(|other| other.id == group.id)) {
+        groups::refuse_built_in(session, group, "changed")?;
+    }
+    Ok(found)
 }
 
 fn listed(session: &Session, email: &str) -> Result<Option<api::Member>, Error> {
     Ok(all_members(session)?.into_iter().find(|member| member.email == email))
 }
 
-fn all_members(session: &Session) -> Result<Vec<api::Member>, Error> {
+pub(crate) fn all_members(session: &Session) -> Result<Vec<api::Member>, Error> {
     let mut members = Vec::new();
     let mut cursor: Option<String> = None;
     loop {
@@ -344,6 +383,7 @@ impl From<api::Member> for ServerMember {
             name: member.name,
             invitation_expires_at: member.invitation_expires_at,
             added_at: member.added_at,
+            groups: member.groups.into_iter().map(GroupReference::from).collect(),
         }
     }
 }

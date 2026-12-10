@@ -76,6 +76,17 @@ The dry run reads `pkg-server.toml` and asks the server, without changing anythi
 
 The real run prepares the project, archives it with the chosen build number, exports it, verifies its signature and embedded profile, checks the release with the server, uploads the IPA in parts and publishes it. Progress goes to stderr. The receipt names the app, its version and build, the IPA's SHA-256 digest, whether the server published it or already had it, whether it became the current build, and the notification state. It never contains a download link. `--output json` prints the same receipt as JSON.
 
+### Choose who can download a new app
+
+A new app can be downloaded by every member, the server's All members group, unless its first publication names other groups:
+
+```sh
+pkg server publish --group "Beta Testers" --dry-run
+pkg server publish --group "Beta Testers"
+```
+
+`--group` takes a group's name or ID and can be repeated; members of any of the groups, and administrators, can then see and download the app. `--group "All members"` stands alone, since it already includes everyone. It applies only when the server does not have the app yet. For an app it already has, pkg refuses before building or uploading anything and points you to `pkg server apps access`, which changes an app's groups at any time, so publishing never changes who can download an app. Only an administrator's login can choose groups; an automation credential cannot. [Run a pkg server](pkg-server.md#choose-who-can-download-each-app) explains groups.
+
 ### Build numbers
 
 When pkg builds from Xcode, it sets the build number to the current Unix time in seconds, or to one more than the newest build the server has published for the app if that is larger. The server accepts only releases newer than the newest one it has, and this rule keeps every publish newer than earlier builds on the server and than a copy installed from Xcode with a small build number such as 1. The marketing version stays whatever the project says.
@@ -96,7 +107,7 @@ Version and build numbers have one to three numeric parts and compare as numbers
 pkg server publish --ipa build/Boxie.ipa --notes "Nightly build"
 ```
 
-With those two variables set, CI needs no `pkg server login` and no credential store. `--ipa` cannot be combined with the build options. pkg runs the same structural checks on any operating system and says when Apple's signature verification could not run on that host, such as Linux. It never re-signs an IPA, and the server checks the bytes again either way. On a machine without a usable credential store, `PKG_SERVER_TOKEN` is also how you supply a credential.
+With those two variables set, CI needs no `pkg server login` and no credential store. `--ipa` cannot be combined with the build options. pkg runs the same structural checks on any operating system and says when Apple's signature verification could not run on that host, such as Linux. It never re-signs an IPA, and the server checks the bytes again either way. On a machine without a usable credential store, `PKG_SERVER_TOKEN` is also how you supply a credential. An automation credential publishes without changing who can download the app: a new app gets All members, and `--group` is refused.
 
 ### Replace a copy installed from Xcode
 

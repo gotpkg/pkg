@@ -94,7 +94,7 @@ Every failure writes this document to stderr:
           "const": "INVALID_ARGUMENT"
         },
         {
-          "description": "A named package, tap, command, document, or app or member on a pkg server does not exist.",
+          "description": "A named package, tap, command, document, or app, member, or group on a pkg server does not\nexist.",
           "type": "string",
           "const": "NOT_FOUND"
         },
@@ -3167,7 +3167,7 @@ Result schema:
 
 List who may join the server.
 
-Lists one page of the server's allow list: each address with its state (`invited`, `active`, or `disabled`), its role (`member` or `administrator`), the account's name once it has joined, and when an outstanding invitation expires. Administrators only; others get PERMISSION_DENIED. Never changes anything.
+Lists one page of the server's allow list: each address with its state (`invited`, `active`, or `disabled`), its role (`member` or `administrator`), the account's name once it has joined, when an outstanding invitation expires, and the custom groups it belongs to. Administrators only; others get PERMISSION_DENIED. Never changes anything.
 
 - **Effect:** reads only
 - **Requires:** `server`
@@ -3260,14 +3260,43 @@ Result schema:
         },
         "addedAt": {
           "type": "string"
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupReference"
+          },
+          "description": "The custom groups listing the address; every invited or active address also belongs to\nAll members, which is not listed."
         }
       },
       "required": [
         "email",
         "state",
         "role",
-        "addedAt"
+        "addedAt",
+        "groups"
       ]
+    },
+    "GroupReference": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "builtIn": {
+          "type": "boolean",
+          "description": "Whether this is All members, the built-in group of every invited or active address."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "builtIn"
+      ],
+      "description": "A group, named."
     }
   }
 }
@@ -3277,19 +3306,20 @@ Result schema:
 
 Allow an address to join the server and invite it.
 
-Adds the address to the allow list and emails it an invitation that works once, for 7 days, and only for that address; an address that is already listed gets a new invitation, which makes the earlier link stop working. --admin makes it an administrator. --print-link sends no email and prints the invitation link instead, to deliver another way: anyone holding it can join as that address, so pkg prints it only then. The receipt says whether the email was sent. Administrators only. --dry-run reads the allow list, reports what would happen, and sends nothing.
+Adds the address to the allow list and emails it an invitation that works once, for 7 days, and only for that address; an address that is already listed gets a new invitation, which makes the earlier link stop working. --admin makes it an administrator. --print-link sends no email and prints the invitation link instead, to deliver another way: anyone holding it can join as that address, so pkg prints it only then. --group, repeatable, also adds the address to those custom groups in the same change, so its access is in place before it joins; it keeps the groups it already has. NOT_FOUND for a group the server does not have, and CONFLICT for All members, which every invited or active address belongs to. The receipt says whether the email was sent and lists the address's custom groups. Administrators only. --dry-run reads the allow list, and the groups with --group, reports what would happen, and sends nothing.
 
 - **Effect:** modifies the server's allow list, and sends an invitation
 - **Requires:** `server`
 - **Dry run:** yes
 - **Idempotent:** no
-- **Errors:** `INVALID_ARGUMENT`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `UNAVAILABLE`, `INTERNAL`
+- **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `CONFLICT`, `UNAVAILABLE`, `INTERNAL`
 
 | Argument | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `<email>` | string | yes | — | The email address, matched without regard to case or surrounding spaces |
 | `--admin` | boolean | no | — | Make the address an administrator, who publishes and manages members |
 | `--print-link` | boolean | no | — | Send no email and print the invitation link, which lets whoever holds it join as this address |
+| `--group <string>` | string, repeatable | no | — | Also add the address to this custom group, by ID or name; repeat for several |
 | `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
 | `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
 
@@ -3302,6 +3332,8 @@ pkg server members add sam@example.com --dry-run
 pkg server members add sam@example.com
 # Invite an administrator and print the link to send yourself
 pkg server members add alex@example.com --admin --print-link
+# Invite someone straight into a group
+pkg server members add jo@example.com --group Family
 ```
 
 Result schema:
@@ -3348,6 +3380,13 @@ Result schema:
         "null"
       ],
       "description": "The invitation link, only with `print_link` and not in a dry run. Anyone holding it can\njoin as this address until it is used, expires, or is replaced."
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/GroupReference"
+      },
+      "description": "The custom groups listing the address afterwards."
     }
   },
   "required": [
@@ -3357,7 +3396,8 @@ Result schema:
     "role",
     "outcome",
     "delivery",
-    "emailSent"
+    "emailSent",
+    "groups"
   ],
   "description": "What adding an address did, or would do.",
   "title": "MemberAddReceipt",
@@ -3377,6 +3417,27 @@ Result schema:
         }
       ],
       "description": "Whether a modifying command made its change."
+    },
+    "GroupReference": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "builtIn": {
+          "type": "boolean",
+          "description": "Whether this is All members, the built-in group of every invited or active address."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "builtIn"
+      ],
+      "description": "A group, named."
     }
   }
 }
@@ -3512,11 +3573,937 @@ Result schema:
 }
 ```
 
+#### `pkg server groups`
+
+List the groups that decide who may download each app.
+
+Lists one page of the server's groups: All members first, the built-in group of every invited or active address, then the custom groups by name, each with its ID, description, how many addresses it holds, and how many apps it may download. Commands that take a group accept its ID or its name, matched without regard to case or surrounding spaces. Administrators only; others get PERMISSION_DENIED. Never changes anything.
+
+- **Effect:** reads only
+- **Requires:** `server`
+- **Dry run:** no
+- **Idempotent:** yes
+- **Errors:** `INVALID_ARGUMENT`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--limit <integer>` | integer, 1–100 | no | `50` | The most entries on the page |
+| `--cursor <string>` | string | no | — | Resume after a previous page: the nextCursor it returned |
+
+Examples:
+
+```sh
+# List the groups
+pkg server groups
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "server": {
+      "type": "string"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ServerGroup"
+      }
+    },
+    "hasMore": {
+      "type": "boolean"
+    },
+    "nextCursor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pass as `--cursor` for the next page; null on the last one."
+    }
+  },
+  "required": [
+    "server",
+    "items",
+    "hasMore"
+  ],
+  "description": "One page of the server's groups: All members first, then custom groups by name.",
+  "title": "ServerGroups",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ServerGroup": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "builtIn": {
+          "type": "boolean",
+          "description": "Whether this is All members, which cannot be renamed, deleted, or changed."
+        },
+        "memberCount": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "The invited or active addresses in the group."
+        },
+        "appCount": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "The apps the group may download."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "builtIn",
+        "memberCount",
+        "appCount"
+      ]
+    }
+  }
+}
+```
+
+#### `pkg server groups create`
+
+Create a custom group of addresses.
+
+Creates a custom group with no addresses and no apps. Its name, trimmed, must differ from every other group's, All members included, without regard to case: a taken name is CONFLICT. Add addresses with `pkg server groups members add` and let it download an app with `pkg server apps access`. Administrators only. --dry-run reads the groups, reports what would happen, and creates nothing.
+
+- **Effect:** modifies the server's groups
+- **Requires:** `server`
+- **Dry run:** yes
+- **Idempotent:** no
+- **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `CONFLICT`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `<name>` | string | yes | — | The group's name, 1 to 100 characters |
+| `--description <string>` | string | no | — | What the group is for, up to 500 characters; empty for none |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
+
+Examples:
+
+```sh
+# Preview creating a group
+pkg server groups create 'Beta Testers' --description 'Early builds' --dry-run
+# Create a group
+pkg server groups create 'Beta Testers' --description 'Early builds'
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "$ref": "#/$defs/ReceiptStatus"
+    },
+    "server": {
+      "type": "string"
+    },
+    "id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The new group's ID; null in a dry run."
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "status",
+    "server",
+    "name"
+  ],
+  "description": "What creating a group did, or would do.",
+  "title": "GroupCreateReceipt",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ReceiptStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "completed",
+          "description": "The change is made."
+        },
+        {
+          "type": "string",
+          "const": "dry-run",
+          "description": "Nothing changed; the receipt shows what running without --dry-run would do."
+        }
+      ],
+      "description": "Whether a modifying command made its change."
+    }
+  }
+}
+```
+
+#### `pkg server groups rename`
+
+Rename a custom group or change its description.
+
+Renames a custom group; --description also replaces its description, and an empty one removes it. The new name must differ from every other group's without regard to case: a taken name is CONFLICT. All members cannot be renamed: CONFLICT. NOT_FOUND for a group the server does not have. Administrators only. --dry-run reads the groups, reports what would happen, and changes nothing.
+
+- **Effect:** modifies the server's groups
+- **Requires:** `server`
+- **Dry run:** yes
+- **Idempotent:** no
+- **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `CONFLICT`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `<group>` | string | yes | — | The group: its ID, or its name without regard to case or surrounding spaces |
+| `<new-name>` | string | yes | — | The group's new name, 1 to 100 characters; its current one to change only the description |
+| `--description <string>` | string | no | — | What the group is for, up to 500 characters; empty for none |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
+
+Examples:
+
+```sh
+# Preview renaming a group
+pkg server groups rename Family 'Close family' --dry-run
+# Rename a group and describe it
+pkg server groups rename Family 'Close family' --description 'Everyone at home'
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "$ref": "#/$defs/ReceiptStatus"
+    },
+    "server": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "previousName": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The description afterwards; null for none."
+    }
+  },
+  "required": [
+    "status",
+    "server",
+    "id",
+    "previousName",
+    "name"
+  ],
+  "description": "What renaming a group did, or would do.",
+  "title": "GroupRenameReceipt",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ReceiptStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "completed",
+          "description": "The change is made."
+        },
+        {
+          "type": "string",
+          "const": "dry-run",
+          "description": "Nothing changed; the receipt shows what running without --dry-run would do."
+        }
+      ],
+      "description": "Whether a modifying command made its change."
+    }
+  }
+}
+```
+
+#### `pkg server groups delete`
+
+Delete a custom group.
+
+Deletes a custom group: its addresses leave it, and every app stops naming it. An app it was the only group of is left to administrators only and never falls back to All members; the receipt lists every app the group could download and marks those. All members cannot be deleted: CONFLICT. NOT_FOUND for a group the server does not have. Administrators only. --dry-run reads the group and names the same apps.
+
+- **Effect:** modifies the server's groups and the apps that name the group
+- **Requires:** `server`
+- **Dry run:** yes
+- **Idempotent:** no
+- **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `CONFLICT`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `<group>` | string | yes | — | The group: its ID, or its name without regard to case or surrounding spaces |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
+
+Examples:
+
+```sh
+# See which apps would be left to administrators only
+pkg server groups delete Family --dry-run
+# Delete a group
+pkg server groups delete Family
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "$ref": "#/$defs/ReceiptStatus"
+    },
+    "server": {
+      "type": "string"
+    },
+    "group": {
+      "$ref": "#/$defs/GroupReference"
+    },
+    "apps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/GroupApp"
+      },
+      "description": "Every app the group could download, by name."
+    }
+  },
+  "required": [
+    "status",
+    "server",
+    "group",
+    "apps"
+  ],
+  "description": "What deleting a group did, or would do.",
+  "title": "GroupDeleteReceipt",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ReceiptStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "completed",
+          "description": "The change is made."
+        },
+        {
+          "type": "string",
+          "const": "dry-run",
+          "description": "Nothing changed; the receipt shows what running without --dry-run would do."
+        }
+      ],
+      "description": "Whether a modifying command made its change."
+    },
+    "GroupReference": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "builtIn": {
+          "type": "boolean",
+          "description": "Whether this is All members, the built-in group of every invited or active address."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "builtIn"
+      ],
+      "description": "A group, named."
+    },
+    "GroupApp": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "administratorOnly": {
+          "type": "boolean",
+          "description": "Whether the group was the app's only group, so that only administrators can see and\ndownload it now (in a dry run: would be able to)."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "administratorOnly"
+      ],
+      "description": "An app a deleted group could download."
+    }
+  }
+}
+```
+
+#### `pkg server groups members`
+
+List a group's addresses.
+
+Lists one page of a group's addresses in address order, each with its state, role, name, and custom groups, as `pkg server members` does; for All members, every invited or active address. NOT_FOUND for a group the server does not have. Administrators only. Never changes anything.
+
+- **Effect:** reads only
+- **Requires:** `server`
+- **Dry run:** no
+- **Idempotent:** yes
+- **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `<group>` | string | yes | — | The group: its ID, or its name without regard to case or surrounding spaces |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--limit <integer>` | integer, 1–100 | no | `50` | The most entries on the page |
+| `--cursor <string>` | string | no | — | Resume after a previous page: the nextCursor it returned |
+
+Examples:
+
+```sh
+# List a group's addresses
+pkg server groups members Family
+# List everyone All members holds
+pkg server groups members 'All members'
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "server": {
+      "type": "string"
+    },
+    "group": {
+      "$ref": "#/$defs/GroupReference"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ServerMember"
+      }
+    },
+    "hasMore": {
+      "type": "boolean"
+    },
+    "nextCursor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pass as `--cursor` for the next page; null on the last one."
+    }
+  },
+  "required": [
+    "server",
+    "group",
+    "items",
+    "hasMore"
+  ],
+  "description": "One page of a group's addresses.",
+  "title": "GroupMembers",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "GroupReference": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "builtIn": {
+          "type": "boolean",
+          "description": "Whether this is All members, the built-in group of every invited or active address."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "builtIn"
+      ],
+      "description": "A group, named."
+    },
+    "ServerMember": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "description": "`invited`, `active`, or `disabled`; other values may appear."
+        },
+        "role": {
+          "type": "string",
+          "description": "`member` or `administrator`; other values may appear."
+        },
+        "memberId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The account's stable ID once the address has joined."
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The account's display name once the address has joined."
+        },
+        "invitationExpiresAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "When the newest invitation link stops working; null when none is outstanding."
+        },
+        "addedAt": {
+          "type": "string"
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupReference"
+          },
+          "description": "The custom groups listing the address; every invited or active address also belongs to\nAll members, which is not listed."
+        }
+      },
+      "required": [
+        "email",
+        "state",
+        "role",
+        "addedAt",
+        "groups"
+      ]
+    }
+  }
+}
+```
+
+#### `pkg server groups members add`
+
+Add addresses to a custom group.
+
+Adds invited or active addresses on the allow list to a custom group, before or after they join. pkg reads the allow list first and changes nothing when any address is not on it (NOT_FOUND) or is disabled (CONFLICT). All members cannot be changed: CONFLICT. The receipt says, address by address, whether it was `added` or `already-in-group`. Administrators only. --dry-run reads the groups and the allow list and changes nothing.
+
+- **Effect:** modifies the group's addresses, and so which apps they may download
+- **Requires:** `server`
+- **Dry run:** yes
+- **Idempotent:** yes
+- **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `CONFLICT`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `<group>` | string | yes | — | The group: its ID, or its name without regard to case or surrounding spaces |
+| `<email>` | string, repeatable | yes | — | The addresses, matched without regard to case or surrounding spaces |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
+
+Examples:
+
+```sh
+# Preview adding someone to a group
+pkg server groups members add Family sam@example.com --dry-run
+# Add someone to a group
+pkg server groups members add Family sam@example.com
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "$ref": "#/$defs/ReceiptStatus"
+    },
+    "server": {
+      "type": "string"
+    },
+    "group": {
+      "$ref": "#/$defs/GroupReference"
+    },
+    "addresses": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/MembershipChange"
+      },
+      "description": "One entry per address, in the order given."
+    }
+  },
+  "required": [
+    "status",
+    "server",
+    "group",
+    "addresses"
+  ],
+  "description": "What adding addresses to a group, or taking them out, did or would do.",
+  "title": "GroupMembershipReceipt",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ReceiptStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "completed",
+          "description": "The change is made."
+        },
+        {
+          "type": "string",
+          "const": "dry-run",
+          "description": "Nothing changed; the receipt shows what running without --dry-run would do."
+        }
+      ],
+      "description": "Whether a modifying command made its change."
+    },
+    "GroupReference": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "builtIn": {
+          "type": "boolean",
+          "description": "Whether this is All members, the built-in group of every invited or active address."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "builtIn"
+      ],
+      "description": "A group, named."
+    },
+    "MembershipChange": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string",
+          "description": "`added` or `already-in-group` when adding; `removed` or `not-in-group` when taking out."
+        }
+      },
+      "required": [
+        "email",
+        "outcome"
+      ]
+    }
+  }
+}
+```
+
+#### `pkg server groups members remove`
+
+Take addresses out of a custom group.
+
+Takes addresses out of a custom group. They lose access at once to every app they could download only through it, download links they hold included; apps already installed stay installed. pkg reads the allow list first and changes nothing when any address is not on it (NOT_FOUND). All members cannot be changed: CONFLICT. The receipt says, address by address, whether it was `removed` or `not-in-group`. Administrators only. --dry-run reads the groups and the allow list and changes nothing.
+
+- **Effect:** modifies the group's addresses, and so which apps they may download
+- **Requires:** `server`
+- **Dry run:** yes
+- **Idempotent:** yes
+- **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `CONFLICT`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `<group>` | string | yes | — | The group: its ID, or its name without regard to case or surrounding spaces |
+| `<email>` | string, repeatable | yes | — | The addresses, matched without regard to case or surrounding spaces |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
+
+Examples:
+
+```sh
+# Preview taking someone out of a group
+pkg server groups members remove Family noah@example.com --dry-run
+# Take someone out of a group
+pkg server groups members remove Family noah@example.com
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "$ref": "#/$defs/ReceiptStatus"
+    },
+    "server": {
+      "type": "string"
+    },
+    "group": {
+      "$ref": "#/$defs/GroupReference"
+    },
+    "addresses": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/MembershipChange"
+      },
+      "description": "One entry per address, in the order given."
+    }
+  },
+  "required": [
+    "status",
+    "server",
+    "group",
+    "addresses"
+  ],
+  "description": "What adding addresses to a group, or taking them out, did or would do.",
+  "title": "GroupMembershipReceipt",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ReceiptStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "completed",
+          "description": "The change is made."
+        },
+        {
+          "type": "string",
+          "const": "dry-run",
+          "description": "Nothing changed; the receipt shows what running without --dry-run would do."
+        }
+      ],
+      "description": "Whether a modifying command made its change."
+    },
+    "GroupReference": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "builtIn": {
+          "type": "boolean",
+          "description": "Whether this is All members, the built-in group of every invited or active address."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "builtIn"
+      ],
+      "description": "A group, named."
+    },
+    "MembershipChange": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string",
+          "description": "`added` or `already-in-group` when adding; `removed` or `not-in-group` when taking out."
+        }
+      },
+      "required": [
+        "email",
+        "outcome"
+      ]
+    }
+  }
+}
+```
+
+#### `pkg server apps access`
+
+Show or choose the groups that may download an app.
+
+Without --group or --clear, shows which groups may download the app, named by the server's app ID or its bundle identifier as `pkg server info` names it, and whether only administrators can; administrators always can. --group, repeatable, replaces the app's groups with the ones named, by ID or name, and --group "All members" gives the app back to everyone. An app has All members alone, one or more custom groups, or no group: All members already includes everyone a custom group can, so naming it together with a custom group is INVALID_ARGUMENT, in a dry run too. --clear leaves the app to administrators only. --group and --clear together are INVALID_ARGUMENT. Members outside every chosen group stop seeing the app and lose its download links, notifications, and updates at once; copies already installed keep working. The server's own pkg app must keep All members: CONFLICT. Groups the app already has exactly are left alone, and the receipt says `unchanged`. NOT_FOUND for an app or group the server does not have. Administrators only. --dry-run reads the app and the groups and changes nothing; it cannot tell which app is the server's pkg app.
+
+- **Effect:** modifies which groups may download the app
+- **Requires:** `server`
+- **Dry run:** yes
+- **Idempotent:** yes
+- **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `CONFLICT`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `<app>` | string | yes | — | The app: the server's app ID, or its bundle identifier such as `com.example.boxie` |
+| `--group <string>` | string, repeatable | no | — | Let this group download the app, by ID or name; repeat for several custom groups. Replaces the app's groups; All members stands alone |
+| `--clear` | boolean | no | — | Leave the app to administrators only: no group may download it |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
+
+Examples:
+
+```sh
+# Show who can download an app
+pkg server apps access com.example.boxie
+# Preview giving an app to one group only
+pkg server apps access com.example.boxie --group Family --dry-run
+# Give an app to one group
+pkg server apps access com.example.boxie --group Family
+# Give an app back to every member
+pkg server apps access com.example.notes --group 'All members'
+# Leave an app to administrators only
+pkg server apps access com.example.boxie --clear
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "$ref": "#/$defs/ReceiptStatus"
+    },
+    "server": {
+      "type": "string"
+    },
+    "app": {
+      "$ref": "#/$defs/AccessApp"
+    },
+    "outcome": {
+      "type": "string",
+      "description": "`shown` (nothing was asked to change), `changed`, or `unchanged` (the app already had\nexactly those groups)."
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/GroupReference"
+      },
+      "description": "The groups that may download the app afterwards, All members first; administrators always\ncan."
+    },
+    "administratorOnly": {
+      "type": "boolean",
+      "description": "Whether only administrators can see and download the app: it has no group."
+    },
+    "previousGroups": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/GroupReference"
+      },
+      "description": "The groups before the change; null when nothing was asked to change."
+    }
+  },
+  "required": [
+    "status",
+    "server",
+    "app",
+    "outcome",
+    "groups",
+    "administratorOnly"
+  ],
+  "description": "Which groups may download an app, and what changing them did or would do.",
+  "title": "AppAccess",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ReceiptStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "completed",
+          "description": "The change is made."
+        },
+        {
+          "type": "string",
+          "const": "dry-run",
+          "description": "Nothing changed; the receipt shows what running without --dry-run would do."
+        }
+      ],
+      "description": "Whether a modifying command made its change."
+    },
+    "AccessApp": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The server's app ID."
+        },
+        "name": {
+          "type": "string"
+        },
+        "bundleId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "bundleId"
+      ]
+    },
+    "GroupReference": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "builtIn": {
+          "type": "boolean",
+          "description": "Whether this is All members, the built-in group of every invited or active address."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "builtIn"
+      ],
+      "description": "A group, named."
+    }
+  }
+}
+```
+
 #### `pkg server publish`
 
 Build an app with Xcode, or take an IPA, and publish it to the server.
 
-Without --ipa, reads `pkg-server.toml` in the current directory (workspace or project, scheme, configuration, team, export method, iCloud environment, catalog description, preparation command), which the options override, runs the preparation command, archives the scheme with `xcodebuild` at an automatic build number (the current Unix time, or one more than the newest published build when that is larger) or --build-number, stops if the archived Info.plist did not take it, and exports a development or ad hoc IPA. With --ipa, publishes that IPA as it is, on any operating system. Either way pkg checks the IPA's structure, profile, and entitlements, runs `codesign` and `security` where they exist, and asks the server whether it would accept the release before uploading: a version and build already published with other bytes is CONFLICT; a release that is not newer, a change of iCloud, push, app group, keychain, or associated-domain entitlements without --allow-compatibility-changes, or an iCloud app without an iCloud environment is PRECONDITION_FAILED. It uploads in parts, resumes an interrupted upload of the same IPA, and publishes the build as current only if the current build is still the one it saw or --expect-current names; otherwise CONFLICT, and nothing is published. The receipt names the app, release, digest, outcome, current build, and notification state, never a download link. Only --allow-provisioning-updates lets Xcode change provisioning profiles; pkg never registers devices or edits project files. --dry-run reads the configuration, the build settings or the IPA, and the server's preflight, reports the build number it would use and what it cannot know before building, and builds, uploads, and publishes nothing.
+Without --ipa, reads `pkg-server.toml` in the current directory (workspace or project, scheme, configuration, team, export method, iCloud environment, catalog description, preparation command), which the options override, runs the preparation command, archives the scheme with `xcodebuild` at an automatic build number (the current Unix time, or one more than the newest published build when that is larger) or --build-number, stops if the archived Info.plist did not take it, and exports a development or ad hoc IPA. With --ipa, publishes that IPA as it is, on any operating system. Either way pkg checks the IPA's structure, profile, and entitlements, runs `codesign` and `security` where they exist, and asks the server whether it would accept the release before uploading: a version and build already published with other bytes is CONFLICT; a release that is not newer, a change of iCloud, push, app group, keychain, or associated-domain entitlements without --allow-compatibility-changes, or an iCloud app without an iCloud environment is PRECONDITION_FAILED. It uploads in parts, resumes an interrupted upload of the same IPA, and publishes the build as current only if the current build is still the one it saw or --expect-current names; otherwise CONFLICT, and nothing is published. A new app gets All members unless --group, repeatable, names the groups that may download it instead; --group "All members" stands alone, and naming it together with a custom group is INVALID_ARGUMENT. Before anything is built or uploaded, --group is PRECONDITION_FAILED for an app the server already has, whose groups only `pkg server apps access` changes, and PERMISSION_DENIED with an automation credential. The receipt names the app, release, digest, outcome, current build, the groups a new app was given, and notification state, never a download link. Only --allow-provisioning-updates lets Xcode change provisioning profiles; pkg never registers devices or edits project files. --dry-run reads the configuration, the build settings or the IPA, the groups, and the server's preflight, reports the build number it would use and what it cannot know before building, and builds, uploads, and publishes nothing.
 
 - **Effect:** modifies the server's catalog: a new build, made current, and notifications
 - **Requires:** `server`, `xcode`
@@ -3539,6 +4526,7 @@ Without --ipa, reads `pkg-server.toml` in the current directory (workspace or pr
 | `--expect-current <string>` | string | no | — | Publish only if this artifact ID, or `none`, is the app's current build; by default the one the server reported when publishing began |
 | `--allow-compatibility-changes` | boolean | no | — | Publish even though iCloud, push, app group, keychain, or associated-domain entitlements changed since the current build; --notes must explain it |
 | `--allow-provisioning-updates` | boolean | no | — | Let Xcode create or update provisioning profiles while it archives and exports |
+| `--group <string>` | string, repeatable | no | — | Let this group, by ID or name, download the app instead of All members; repeat for several custom groups. Only for an app the server does not have yet |
 | `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
 | `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
 
@@ -3644,6 +4632,16 @@ Result schema:
         "$ref": "#/$defs/CompatibilityChange"
       },
       "description": "How the compatibility entitlements differ from the current build's; publishing them needs\npermission."
+    },
+    "groups": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/GroupReference"
+      },
+      "description": "The groups the new app was given (in a dry run: would be), when the request named any;\nnull otherwise, when a new app gets All members and an existing one keeps its groups."
     },
     "unknown": {
       "type": "array",
@@ -3896,6 +4894,27 @@ Result schema:
         "previous",
         "current"
       ]
+    },
+    "GroupReference": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "builtIn": {
+          "type": "boolean",
+          "description": "Whether this is All members, the built-in group of every invited or active address."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "builtIn"
+      ],
+      "description": "A group, named."
     }
   }
 }

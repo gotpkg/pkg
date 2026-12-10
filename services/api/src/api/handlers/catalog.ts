@@ -10,6 +10,7 @@ import {
     listMyInstallations,
     listReleases,
     readAppArtwork,
+    setAppGroups,
     setCurrentArtifact,
     withdrawArtifact,
 } from "@gotpkg/server-core";
@@ -29,6 +30,7 @@ type CatalogOperations =
     | "getAppArtwork"
     | "listReleases"
     | "setCurrentArtifact"
+    | "setAppGroups"
     | "listAppInstallations"
     | "getArtifact"
     | "createInstallationGrant"
@@ -58,8 +60,7 @@ export function catalogHandlers(
         },
 
         async getAppArtwork(c) {
-            memberOf(c);
-            const artwork = await readAppArtwork(context, c.req.valid("param").appId);
+            const artwork = await readAppArtwork(context, memberOf(c), c.req.valid("param").appId);
             // A stream from private storage: the typed helpers cannot carry one.
             return uncheckedResponse(
                 new Response(artwork.body, {
@@ -91,6 +92,16 @@ export function catalogHandlers(
                 memberOf(c),
                 c.req.valid("param").appId,
                 c.req.valid("json"),
+            );
+            return c.json(presentApp(origin, app), 200);
+        },
+
+        async setAppGroups(c) {
+            const app = await setAppGroups(
+                context,
+                memberOf(c),
+                c.req.valid("param").appId,
+                c.req.valid("json").groupIds,
             );
             return c.json(presentApp(origin, app), 200);
         },

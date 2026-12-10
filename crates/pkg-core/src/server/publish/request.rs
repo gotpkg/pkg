@@ -6,6 +6,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::server::catalog::{CompatibilityChange, ReleaseNumbers};
+use crate::server::groups::GroupReference;
 use crate::{Mode, ReceiptStatus};
 
 #[derive(Debug)]
@@ -20,6 +21,9 @@ pub struct PublishRequest {
     pub expect_current: Option<ExpectedCurrent>,
     /// Permit a change of the compatibility entitlements since the current build.
     pub allow_compatibility_changes: bool,
+    /// The groups, by ID or name, that may download the app if the server does not have it yet,
+    /// instead of All members. Empty keeps the default; an app the server has is refused.
+    pub groups: Vec<String>,
     pub mode: Mode,
 }
 
@@ -125,6 +129,9 @@ pub struct PublishReceipt {
     /// How the compatibility entitlements differ from the current build's; publishing them needs
     /// permission.
     pub compatibility_changes: Vec<CompatibilityChange>,
+    /// The groups the new app was given (in a dry run: would be), when the request named any;
+    /// null otherwise, when a new app gets All members and an existing one keeps its groups.
+    pub groups: Option<Vec<GroupReference>>,
     /// What a dry run cannot know before building: `sha256`, `size`, `app`, `version`,
     /// `build`. Empty otherwise.
     pub unknown: Vec<String>,

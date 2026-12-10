@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use super::common::{execute_server, for_people, table};
 use super::server::{SERVER, size};
+use super::server_groups::{group_option, names};
 use crate::failure::{ErrorCode, Failure};
 use crate::invocation::Invocation;
 use crate::registry::{
@@ -76,12 +77,17 @@ pub static COMMANDS: &[CommandSpec] = &[CommandSpec {
         without an iCloud environment is PRECONDITION_FAILED. It uploads in parts, resumes an \
         interrupted upload of the same IPA, and publishes the build as current only if the \
         current build is still the one it saw or --expect-current names; otherwise CONFLICT, and \
-        nothing is published. The receipt names the app, release, digest, outcome, current \
-        build, and notification state, never a download link. Only --allow-provisioning-updates \
+        nothing is published. A new app gets All members unless --group, repeatable, names the \
+        groups that may download it instead; --group \"All members\" stands alone, and naming it \
+        together with a custom group is INVALID_ARGUMENT. Before anything is built or uploaded, \
+        --group is PRECONDITION_FAILED for an app the server already has, whose groups only `pkg \
+        server apps access` changes, and PERMISSION_DENIED with an automation credential. The \
+        receipt names the app, release, digest, outcome, current build, the groups a new app was \
+        given, and notification state, never a download link. Only --allow-provisioning-updates \
         lets Xcode change provisioning profiles; pkg never registers devices or edits project \
-        files. --dry-run reads the configuration, the build settings or the IPA, and the server's \
-        preflight, reports the build number it would use and what it cannot know before \
-        building, and builds, uploads, and publishes nothing.",
+        files. --dry-run reads the configuration, the build settings or the IPA, the groups, and \
+        the server's preflight, reports the build number it would use and what it cannot know \
+        before building, and builds, uploads, and publishes nothing.",
     arguments: &[
         text("ipa", "Publish this built and signed IPA instead of building with Xcode"),
         text("workspace", "The Xcode workspace to archive, instead of pkg-server.toml's"),
@@ -131,6 +137,10 @@ pub static COMMANDS: &[CommandSpec] = &[CommandSpec {
         flag(
             "allow-provisioning-updates",
             "Let Xcode create or update provisioning profiles while it archives and exports",
+        ),
+        group_option(
+            "Let this group, by ID or name, download the app instead of All members; repeat for \
+             several custom groups. Only for an app the server does not have yet",
         ),
         SERVER,
         DRY_RUN,
@@ -223,6 +233,7 @@ fn publish(invocation: &Invocation) -> Result<Response, Failure> {
             }
         }),
         allow_compatibility_changes: invocation.flag("allow-compatibility-changes"),
+        groups: invocation.strings("group"),
         mode: invocation.mode(),
     };
     execute_server(invocation, |client, progress| client.server_publish(request, progress))
@@ -299,6 +310,9 @@ impl RenderOutput for PublishReceipt {
                 ),
             );
         }
+        if let Some(groups) = &self.groups {
+            row("groups", names(groups));
+        }
         if let Some(notifications) = &self.notifications {
             let state = match notifications.state.as_str() {
                 "queued" => format!(
@@ -346,6 +360,7 @@ impl RenderOutput for PublishReceipt {
             "appleVerification": self.apple_verification,
             "provisioningUpdates": self.provisioning_updates,
             "compatibilityChanges": self.compatibility_changes,
+            "groups": self.groups,
             "unknown": self.unknown,
         })
     }

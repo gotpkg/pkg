@@ -10,13 +10,17 @@ import {
 } from "../../api/generated";
 import ConfirmDialog from "../../components/ConfirmDialog.astro";
 import Field from "../../components/Field.astro";
+import FormDialog from "../../components/FormDialog.astro";
 import LocalTime from "../../components/LocalTime.astro";
 import NextPage from "../../components/NextPage.astro";
 import Notice from "../../components/Notice.astro";
 import SettingsHeading from "../../components/SettingsHeading.astro";
 import CopyButton from "../../islands/CopyButton";
 import Settings from "../../layouts/Settings.astro";
-import { hasProblemCode, problemMessage } from "../../lib/problems";
+import { allGroups } from "../../lib/all-groups";
+import { formatList, memberStateLabel } from "../../lib/format";
+import { groupRefusal } from "../../lib/groups";
+import { hasProblemCode } from "../../lib/problems";
 import { setFlash, takeFlash } from "../../server/flash";
 import { afterChange, doneMessage, textField } from "../../server/forms";
 import { isAdministrator, signedInMember } from "../../server/member";
@@ -27,12 +31,6 @@ if (!isAdministrator(me)) {
     return Astro.rewrite("/404");
 }
 const { client } = Astro.locals.api;
-
-const STATES: Record<string, string> = {
-    invited: "Invited",
-    active: "Active",
-    disabled: "Disabled",
-};
 
 /** What an invitation came to, as the page shows it once after redirecting: its link is a secret. */
 const Receipt = z.object({
@@ -45,17 +43,19 @@ const Receipt = z.object({
 
 let error: { email: string | null; message: string } | null = null;
 let newAddress = "";
+let newGroupIds: string[] = [];
 
-function refusal(failure: unknown): string {
+function refusal(failure: unknown, email: string): string {
     return hasProblemCode(failure, "member.last-administrator")
         ? "This is the server’s last administrator. Make someone else an administrator first."
-        : problemMessage(failure);
+        : groupRefusal(failure, email);
 }
 
 if (Astro.request.method === "POST") {
     const form = await Astro.request.formData();
     const email = textField(form, "email").trim();
     const intent = textField(form, "intent");
+    const groupIds = form.getAll("group").filter(value => typeof value === "string");
     if (intent === "add" || intent === "resend" || intent === "new-link") {
         const delivery =
             intent === "new-link" || textField(form, "delivery") === "link" ? "link" : "email";
@@ -68,11 +68,13 @@ if (Astro.request.method === "POST") {
                 ...(intent === "add" && (role === "member" || role === "administrator")
                     ? { role }
                     : {}),
+                ...(intent === "add" && groupIds.length > 0 ? { groupIds } : {}),
             },
         });
         if (data === undefined) {
-            error = { email: intent === "add" ? null : email, message: problemMessage(failure) };
+            error = { email: intent === "add" ? null : email, message: refusal(failure, email) };
             newAddress = intent === "add" ? email : "";
+            newGroupIds = intent === "add" ? groupIds : [];
         } else {
             setFlash(Astro.cookies, Astro.url, PAGE, "receipt", {
                 email: data.member.email,
@@ -89,7 +91,17 @@ if (Astro.request.method === "POST") {
         if (failure === undefined) {
             return afterChange(PAGE, "role-changed");
         }
-        error = { email, message: refusal(failure) };
+        error = { email, message: refusal(failure, email) };
+    } else if (intent === "groups") {
+        const { error: failure } = await updateMember({
+            client,
+            path: { email },
+            body: { groupIds },
+        });
+        if (failure === undefined) {
+            return afterChange(PAGE, "groups-changed");
+        }
+        error = { email, message: refusal(failure, email) };
     } else if (intent === "remove") {
         const { error: failure } = await removeMember({ client, path: { email } });
         if (failure === undefined) {
@@ -97,18 +109,23 @@ if (Astro.request.method === "POST") {
                 ? new Response(null, { status: 303, headers: { location: "/sign-in" } })
                 : afterChange(PAGE, "removed");
         }
-        error = { email, message: refusal(failure) };
+        error = { email, message: refusal(failure, email) };
     }
 }
 
 const cursor = Astro.url.searchParams.get("cursor") ?? undefined;
-const { data: members } = await listMembers({
-    client,
-    query: { limit: 100, ...(cursor === undefined ? {} : { cursor }) },
-    throwOnError: true,
-});
+const [{ data: members }, groups] = await Promise.all([
+    listMembers({
+        client,
+        query: { limit: 100, ...(cursor === undefined ? {} : { cursor }) },
+        throwOnError: true,
+    }),
+    allGroups(client),
+]);
+const customGroups = groups.filter(group => !group.builtIn);
 const done = doneMessage(Astro.url, {
     "role-changed": "The role was changed.",
+    "groups-changed": "The address’s groups were changed.",
     removed: "The address was removed.",
 });
 const receipt =
@@ -119,12 +136,17 @@ const receipt =
 function roleLabel(member: Member): string {
     return member.role === "administrator" ? "Administrator" : "Member";
 }
+
+function groupNames(member: Member): string {
+    return formatList(member.groups.map(group => group.name));
+}
 ---
 
 <Settings title="Members">
     <SettingsHeading title="Members">
-        Only addresses on this list can join. Every member can install every app through pkg;
-        administrators also publish, withdraw builds and manage this list.
+        Only addresses on this list can join. Members see and install, through pkg, the apps their
+        groups can download; administrators can download every app, publish, withdraw builds and
+        manage this list.
     </SettingsHeading>
     {done === null ? null : <Notice tone="success">{done}</Notice>}
     {receipt === null ? null : receipt.outcome === "already-active" ? (
@@ -176,6 +198,24 @@ function roleLabel(member: Member): string {
                     ><input name="role" type="radio" value="administrator" /> Administrator</label
                 >
             </fieldset>
+            {customGroups.length === 0 ? null : (
+                <fieldset aria-describedby="add-groups-description" class="flex flex-col gap-2">
+                    <legend class="field-label mb-1">Groups</legend>
+                    <p class="field-description -mt-1 max-w-[64ch]" id="add-groups-description">
+                        Optional. The address gets these groups’ apps as soon as it joins, and every
+                        address is also in All members. A listed address keeps its groups.
+                    </p>
+                    {customGroups.map(group => <label class="choice">
+                        <input
+                            checked={newGroupIds.includes(group.id)}
+                            name="group"
+                            type="checkbox"
+                            value={group.id}
+                        />
+                        {group.name}
+                    </label>)}
+                </fieldset>
+            )}
             <fieldset class="flex flex-col gap-2">
                 <legend class="field-label mb-1">Invitation</legend>
                 <label class="choice"
@@ -197,7 +237,7 @@ function roleLabel(member: Member): string {
                 <div class="mr-auto flex min-w-0 flex-col gap-1">
                     <span class="flex flex-wrap items-center gap-2">
                         <span class="font-semibold">{member.email}</span>
-                        <span class="badge">{STATES[member.state] ?? member.state}</span>
+                        <span class="badge">{memberStateLabel(member.state)}</span>
                         <span
                             class:list={["badge", member.role === "administrator" && "badge-brand"]}
                         >
@@ -213,6 +253,11 @@ function roleLabel(member: Member): string {
                             </>
                         ) : null}
                     </span>
+                    {member.groups.length === 0 ? null : (
+                        <span class="muted small">
+                            Groups: {member.groups.map(group => group.name).join(", ")}
+                        </span>
+                    )}
                     {error !== null && error.email === member.email ? (
                         <Notice tone="danger">{error.message}</Notice>
                     ) : null}
@@ -242,6 +287,34 @@ function roleLabel(member: Member): string {
                             </ConfirmDialog>
                         </>
                     ) : null}
+                    {member.state === "disabled" || customGroups.length === 0 ? null : (
+                        <FormDialog
+                            fields={{ intent: "groups", email: member.email }}
+                            id={`groups-${member.memberId ?? member.email}`}
+                            submit="Save groups"
+                            title={`Groups for ${member.email}`}
+                            trigger="Change groups"
+                        >
+                            <p class="muted">
+                                Every address is also in All members. Leaving a group takes away, at
+                                once, the apps the address could download only through it.
+                            </p>
+                            <fieldset class="flex flex-col gap-2">
+                                <legend class="sr-only">Groups</legend>
+                                {customGroups.map(group => <label class="choice">
+                                    <input
+                                        checked={member.groups.some(
+                                            chosen => chosen.id === group.id,
+                                        )}
+                                        name="group"
+                                        type="checkbox"
+                                        value={group.id}
+                                    />
+                                    {group.name}
+                                </label>)}
+                            </fieldset>
+                        </FormDialog>
+                    )}
                     {member.state === "disabled" ? null : (
                         <form method="post">
                             <input name="intent" type="hidden" value="role" />
@@ -275,6 +348,9 @@ function roleLabel(member: Member): string {
                                     credentials, installation links and notification subscriptions
                                     are revoked. Apps already on their devices stay installed.
                                 </p>
+                            )}
+                            {member.groups.length === 0 ? null : (
+                                <p>It’s also taken out of {groupNames(member)}.</p>
                             )}
                         </ConfirmDialog>
                     )}

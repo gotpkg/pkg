@@ -63,6 +63,7 @@ export function presentMember(origin: string, entry: MemberEntry): Member {
         name: entry.name,
         imageUrl: memberImageUrl(origin, entry.memberId, entry.image),
         invitationExpiresAt: entry.invitationExpiresAt?.toISOString() ?? null,
+        groups: entry.groups,
         addedAt: entry.addedAt.toISOString(),
     };
 }
