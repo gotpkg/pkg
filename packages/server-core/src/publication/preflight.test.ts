@@ -28,7 +28,7 @@ describe("preflightPublication", () => {
             maxSize: 4 * 1024 ** 3,
             partSize: 4096,
             uploadExpiresInSeconds: 86_400,
-            maxArtworkSize: 1024 * 1024,
+            maxArtworkSize: 5 * 1024 * 1024,
         });
         const published = await publishFixture(context, publisher, { build: "5" });
         const verdict = await preflightPublication(context, publisher, {

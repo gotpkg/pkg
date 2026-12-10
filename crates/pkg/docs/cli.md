@@ -4694,7 +4694,7 @@ Result schema:
 
 Build an app with Xcode, or take an IPA, and publish it to the server.
 
-Without --ipa, reads `pkg-server.toml` in the current directory (workspace or project, scheme, configuration, team, export method, iCloud environment, catalog description, preparation command), which the options override, runs the preparation command, archives the scheme with `xcodebuild` at an automatic build number (the current Unix time, or one more than the newest published build when that is larger) or --build-number, stops if the archived Info.plist did not take it, and exports a development or ad hoc IPA. With --ipa, publishes that IPA as it is, on any operating system. Either way pkg checks the IPA's structure, profile, and entitlements, runs `codesign` and `security` where they exist, and asks the server whether it would accept the release before uploading: a version and build already published with other bytes is CONFLICT; a release that is not newer, a change of iCloud, push, app group, keychain, or associated-domain entitlements without --allow-compatibility-changes, or an iCloud app without an iCloud environment is PRECONDITION_FAILED. It uploads in parts, resumes an interrupted upload of the same IPA, and publishes the build as current only if the current build is still the one it saw or --expect-current names; otherwise CONFLICT, and nothing is published. A new app gets All members unless --group, repeatable, names the groups that may download it instead; --group "All members" stands alone, and naming it together with a custom group is INVALID_ARGUMENT. Before anything is built or uploaded, --group is PRECONDITION_FAILED for an app the server already has, whose groups only `pkg server apps access` changes, and PERMISSION_DENIED with an automation credential. The receipt names the app, release, digest, outcome, current build, the groups a new app was given, and notification state, never a download link. Only --allow-provisioning-updates lets Xcode change provisioning profiles; pkg never registers devices or edits project files. --dry-run reads the configuration, the build settings or the IPA, the groups, and the server's preflight, reports the build number it would use and what it cannot know before building, and builds, uploads, and publishes nothing.
+Without --ipa, reads `pkg-server.toml` in the current directory (workspace or project, scheme, configuration, team, export method, iCloud environment, catalog description, preparation command), which the options override, runs the preparation command, archives the scheme with `xcodebuild` at an automatic build number (the current Unix time, or one more than the newest published build when that is larger) or --build-number, stops if the archived Info.plist did not take it, and exports a development or ad hoc IPA. With --ipa, publishes that IPA as it is, on any operating system. Either way pkg checks the IPA's structure, profile, and entitlements, runs `codesign` and `security` where they exist, and asks the server whether it would accept the release before uploading: a version and build already published with other bytes is CONFLICT; a release that is not newer, a change of iCloud, push, app group, keychain, or associated-domain entitlements without --allow-compatibility-changes, or an iCloud app without an iCloud environment is PRECONDITION_FAILED. It uploads in parts, resumes an interrupted upload of the same IPA, sends the app icon as artwork, halved until it fits the server's limit, and publishes the build as current only if the current build is still the one it saw or --expect-current names; otherwise CONFLICT, and nothing is published. A new app gets All members unless --group, repeatable, names the groups that may download it instead; --group "All members" stands alone, and naming it together with a custom group is INVALID_ARGUMENT. Before anything is built or uploaded, --group is PRECONDITION_FAILED for an app the server already has, whose groups only `pkg server apps access` changes, and PERMISSION_DENIED with an automation credential. The receipt names the app, release, digest, artwork, outcome, current build, the groups a new app was given, and notification state, never a download link. Only --allow-provisioning-updates lets Xcode change provisioning profiles; pkg never registers devices or edits project files. --dry-run reads the configuration, the build settings or the IPA, the groups, and the server's preflight, reports the build number and artwork it would use and what it cannot know before building, and builds, uploads, and publishes nothing.
 
 - **Effect:** modifies the server's catalog: a new build, made current, and notifications
 - **Requires:** `server`, `xcode`
@@ -4788,6 +4788,17 @@ Result schema:
       ],
       "description": "The IPA; null in a dry run that would build, since its digest and size are not known yet."
     },
+    "artwork": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PublishedArtwork"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The app icon sent as the catalog artwork (in a dry run: that would be sent), sized to fit\nthe server's limit. Null when the app has no icon pkg can read, no size of it fits, the\nserver refused it or already has the IPA, or in a dry run that would build."
+    },
     "outcome": {
       "type": [
         "string",
@@ -4839,7 +4850,7 @@ Result schema:
       "items": {
         "type": "string"
       },
-      "description": "What a dry run cannot know before building: `sha256`, `size`, `app`, `version`,\n`build`. Empty otherwise."
+      "description": "What a dry run cannot know before building: `sha256`, `size`, `artwork`, `app`,\n`version`, `build`. Empty otherwise."
     }
   },
   "required": [
@@ -4994,6 +5005,34 @@ Result schema:
       },
       "required": [
         "sha256",
+        "size"
+      ]
+    },
+    "PublishedArtwork": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "Its width in pixels."
+        },
+        "height": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "Its height in pixels."
+        },
+        "size": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "The PNG's size in bytes."
+        }
+      },
+      "required": [
+        "width",
+        "height",
         "size"
       ]
     },

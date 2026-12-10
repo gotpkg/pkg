@@ -119,6 +119,8 @@ fn publish_builds_with_xcode_and_publishes_the_build_as_current() {
     let artwork = state.uploads[0].artwork.clone().expect("the app icon as the artwork");
     assert!(artwork.starts_with(b"\x89PNG\r\n\x1a\n"));
     assert!(!artwork.windows(4).any(|chunk| chunk == b"CgBI"), "Xcode's PNG was not converted");
+    let sent = serde_json::json!({ "width": 2, "height": 2, "size": artwork.len() });
+    assert_eq!(receipt["artwork"], sent);
 }
 
 #[test]
@@ -183,7 +185,8 @@ fn publish_dry_run_runs_no_preparation_builds_nothing_and_writes_nothing() {
     let build: u64 = receipt["release"]["build"].as_str().unwrap().parse().unwrap();
     assert!((start..=now()).contains(&build), "{receipt}");
     assert!(receipt["artifact"].is_null() && receipt["ipa"].is_null());
-    assert_eq!(receipt["unknown"], serde_json::json!(["sha256", "size"]));
+    assert_eq!(receipt["unknown"], serde_json::json!(["sha256", "size", "artwork"]));
+    assert!(receipt["artwork"].is_null());
     assert_eq!(receipt["provisioningUpdates"], true);
     assert_eq!(
         receipt["current"]["expected"],
@@ -192,7 +195,7 @@ fn publish_dry_run_runs_no_preparation_builds_nothing_and_writes_nothing() {
 
     let text = fixture.run(&["server", "publish", "--dry-run", "--allow-provisioning-updates"]);
     let text = text.text();
-    assert!(text.contains("not built yet, so its digest and size are unknown"), "{text}");
+    assert!(text.contains("not built yet, so its digest, size and artwork are unknown"), "{text}");
     assert!(text.contains("Xcode may create or update provisioning profiles"), "{text}");
     assert!(text.ends_with("Dry run: nothing was built, uploaded, or published.\n"), "{text}");
 
@@ -217,7 +220,7 @@ fn a_dry_run_before_prepare_has_generated_the_workspace_says_what_it_cannot_know
     let receipt = fixture.json(&["server", "publish", "--dry-run"]).success();
     assert_eq!(
         receipt["unknown"],
-        serde_json::json!(["app", "version", "sha256", "size", "build"])
+        serde_json::json!(["app", "version", "sha256", "size", "artwork", "build"])
     );
     assert_eq!(receipt["app"]["teamId"], TEAM);
     assert!(fixture.tool_calls().is_empty(), "{:?}", fixture.tool_calls());

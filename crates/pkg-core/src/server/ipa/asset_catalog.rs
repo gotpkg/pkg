@@ -9,7 +9,7 @@
 //! Uncompressed and LZFSE-compressed blocks are read. LZFSE comes from macOS's Compression
 //! library, so elsewhere a compressed icon is not read and the loose icon is used instead.
 
-use crate::server::ipa::icon;
+use crate::server::ipa::icon::Bitmap;
 
 const HEADER: &[u8; 4] = b"ISTC";
 const HEADER_LENGTH: usize = 184;
@@ -20,9 +20,9 @@ const LZFSE: u32 = 4;
 /// Renditions of the other appearances; the icon pkg shows is the default one.
 const OTHER_APPEARANCES: [&str; 3] = ["UIAppearanceDark", "ISAppearanceTintable", "Tinted"];
 
-/// The largest default-appearance rendition of the icon named `icon_name` in `catalog`, as a
-/// standard PNG, when one can be read.
-pub(crate) fn icon(catalog: &[u8], icon_name: &str) -> Option<Vec<u8>> {
+/// The largest default-appearance rendition of the icon named `icon_name` in `catalog`, when one
+/// can be read.
+pub(crate) fn icon(catalog: &[u8], icon_name: &str) -> Option<Bitmap> {
     renditions(catalog)
         .filter(|rendition| {
             rendition.width == rendition.height
@@ -31,9 +31,9 @@ pub(crate) fn icon(catalog: &[u8], icon_name: &str) -> Option<Vec<u8>> {
         })
         .filter_map(|rendition| {
             let pixels = pixels(rendition.data, rendition.width, rendition.height)?;
-            icon::png_from_premultiplied_bgra(rendition.width, rendition.height, &pixels)
+            Bitmap::new(rendition.width, rendition.height, pixels)
         })
-        .max_by_key(|png| icon::width(png).unwrap_or(0))
+        .max_by_key(Bitmap::width)
 }
 
 struct Rendition<'a> {
@@ -239,8 +239,7 @@ mod tests {
             &block(UNCOMPRESSED, &[(1, &pixels[..8]), (1, &pixels[8..])]),
         ));
         catalog.extend(rendition("Other1024x1024.png", 2, &block(UNCOMPRESSED, &[(2, &pixels)])));
-        let png = icon(&catalog, "AppIcon").unwrap();
-        assert_eq!(png, icon::png_from_premultiplied_bgra(2, 2, &pixels).unwrap());
+        assert_eq!(icon(&catalog, "AppIcon"), Bitmap::new(2, 2, pixels));
     }
 
     #[test]
@@ -268,7 +267,6 @@ mod tests {
             4,
             &block(LZFSE, &[(2, &first), (2, &second)]),
         );
-        let png = icon(&catalog, "AppIcon").unwrap();
-        assert_eq!(png, icon::png_from_premultiplied_bgra(4, 4, &pixels).unwrap());
+        assert_eq!(icon(&catalog, "AppIcon"), Bitmap::new(4, 4, pixels));
     }
 }

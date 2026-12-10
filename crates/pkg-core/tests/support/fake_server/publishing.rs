@@ -98,7 +98,7 @@ impl State {
             "currentCompatibility": current.map(|current| &current.compatibility),
             "existingArtifact": existing.map(|e| json!({ "id": e.id, "sha256": e.sha256 })),
             "limits": {
-                "maxArtworkSize": 1_000_000,
+                "maxArtworkSize": self.max_artwork_size,
                 "maxSize": MAX_SIZE,
                 "partSize": PART_SIZE,
                 "uploadExpiresInSeconds": 86_400,
@@ -225,6 +225,10 @@ impl State {
             || !request.body.starts_with(b"\x89PNG\r\n\x1a\n")
         {
             return Err(Response::problem(415, "request.unsupported-media-type", "a PNG"));
+        }
+        if request.body.len() as u64 > self.max_artwork_size {
+            let detail = format!("Send at most {} bytes.", self.max_artwork_size);
+            return Err(Response::problem(413, "image.too-large", &detail));
         }
         let upload = self.upload_mut(id)?;
         upload.artwork = Some(request.body.clone());

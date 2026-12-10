@@ -8,8 +8,9 @@ import type { ServerContext } from "../context";
 import { uploadParts } from "../db/catalog";
 import type { ArtifactStorage } from "../ports";
 import { publishUpload } from "../publication/publish";
-import { fixturePng } from "../testing/fixtures/images";
+import { fixturePng, pngChunk, pngHeader, pngSignature } from "../testing/fixtures/images";
 import { buildFixtureIpa } from "../testing/fixtures/ipa";
+import { concat } from "../testing/fixtures/plist";
 import { putUploadArtwork } from "./artwork";
 import { assembleUpload } from "./assemble";
 import { putUploadPart } from "./parts";
@@ -253,6 +254,24 @@ describe("putUploadArtwork", () => {
                 body: bodyOf(gif),
             }),
         ).rejects.toMatchObject({ code: "image.unsupported-type" });
+    });
+
+    it("accepts a 1024-pixel app icon even when none of its pixels compress", async () => {
+        const { context, publisher, upload } = await staging();
+        // 1024 rows of a filter byte and 1024 RGBA pixels, in zlib's stored deflate blocks.
+        const scanlines = 1024 * (1 + 1024 * 4);
+        const zlib = 2 + Math.ceil(scanlines / 65_535) * 5 + scanlines + 4;
+        const png = concat([
+            pngSignature,
+            pngHeader(1024, 1024),
+            pngChunk("IDAT", new Uint8Array(zlib)),
+            pngChunk("IEND"),
+        ]);
+        await putUploadArtwork(context, publisher, upload.id, {
+            length: png.length,
+            body: bodyOf(png, 64 * 1024),
+        });
+        expect((await getUpload(context, publisher, upload.id)).artwork).toBe(true);
     });
 });
 

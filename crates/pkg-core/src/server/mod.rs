@@ -50,7 +50,8 @@ pub use members::{
 pub use publish::{
     AppleVerification, BuildNumberSource, CurrentBuild, ExpectedCurrent, ExportMethod,
     ICloudEnvironment, Notifications, PublishReceipt, PublishRequest, PublishSource,
-    PublishSourceKind, PublishedApp, PublishedArtifact, PublishedRelease, XcodeInputs,
+    PublishSourceKind, PublishedApp, PublishedArtifact, PublishedArtwork, PublishedRelease,
+    XcodeInputs,
 };
 pub use resign::{
     MIN_POLL, MissingDevice, ResignApp, ResignArtifact, ResignReceipt, ResignRequest,

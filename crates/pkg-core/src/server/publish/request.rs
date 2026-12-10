@@ -116,6 +116,10 @@ pub struct PublishReceipt {
     pub newest_published: Option<ReleaseNumbers>,
     /// The IPA; null in a dry run that would build, since its digest and size are not known yet.
     pub artifact: Option<PublishedArtifact>,
+    /// The app icon sent as the catalog artwork (in a dry run: that would be sent), sized to fit
+    /// the server's limit. Null when the app has no icon pkg can read, no size of it fits, the
+    /// server refused it or already has the IPA, or in a dry run that would build.
+    pub artwork: Option<PublishedArtwork>,
     /// `published` (a new artifact) or `existing` (the server already had these bytes); null in
     /// a dry run.
     pub outcome: Option<String>,
@@ -132,8 +136,8 @@ pub struct PublishReceipt {
     /// The groups the new app was given (in a dry run: would be), when the request named any;
     /// null otherwise, when a new app gets All members and an existing one keeps its groups.
     pub groups: Option<Vec<GroupReference>>,
-    /// What a dry run cannot know before building: `sha256`, `size`, `app`, `version`,
-    /// `build`. Empty otherwise.
+    /// What a dry run cannot know before building: `sha256`, `size`, `artwork`, `app`,
+    /// `version`, `build`. Empty otherwise.
     pub unknown: Vec<String>,
 }
 
@@ -184,6 +188,17 @@ pub struct PublishedArtifact {
     /// SHA-256 of the IPA, as 64 lowercase hexadecimal digits.
     pub sha256: String,
     /// The IPA's size in bytes.
+    pub size: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PublishedArtwork {
+    /// Its width in pixels.
+    pub width: u32,
+    /// Its height in pixels.
+    pub height: u32,
+    /// The PNG's size in bytes.
     pub size: u64,
 }
 

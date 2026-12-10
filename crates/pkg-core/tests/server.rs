@@ -18,15 +18,15 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use pkg_core::server::{
-    ExpectedCurrent, PublishReceipt, PublishRequest, PublishSource, SecretStore, ServerAppsRequest,
-    ServerLoginRequest, ServerLogoutRequest,
+    ExpectedCurrent, PublishReceipt, PublishRequest, PublishSource, PublishedArtwork, SecretStore,
+    ServerAppsRequest, ServerLoginRequest, ServerLogoutRequest,
 };
-use pkg_core::{Client, Error, ErrorKind, Mode, Progress, Recovery, ServerStep, Settings};
+use pkg_core::{Client, Error, ErrorKind, Mode, Outcome, Progress, Recovery, ServerStep, Settings};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use fake_server::{FakeServer, PART_IN_PROGRESS_RETRY_AFTER, SignIn, Tokens};
-use ipa_fixture::IpaFixture;
+use ipa_fixture::{IpaFixture, noisy_icon};
 
 const ADMIN: &str = "mark@example.com";
 const TEAM: &str = "ABCDE12345";
@@ -136,6 +136,17 @@ impl Harness {
         expect_current: Option<ExpectedCurrent>,
         steps: &mut Vec<String>,
     ) -> Result<PublishReceipt, Error> {
+        self.run_publish(ipa, expect_current, Mode::Apply, steps).map(|outcome| outcome.result)
+    }
+
+    /// Publishes `ipa`, or previews it with `Mode::DryRun`, keeping the warnings.
+    fn run_publish(
+        &self,
+        ipa: &std::path::Path,
+        expect_current: Option<ExpectedCurrent>,
+        mode: Mode,
+        steps: &mut Vec<String>,
+    ) -> Result<Outcome<PublishReceipt>, Error> {
         let request = PublishRequest {
             server: None,
             source: PublishSource::Ipa(ipa.to_path_buf()),
@@ -143,14 +154,21 @@ impl Harness {
             expect_current,
             allow_compatibility_changes: false,
             groups: Vec::new(),
-            mode: Mode::Apply,
+            mode,
         };
         let mut progress = |event: Progress<'_>| {
             if let Progress::Server(step) = event {
                 steps.push(format!("{step:?}"));
             }
         };
-        self.client().server_publish(request, &mut progress).map(|outcome| outcome.result)
+        self.client().server_publish(request, &mut progress)
+    }
+
+    /// Boxie 1.2 at `build` with `icon` as its icon file, written to the harness's directory.
+    fn ipa_with_icon(&self, build: &str, icon: Vec<u8>) -> PathBuf {
+        let path = self.dir.path().join(format!("Boxie-{build}-icon.ipa"));
+        IpaFixture { icon, ..IpaFixture::new(build) }.write(&path);
+        path
     }
 
     fn part_puts(&self, part: u64) -> usize {
@@ -379,4 +397,57 @@ fn a_current_build_that_changed_publishes_nothing_until_the_same_bytes_are_publi
     );
     let resent = harness.server.requests_to("PUT", "/api/uploads/").len() - parts;
     assert!(resent <= 1, "only the artwork may be sent again, not the IPA's parts");
+}
+
+/// The width and height in a PNG's header.
+fn png_size(png: &[u8]) -> (u32, u32) {
+    assert!(png.starts_with(b"\x89PNG\r\n\x1a\n") && &png[12..16] == b"IHDR");
+    let side = |at: usize| u32::from_be_bytes(png[at..at + 4].try_into().unwrap());
+    (side(16), side(20))
+}
+
+#[test]
+fn an_icon_too_large_for_the_server_is_halved_until_it_fits_and_a_dry_run_says_so() {
+    let harness = Harness::new();
+    harness.save_login(u64::MAX / 2);
+    harness.server.state().max_artwork_size = 1_000_000;
+    let ipa = harness.ipa_with_icon("1800000000", noisy_icon(1024));
+    let dry = harness.run_publish(&ipa, None, Mode::DryRun, &mut Vec::new()).unwrap();
+    assert!(harness.server.requests_to("PUT", "/api/uploads/").is_empty(), "a dry run sent bytes");
+
+    let published = harness.run_publish(&ipa, None, Mode::Apply, &mut Vec::new()).unwrap();
+    assert_eq!(published.warnings, Vec::<String>::new());
+    let artwork = harness.server.state().uploads[0].artwork.clone().expect("the artwork");
+    assert!(artwork.len() <= 1_000_000, "{} bytes", artwork.len());
+    assert_eq!(png_size(&artwork), (512, 512));
+    let sent = PublishedArtwork { width: 512, height: 512, size: artwork.len() as u64 };
+    assert_eq!(published.result.artwork.as_ref(), Some(&sent));
+    assert_eq!(dry.result.artwork, Some(sent));
+    assert_eq!(dry.warnings, Vec::<String>::new());
+
+    let again = harness.run_publish(&ipa, None, Mode::DryRun, &mut Vec::new()).unwrap();
+    assert!(again.result.artifact.unwrap().id.is_some(), "the server has these bytes");
+    assert_eq!(again.result.artwork, None, "publishing them again sends no artwork");
+}
+
+#[test]
+fn an_icon_too_large_at_every_size_is_left_out_with_a_warning() {
+    let harness = Harness::new();
+    harness.save_login(u64::MAX / 2);
+    harness.server.state().max_artwork_size = 1_000;
+    let ipa = harness.ipa_with_icon("1800000000", noisy_icon(256));
+    let dry = harness.run_publish(&ipa, None, Mode::DryRun, &mut Vec::new()).unwrap();
+    assert!(dry.result.artwork.is_none());
+    let refused = "the app icon would not be used as artwork: even at 128×128 pixels it is ";
+    assert!(dry.warnings[0].starts_with(refused), "{:?}", dry.warnings);
+
+    let published = harness.run_publish(&ipa, None, Mode::Apply, &mut Vec::new()).unwrap();
+    assert_eq!(published.result.outcome.as_deref(), Some("published"));
+    assert!(published.result.artwork.is_none());
+    let [warning] = &published.warnings[..] else { panic!("{:?}", published.warnings) };
+    let refused = "the app icon was not used as artwork: even at 128×128 pixels it is ";
+    assert!(warning.starts_with(refused), "{warning}");
+    assert!(warning.ends_with(" bytes, and the server accepts at most 1000"), "{warning}");
+    let requests = harness.server.requests();
+    assert!(!requests.iter().any(|request| request.path.ends_with("/artwork")), "{requests:?}");
 }

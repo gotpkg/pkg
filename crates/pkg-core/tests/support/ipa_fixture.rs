@@ -42,7 +42,8 @@ pub(crate) struct IpaFixture {
     pub(crate) signed: bool,
     pub(crate) simulator: bool,
     pub(crate) profile: bool,
-    pub(crate) icon: bool,
+    /// The app's icon file, `AppIcon60x60@2x.png`, as the IPA holds it.
+    pub(crate) icon: Vec<u8>,
     /// App extensions in `PlugIns/`, each its name and bundle identifier, signed like the app.
     pub(crate) extensions: Vec<(String, String)>,
     /// Extra archive entries, by name, such as an unsafe path.
@@ -67,7 +68,7 @@ impl IpaFixture {
             signed: true,
             simulator: false,
             profile: true,
-            icon: true,
+            icon: cgbi_icon(),
             extensions: Vec::new(),
             extra: Vec::new(),
         }
@@ -105,9 +106,7 @@ impl IpaFixture {
             archive.write_all(bytes).expect("zip bytes");
         };
         self.add_bundle(&format!("Payload/{}.app/", self.name), &mut add);
-        if self.icon {
-            add(&format!("Payload/{}.app/AppIcon60x60@2x.png", self.name), &cgbi_icon(), 0o644);
-        }
+        add(&format!("Payload/{}.app/AppIcon60x60@2x.png", self.name), &self.icon, 0o644);
         for (name, bundle_id) in &self.extensions {
             let extension =
                 IpaFixture { name: name.clone(), bundle_id: bundle_id.clone(), ..self.clone() };
@@ -285,19 +284,43 @@ fn macho(entitlements: Option<&[u8]>) -> Vec<u8> {
 /// A 2×2 PNG as Xcode optimizes it for iOS: a `CgBI` chunk first, raw deflate without a zlib
 /// header, and premultiplied BGRA pixels.
 pub(crate) fn cgbi_icon() -> Vec<u8> {
+    cgbi_png(ICON_SIZE, &ICON_BGRA.concat())
+}
+
+/// A `side`-pixel square icon in Apple's CgBI form of opaque noise, which deflate cannot
+/// shrink: as a standard PNG it takes three bytes and more a pixel.
+pub(crate) fn noisy_icon(side: u32) -> Vec<u8> {
+    cgbi_png(side, &noisy_pixels(side))
+}
+
+/// `side` by `side` opaque BGRA pixels of pseudorandom colors, the same on every run.
+pub(crate) fn noisy_pixels(side: u32) -> Vec<u8> {
+    let count = side as usize * side as usize;
+    let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+    let mut pixels = Vec::with_capacity(count * 4);
+    for _ in 0..count {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        let [blue, green, red, ..] = state.to_le_bytes();
+        pixels.extend([blue, green, red, 255]);
+    }
+    pixels
+}
+
+/// A square PNG of premultiplied BGRA `pixels` in Apple's CgBI form.
+fn cgbi_png(side: u32, pixels: &[u8]) -> Vec<u8> {
     let mut scanlines = Vec::new();
-    for row in ICON_BGRA.chunks(2) {
+    for row in pixels.chunks(side as usize * 4) {
         scanlines.push(0);
-        for pixel in row {
-            scanlines.extend(pixel);
-        }
+        scanlines.extend(row);
     }
     let mut encoder = DeflateEncoder::new(Vec::new(), Compression::default());
     encoder.write_all(&scanlines).expect("deflate");
     let deflated = encoder.finish().expect("deflate");
     let mut header = Vec::new();
-    header.extend(ICON_SIZE.to_be_bytes());
-    header.extend(ICON_SIZE.to_be_bytes());
+    header.extend(side.to_be_bytes());
+    header.extend(side.to_be_bytes());
     header.extend([8, 6, 0, 0, 0]);
     let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
     for (kind, data) in [

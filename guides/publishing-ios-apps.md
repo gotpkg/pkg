@@ -72,9 +72,9 @@ pkg server publish --dry-run
 pkg server publish --notes "Boxes can be shared from Photos."
 ```
 
-The dry run reads `pkg-server.toml` and asks the server, without changing anything, whether it would accept the release. It builds nothing, registers no device, changes no provisioning, starts no upload, writes no configuration and sends no notification. It reports the build number it would use, and that the IPA's digest and size are unknown until it is built.
+The dry run reads `pkg-server.toml` and asks the server, without changing anything, whether it would accept the release. It builds nothing, registers no device, changes no provisioning, starts no upload, writes no configuration and sends no notification. It reports the build number it would use, and that the IPA's digest, size and artwork are unknown until it is built. A dry run with `--ipa` reports the artwork it would send instead.
 
-The real run prepares the project, archives it with the chosen build number, exports it, verifies its signature and embedded profile, checks the release with the server, uploads the IPA in parts and publishes it. Progress goes to stderr. The receipt names the app, its version and build, the IPA's SHA-256 digest, whether the server published it or already had it, whether it became the current build, and the notification state. It never contains a download link. `--output json` prints the same receipt as JSON.
+The real run prepares the project, archives it with the chosen build number, exports it, verifies its signature and embedded profile, checks the release with the server, uploads the IPA in parts and publishes it, with the app's icon as its artwork in the catalog. Progress goes to stderr. The receipt names the app, its version and build, the IPA's SHA-256 digest, the artwork's size, whether the server published it or already had it, whether it became the current build, and the notification state. It never contains a download link. `--output json` prints the same receipt as JSON.
 
 ### Choose who can download a new app
 
@@ -160,7 +160,7 @@ pkg server publish --dry-run
 pkg server publish --notes "Boxes can be shared from Photos."
 ```
 
-The dry run reports the build number it would use, such as 1796751000, the Unix time at that moment, and that the IPA's digest and size are not yet known. The real run archives, signs, uploads and publishes; its receipt reports Boxie 1.2 (1796751000) as published and current, with notifications queued. Sam opens the notification, pkg shows the new build, and requesting installation replaces the Xcode copy. Sam's boxes are still there, because the bundle identifier, team and iCloud environment all match.
+The dry run reports the build number it would use, such as 1796751000, the Unix time at that moment, and that the IPA's digest, size and artwork are not yet known. The real run archives, signs, uploads and publishes; its receipt reports Boxie 1.2 (1796751000) as published and current, with notifications queued. Sam opens the notification, pkg shows the new build, and requesting installation replaces the Xcode copy. Sam's boxes are still there, because the bundle identifier, team and iCloud environment all match.
 
 ## Limits and edge cases
 
@@ -170,4 +170,5 @@ The dry run reports the build number it would use, such as 1796751000, the Unix 
 - When notifications fail, the receipt still says the build was published, with the notification state. Do not publish again; members already see the build.
 - The server refuses unsigned and simulator builds, expired profiles, missing metadata, unsafe archive entries, and IPAs whose contents contradict what was declared. A failed build or publish leaves the catalog unchanged.
 - An IPA can be up to 4 GiB. Uploads that never finish are deleted after 24 hours.
+- The server limits the size of an app's artwork. When the icon is too large, pkg halves its width and height until it fits, down to 128 pixels on a side; when even that is too large, it publishes the build without artwork and warns.
 - An app whose entitlements use iCloud is refused until `pkg-server.toml` or `--icloud-environment` names its iCloud environment.

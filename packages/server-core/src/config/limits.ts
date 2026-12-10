@@ -23,6 +23,10 @@ export interface ServerLimits {
     readonly profileImageMaxBytes: number;
     /** Largest width and height of a profile image or app artwork, in pixels. */
     readonly imageMaxDimension: number;
+    /**
+     * Fits any 1024-pixel app icon as an 8-bit RGBA PNG: even when none of its pixels compress,
+     * its pixel data is a little over 4 MiB.
+     */
     readonly artworkMaxBytes: number;
     readonly updateCheckMaxBytes: number;
     readonly releaseNotesMaxLength: number;
@@ -72,7 +76,7 @@ export const defaultLimits: ServerLimits = {
     launchReportRetentionMs: 180 * day,
     profileImageMaxBytes: 2 * MiB,
     imageMaxDimension: 1024,
-    artworkMaxBytes: MiB,
+    artworkMaxBytes: 5 * MiB,
     updateCheckMaxBytes: 256 * KiB,
     releaseNotesMaxLength: 10_000,
     appDescriptionMaxLength: 4_000,
