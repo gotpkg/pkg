@@ -195,6 +195,29 @@ test("a group's page adds apps, asking before it limits one all members have, an
     expect(await appGroupIds(request, kiteId)).toEqual([]);
 });
 
+test("removing an app whose other group went since the page loaded asks first", async ({
+    page,
+    request,
+}) => {
+    await setAppGroups(request, lanternId, [owlsId, groupId]);
+    await page.goto(`/settings/groups/${groupId}`);
+    // Another administrator takes Lantern out of Night Owls after this page loaded, when removing
+    // Lantern from this group still left it a group.
+    await setAppGroups(request, lanternId, [groupId]);
+
+    const lantern = page
+        .getByRole("list", { name: "Apps", exact: true })
+        .getByRole("listitem")
+        .filter({ hasText: "Lantern" });
+    await lantern.getByRole("button", { name: "Remove" }).click();
+    const confirm = page.getByRole("region", { name: `Remove Lantern from ${RENAMED}?` });
+    await expect(confirm).toContainText("administrators only");
+    expect(await appGroupIds(request, lanternId)).toEqual([groupId]);
+    await confirm.getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByRole("status")).toContainText("Lantern was removed");
+    expect(await appGroupIds(request, lanternId)).toEqual([]);
+});
+
 test("a group's page lists its apps and marks each one it is the only group of", async ({
     page,
     request,
@@ -271,6 +294,13 @@ test("All members lists every invited or active address and its apps, and only i
     const confirm = page.getByRole("region", { name: "Give Kite to all members?" });
     await expect(confirm).toContainText("Night Owls");
     expect(await appGroupIds(request, kiteId)).toEqual([owlsId]);
+    // Another administrator adds Kite to a group the question didn't name: it asks again.
+    const larks = await createGroup(request, "Larks");
+    await setAppGroups(request, kiteId, [owlsId, larks]);
+    await confirm.getByRole("button", { name: "Give to all members" }).click();
+    await expect(confirm).toContainText("Larks");
+    await expect(confirm).toContainText("changed");
+    expect((await appGroupIds(request, kiteId)).sort()).toEqual([owlsId, larks].sort());
     await confirm.getByRole("button", { name: "Give to all members" }).click();
     await expect(page.getByRole("status")).toContainText("Kite was added");
     expect(await appGroupIds(request, kiteId)).toEqual(["all-members"]);

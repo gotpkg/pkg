@@ -40,7 +40,7 @@ let nameError: string | null = null;
 let newAddress = "";
 let addError: string | null = null;
 let error: { email: string | null; message: string } | null = null;
-// An app the administrator is adding that would leave other groups, until they confirm.
+// A change to the group's apps the administrator must agree to first, until they do.
 let confirming: Extract<AppGroupChange, { outcome: "confirm" }> | null = null;
 
 if (Astro.request.method === "POST") {
@@ -79,7 +79,7 @@ if (Astro.request.method === "POST") {
             appId,
             { id: groupId, builtIn: groupId === ALL_MEMBERS },
             added ? "add" : "remove",
-            textField(form, "confirmed") === "yes",
+            form.getAll("agreed").filter(value => typeof value === "string"),
         );
         if (change.outcome === "saved") {
             const changed = `${page}?app=${encodeURIComponent(appId)}`;
@@ -141,6 +141,36 @@ const done = doneMessage(Astro.url, {
     "app-added": `${changedApp} was added. ${audience} can download it.`,
     "app-removed": `${changedApp} was removed from this group.`,
 });
+
+function removalConsequence(app: string): string {
+    return `${name} is its only group, so ${app} becomes available to administrators only. Members lose it, its download links and its updates at once.`;
+}
+
+/** What the administrator is asked before a change to the group's apps that `confirming` holds. */
+function question(asking: NonNullable<typeof confirming>) {
+    const app = asking.app.name;
+    if (asking.change === "remove") {
+        return {
+            title: `Remove ${app} from ${name}?`,
+            consequence: removalConsequence(app),
+            action: "Remove",
+        };
+    }
+    if (builtIn) {
+        const left = formatList(asking.groups.map(group => group.name));
+        return {
+            title: `Give ${app} to all members?`,
+            consequence: `${app} leaves ${left}, because All members is never combined with other groups. Every member can then see and download it.`,
+            action: "Give to all members",
+        };
+    }
+    return {
+        title: `Limit ${app} to ${name}?`,
+        consequence: `Every member can download ${app} now. Members outside ${name} lose ${app}, its download links and its updates at once; administrators keep it.`,
+        action: `Limit to ${name}`,
+    };
+}
+const asked = confirming === null ? null : question(confirming);
 ---
 
 <Settings title={name}>
@@ -156,30 +186,39 @@ const done = doneMessage(Astro.url, {
     </header>
     {done === null ? null : <Notice tone="success">{done}</Notice>}
     {error === null || error.email !== null ? null : <Notice tone="danger">{error.message}</Notice>}
-    {confirming === null ? null : (
+    {confirming === null || asked === null ? null : (
         <section
             aria-labelledby="confirm-app"
-            class:list={["box box-body flex flex-col gap-3", !builtIn && "box-danger"]}
+            class:list={[
+                "box box-body flex flex-col gap-3",
+                (confirming.change === "remove" || !builtIn) && "box-danger",
+            ]}
         >
-            <h2 class="section-title" id="confirm-app">
-                {builtIn
-                    ? `Give ${confirming.app.name} to all members?`
-                    : `Limit ${confirming.app.name} to ${name}?`}
-            </h2>
-            <p class="muted max-w-[64ch]">
-                {builtIn
-                    ? `${confirming.app.name} leaves ${formatList(confirming.leaves.map(group => group.name))}, because All members is never combined with other groups. Every member can then see and download it.`
-                    : `Every member can download ${confirming.app.name} now. Members outside ${name} lose ${confirming.app.name}, its download links and its updates at once; administrators keep it.`}
-            </p>
+            <h2 class="section-title" id="confirm-app">{asked.title}</h2>
+            {confirming.askedAgain ? (
+                <p class="max-w-[64ch]">
+                    {confirming.app.name}’s groups changed since you were asked, so check again.
+                </p>
+            ) : null}
+            <p class="muted max-w-[64ch]">{asked.consequence}</p>
             <form class="flex flex-wrap gap-3" method="post">
-                <input name="intent" type="hidden" value="add-app" />
+                <input
+                    name="intent"
+                    type="hidden"
+                    value={confirming.change === "add" ? "add-app" : "remove-app"}
+                />
                 <input name="app" type="hidden" value={confirming.app.id} />
-                <input name="confirmed" type="hidden" value="yes" />
+                {confirming.groups.map(group => (
+                    <input name="agreed" type="hidden" value={group.id} />
+                ))}
                 <button
-                    class:list={["button", builtIn ? "button-primary" : "button-danger"]}
+                    class:list={[
+                        "button",
+                        confirming.change === "add" && builtIn ? "button-primary" : "button-danger",
+                    ]}
                     type="submit"
                 >
-                    {builtIn ? "Give to all members" : `Limit to ${name}`}
+                    {asked.action}
                 </button>
                 <a class="button button-secondary" href={page}>Cancel</a>
             </form>
@@ -306,17 +345,13 @@ const done = doneMessage(Astro.url, {
                     ) : app.soleGroup ? (
                         <ConfirmDialog
                             confirm="Remove"
-                            fields={{ intent: "remove-app", app: app.id }}
+                            fields={{ intent: "remove-app", app: app.id, agreed: groupId }}
                             id={`remove-app-${app.id}`}
                             title={`Remove ${app.name} from ${name}?`}
                             trigger="Remove"
                             triggerClass="button button-secondary"
                         >
-                            <p>
-                                {name} is its only group, so {app.name} becomes available to
-                                administrators only. Members lose it, its download links and its
-                                updates at once.
-                            </p>
+                            <p>{removalConsequence(app.name)}</p>
                         </ConfirmDialog>
                     ) : (
                         <form method="post">

@@ -117,18 +117,20 @@ impl State {
         Ok(ids)
     }
 
-    /// Checks the `groupIds` an app is given: groups the server has, and All members alone or
-    /// not at all.
+    /// Checks the `groupIds` an app is given, in the server's order: All members alone or not at
+    /// all, then groups the server has.
     fn app_groups(&self, ids: &Value) -> Result<Vec<String>, Response> {
-        let ids = self.known_groups(ids)?;
-        if ids.iter().any(|id| id == ALL_MEMBERS) && ids.iter().any(|id| id != ALL_MEMBERS) {
+        let named = |wanted: bool| {
+            ids.as_array().into_iter().flatten().any(|id| (id == ALL_MEMBERS) == wanted)
+        };
+        if named(true) && named(false) {
             return Err(Response::problem(
                 422,
                 "app.all-members-combined",
                 "All members can't be combined with other groups",
             ));
         }
-        Ok(ids)
+        self.known_groups(ids)
     }
 
     fn group_json(&self, id: &str) -> Option<Value> {

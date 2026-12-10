@@ -155,3 +155,31 @@ export function groupsAfterAdding(
     const keeps = others.filter(other => !leaves.includes(other));
     return { groupIds: [...keeps.map(other => other.id), group.id], leaves };
 }
+
+/**
+ * Adding an app to `group` or removing it from the group: the app's groups afterwards, and the
+ * groups to `ask` the administrator about first, empty when the change can be saved. An addition
+ * that takes the app out of other groups asks about those groups; a removal that leaves the app no
+ * group asks about the group removed, as the app becomes administrator-only. `agreed` holds the
+ * IDs the administrator already agreed to; it answers the question only when it names exactly the
+ * groups asked about now, so a question the app's groups changed since is asked again.
+ */
+export function appGroupChange(
+    current: readonly GroupReference[],
+    group: Pick<GroupReference, "id" | "builtIn">,
+    change: "add" | "remove",
+    agreed: readonly string[],
+): { groupIds: string[]; ask: GroupReference[] } {
+    let groupIds = current.map(other => other.id).filter(id => id !== group.id);
+    let question: GroupReference[] = [];
+    if (change === "add") {
+        const after = groupsAfterAdding(current, group);
+        groupIds = after.groupIds;
+        question = after.leaves;
+    } else if (groupIds.length === 0) {
+        question = current.filter(other => other.id === group.id);
+    }
+    const answered =
+        question.length === agreed.length && question.every(other => agreed.includes(other.id));
+    return { groupIds, ask: answered ? [] : question };
+}

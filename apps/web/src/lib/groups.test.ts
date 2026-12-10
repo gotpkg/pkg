@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+    appGroupChange,
     appGroups,
     audienceGroupIds,
     audienceLabel,
@@ -164,6 +165,49 @@ describe("adding an app to a group", () => {
         expect(groupsAfterAdding([], ALL_MEMBERS)).toEqual({
             groupIds: ["all-members"],
             leaves: [],
+        });
+    });
+});
+
+describe("changing one group of an app", () => {
+    test("saves at once when the app keeps its other groups", () => {
+        expect(appGroupChange([FAMILY], TESTERS, "add", [])).toEqual({
+            groupIds: ["g1", "g2"],
+            ask: [],
+        });
+        expect(appGroupChange([FAMILY, TESTERS], TESTERS, "remove", [])).toEqual({
+            groupIds: ["g1"],
+            ask: [],
+        });
+    });
+
+    test("asks before an addition takes the app out of other groups", () => {
+        expect(appGroupChange([ALL_MEMBERS], TESTERS, "add", [])).toEqual({
+            groupIds: ["g2"],
+            ask: [ALL_MEMBERS],
+        });
+        expect(appGroupChange([ALL_MEMBERS], TESTERS, "add", ["all-members"])).toEqual({
+            groupIds: ["g2"],
+            ask: [],
+        });
+    });
+
+    test("asks again when the groups the app would leave are not the ones agreed to", () => {
+        expect(appGroupChange([FAMILY, TESTERS], ALL_MEMBERS, "add", ["g1"]).ask).toEqual([
+            FAMILY,
+            TESTERS,
+        ]);
+        expect(appGroupChange([TESTERS, FAMILY], ALL_MEMBERS, "add", ["g1", "g2"]).ask).toEqual([]);
+    });
+
+    test("asks before a removal leaves the app to administrators", () => {
+        expect(appGroupChange([TESTERS], TESTERS, "remove", [])).toEqual({
+            groupIds: [],
+            ask: [TESTERS],
+        });
+        expect(appGroupChange([TESTERS], TESTERS, "remove", ["g2"])).toEqual({
+            groupIds: [],
+            ask: [],
         });
     });
 });

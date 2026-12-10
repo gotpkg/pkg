@@ -117,6 +117,18 @@ test("pkg keeps All members, and its app page says why", async ({ page, request 
     );
     await expect(page.getByRole("option", { name: "pkg", exact: true })).toHaveCount(0);
 
+    // A form built by hand that adds it anyway, already agreeing that pkg leaves All members, gets
+    // the server's refusal on the page, and pkg keeps All members.
+    const refused = await page.request.post(`/settings/groups/${groupId}`, {
+        form: { intent: "add-app", app: pkg.id, agreed: "all-members" },
+        headers: { origin: new URL(page.url()).origin },
+    });
+    expect(refused.status()).toBe(200);
+    expect(await refused.text()).toContain(
+        "pkg must keep All members: members install every other app through it.",
+    );
+    expect(await appGroupIds(request, pkg.id)).toEqual(["all-members"]);
+
     // All members' own page offers no way to take pkg off it either.
     await page.goto("/settings/groups/all-members");
     const row = page
