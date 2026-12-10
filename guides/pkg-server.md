@@ -7,9 +7,9 @@ title: Run a pkg server
 
 ## What it does
 
-A pkg server is a private website and service you host at your own domain, such as `https://pkg.example.com`, for the iOS apps you build. People you invite by email sign in to the website, get the pkg iOS app there, and in pkg browse your apps and install them over the air on iPhones registered with your Apple developer account. pkg also tells members about new builds. The website is where members manage their account and where administrators run the server. On your Mac, `pkg server publish` builds, signs and uploads each app, as [Publish iOS Apps](publishing-ios-apps.md) explains.
+A pkg server is a private website and service you host at your own domain, such as `https://pkg.example.com`, for the iOS apps you build. People you invite by email sign in to the website, enroll their iPhone there, get the pkg iOS app, and in pkg browse your apps and install them over the air. pkg also tells members about new builds. The website is where members manage their account and devices and where administrators run the server. On your Mac, `pkg server publish` builds, signs and uploads each app, as [Publish iOS Apps](publishing-ios-apps.md) explains. With an App Store Connect API key, the server registers each enrolled iPhone with Apple itself, and `pkg server resign` on your Mac re-signs the current builds to include it, so nobody has to look up or send a UDID.
 
-Two separate permissions decide who can use a build. The server decides who may see and download it: members only, nobody becomes a member without an invitation, and each app names the groups of members that may download it. Apple decides which iPhones may install and run it: only devices listed in the build's provisioning profile. An account on the server never makes an app installable on an iPhone your Apple account has not registered.
+Two separate permissions decide who can use a build. The server decides who may see and download it: members only, nobody becomes a member without an invitation, and each app names the groups of members that may download it. Apple decides which iPhones may install and run it: only devices listed in the build's provisioning profile. An account on the server never makes an app installable on an iPhone your Apple account has not registered, and the website says which devices your current build of pkg covers rather than promising it installs.
 
 The server runs on Cloudflare Workers, with D1, a private R2 bucket and a small Container that sends notifications, or as one Docker container with SQLite and a persistent volume behind an HTTPS proxy. Members, sign-in and the pkg app behave the same on both. The [server contract](../services/api/README.md) says who may do what and how publication, download links and notifications behave; the [API reference](../services/api/openapi.json) lists every operation; the [website contract](../apps/web/README.md) and the [pkg app contract](../apps/apple/README.md) describe what members see and do.
 
@@ -19,12 +19,13 @@ The server runs on Cloudflare Workers, with D1, a private R2 bucket and a small 
 
 You need:
 
-- A paid Apple Developer Program membership. Apps install only on iPhones registered in it, at most 100 per product family per membership year, and disabling a device does not give its slot back.
+- A paid Apple Developer Program membership. Apps install only on iPhones registered in it, at most 100 per product family per membership year, and disabling or removing a device does not give its slot back.
 - A domain for the server, such as `pkg.example.com`, served over publicly trusted HTTPS. Its host name becomes the domain members' passkeys belong to, so pick one you will keep.
 - A domain to send invitations and sign-in links from. On Workers, onboard it to Cloudflare Email Service in the same Cloudflare account, which needs the domain on Cloudflare DNS. On Docker, verify it with [Resend](https://resend.com) and create an API key.
 - An Apple Push Notification service authentication key (a `.p8` file) from the same Apple team, for new-build notifications.
 - A Mac with Xcode 27.2, or the later version pkg pins, to build and sign apps. The server needs neither macOS nor Xcode.
 - For Workers, a Cloudflare account on the Workers Paid plan, which Containers require, and Docker with Buildx on the machine you deploy from, which builds the notification Container's image. For Docker, a Linux host with persistent storage and ports 80 and 443 reachable from the internet.
+- Optionally, an App Store Connect API key, so the server registers enrolled devices and generates provisioning profiles itself. Open App Store Connect's API page, [appstoreconnect.apple.com/access/integrations/api](https://appstoreconnect.apple.com/access/integrations/api), as the Account Holder or an Admin, choose Team Keys, and generate a key with the Admin role. Download its `.p8` file, which Apple offers only once, and note its key ID and the issuer ID shown above the keys. The key must belong to the team in `PKG_SERVER_PKG_TEAM_ID`. It cannot sign apps: signing stays on your Mac.
 
 ### Configure the server
 
@@ -41,6 +42,9 @@ Both deployments read the same settings and report any missing or invalid one by
 | `PKG_SERVER_EMAIL_FROM`                                                                                                                    | public | The sender of invitations and sign-in links, such as `pkg <pkg@pkg.example.com>`, on your sending domain.                                                                                                                                    |
 | `PKG_SERVER_RESEND_API_KEY`                                                                                                                | Docker | Docker only, and secret: your Resend API key. Workers sends through Cloudflare Email Service and needs no key.                                                                                                                               |
 | `PKG_SERVER_APNS_KEY_ID`, `PKG_SERVER_APNS_TEAM_ID`, `PKG_SERVER_APNS_PRIVATE_KEY`                                                         | secret | The push key's ID, the team that owns it, and the full contents of its `.p8` file.                                                                                                                                                           |
+| `PKG_SERVER_APP_STORE_CONNECT_ISSUER_ID`, `PKG_SERVER_APP_STORE_CONNECT_KEY_ID`, `PKG_SERVER_APP_STORE_CONNECT_PRIVATE_KEY`                | secret | Optional, all three or none: the App Store Connect API key's issuer ID, key ID, and the full contents of its `.p8` file. Without them the server records enrolled devices and you register them yourself.                                    |
+| `PKG_SERVER_PROFILE_SIGNING_CERTIFICATE`, `PKG_SERVER_PROFILE_SIGNING_KEY`                                                                 | secret | Optional, both or neither: a PEM certificate chain and its PEM private key, such as your domain's TLS certificate, to sign the enrollment profile so iOS shows it as verified. Without them the profile is unsigned and still works.         |
+| `PKG_SERVER_DEVICE_LIMIT`                                                                                                                  | public | How many devices each member may enroll, 5 unless you set another number from 1 to 100.                                                                                                                                                      |
 | `PKG_SERVER_S3_ENDPOINT`, `PKG_SERVER_S3_BUCKET`, `PKG_SERVER_S3_REGION`, `PKG_SERVER_S3_ACCESS_KEY_ID`, `PKG_SERVER_S3_SECRET_ACCESS_KEY` | secret | Docker with `PKG_SERVER_STORAGE=s3` only: a private bucket and a key that can read and write it.                                                                                                                                             |
 | `PKG_SERVER_DATA_DIR`                                                                                                                      | Docker | The directory holding the SQLite database and, with `filesystem` storage, the builds. The image sets `/data`.                                                                                                                                |
 | `PORT`                                                                                                                                     | Docker | The port the server listens on inside the container, 3000 by default.                                                                                                                                                                        |
@@ -89,7 +93,7 @@ The server has no registration page. Only the address in `PKG_SERVER_ADMIN_EMAIL
 
 Members install pkg from your website. Each operator signs pkg with their own team for their own registered iPhones, so there is no public build of pkg that would install on your members' phones.
 
-1. In your Apple developer account, register an explicit App ID for your pkg bundle identifier with the Push Notifications capability, and one for the same identifier followed by `.notifications`, pkg's notification service extension, with no capabilities. Register the iPhones you will install on, as [Register a member's iPhone](#register-a-members-iphone) describes.
+1. In your Apple developer account, register an explicit App ID for your pkg bundle identifier with the Push Notifications capability, and one for the same identifier followed by `.notifications`, pkg's notification service extension, with no capabilities. Register the iPhones you will install on yourself for this first build; members' devices can be enrolled later, as [Enroll members' devices](#enroll-members-devices) describes.
 2. In your checkout, copy `apps/apple/Config/Identity.local.xcconfig.example` to `apps/apple/Config/Identity.local.xcconfig` and set `DEVELOPMENT_TEAM` and `PKG_BUNDLE_ID` to the values of `PKG_SERVER_PKG_TEAM_ID` and `PKG_SERVER_PKG_BUNDLE_ID`. The [pkg app contract](../apps/apple/README.md) describes the other settings.
 3. Sign in from the Mac with `pkg server login https://pkg.example.com`.
 4. In `apps/apple`, run `pkg server publish --team ABCDE12345 --dry-run` with your team ID, then the same command without `--dry-run`. The directory's `pkg-server.toml` generates the Xcode workspace and archives the `Pkg` scheme; [Publish iOS Apps](publishing-ios-apps.md) explains the rest.
@@ -143,9 +147,40 @@ Two rules keep this safe:
 
 A change applies at once. A member who loses access to an app stops seeing it in pkg, gets no notifications about it, cannot request it, and finds that a download link they already had stops working. An app with the update SDK on their iPhone hears that the server has no such app and offers no update. Copies already on their iPhone keep working until their profiles expire, as when you remove a member.
 
-### Register a member's iPhone
+### Enroll members' devices
 
-Joining a pkg server registers no device, and the server cannot tell which iPhone belongs to whom. Ask each member for their iPhone's UDID: with the iPhone connected to a Mac, they select it in a Finder window and click the line under its name until the UDID appears. Add it under Devices in your Apple developer account. Then publish new builds of pkg and of the apps that member should get, adding `--allow-provisioning-updates` so Xcode updates the provisioning profile to include the new device. `pkg server publish` never registers a device itself. Administrators can check which devices each build covers with `pkg server info` and the app's bundle identifier, such as `pkg server info com.example.boxie`.
+A member enrolls their iPhone on the website: on the home page, before installing pkg, or under Devices in their account settings, where they can also enroll a replacement iPhone or an iPad, rename a device, and remove one. Enrolling downloads a short-lived profile in Safari; once the member installs it in Settings, iOS sends the server the iPhone's identifier (UDID), model, iOS build and name, returns to the website and leaves nothing installed. A member who knows their iPhone is already registered in your developer account can skip enrollment and install pkg right away.
+
+With App Store Connect credentials, the server takes it from there:
+
+1. It registers the device in your developer account, or adopts it, without a new slot, when you registered it already. Its name there is the member's name and the device's label.
+2. On new and renewed memberships, Apple holds each device beyond a platform's first 10 in a processing state for 24 to 72 hours, and no profile can include it until then. The website tells the member, and the server checks with Apple every 30 minutes.
+3. Once Apple enables it, the server finds the current builds that do not cover it, among the apps the member may download, and emails every administrator a list. It also sends a `reprovision.needed` webhook, which `pkg server resign` can act on, as [Re-sign builds automatically](#re-sign-builds-automatically) describes.
+4. After the builds are re-signed, the website shows the member that pkg is ready, and they get one email saying so.
+
+When Apple refuses a registration permanently, for example because the year's 100 devices are used up or the key lacks access, the device's registration shows Apple's explanation under Provisioning in your account settings and in `pkg server devices`. Fix the cause and choose "Retry registration". A transient failure, such as Apple being unreachable, is retried on its own.
+
+Without App Store Connect credentials, enrollment still saves the member a trip: Provisioning in your account settings and `pkg server devices` list every enrolled device's UDID. Add each under Devices in your Apple developer account, then publish new builds of pkg and of the apps that member should get, adding `--allow-provisioning-updates` so Xcode updates the provisioning profiles to include the new device. `pkg server publish` never registers a device itself. For a device that cannot open the enrollment profile, record its UDID for the member under Provisioning.
+
+A member who removes a device keeps it registered in your developer account, since Apple never gives a slot back and you may still use it from Xcode; builds the server prepares from then on leave it out. Removing a member removes their devices the same way. `pkg server info com.example.boxie` shows which devices each Boxie build covers.
+
+### Re-sign builds automatically
+
+`pkg server resign` re-signs the current builds that miss an enabled device on your Mac, with fresh `pkg-managed` profiles the server generates, and replaces them on the server in place: same version, same build number, no new-build notification. It needs the Mac that holds your signing identity in its Keychain and your `pkg server login`. Run it once to catch up:
+
+```sh
+pkg server devices --pending
+pkg server resign --dry-run
+pkg server resign
+```
+
+To react without being asked, keep it running. `--poll 15m` checks the server every 15 minutes and needs no network setup. For an immediate reaction, also expose a local port with a tunnel, such as Cloudflare Tunnel or Tailscale Funnel, add the tunnel's HTTPS URL as a webhook endpoint under Webhooks in your account settings with the `reprovision.needed` event, and start the listener with the secret the website shows once:
+
+```sh
+PKG_SERVER_WEBHOOK_SECRET=pkgw_… pkg server resign --listen 127.0.0.1:8787 --poll 1h
+```
+
+"Send test" under Webhooks checks that a delivery arrives and is accepted. The listener rejects deliveries without a valid signature. The [server command reference](../crates/pkg/docs/server.md#re-signing-automatically) has a `launchd` example that keeps it running.
 
 ### Help a member get started
 
@@ -153,8 +188,8 @@ Send new members these steps, or go through them together.
 
 1. Open the invitation email within 7 days and follow its link. Enter your name and, if you like, a profile image cropped to a square. You are now signed in on the website.
 2. Optionally add a passkey, or a password with an authenticator app, in your account settings. A link sent to your email address always works for signing in as well.
-3. Send the operator your iPhone's UDID and wait until they tell you a build of pkg covers it. pkg needs iOS 27.0 or later.
-4. On the iPhone, open the server's address in Safari, sign in, and install pkg from the home page. iOS asks you to confirm. If iOS says the app needs Developer Mode when you open it, turn it on in Settings > Privacy & Security > Developer Mode; the iPhone restarts and asks you to confirm.
+3. On the iPhone, open the server's address in Safari and sign in. pkg needs iOS 27.0 or later. Choose "Enroll this iPhone", allow the download, then open Settings, tap Profile Downloaded and Install. Safari comes back to the website, which says how far your iPhone is: being registered, waiting for Apple (up to 72 hours), waiting for a new build of pkg, or ready. You get an email when pkg is ready. If your iPhone is already registered with the operator, choose "My iPhone is already registered" instead.
+4. Install pkg from the home page once it says pkg is ready. iOS asks you to confirm. If iOS says the app needs Developer Mode when you open it, turn it on in Settings > Privacy & Security > Developer Mode; the iPhone restarts and asks you to confirm.
 5. Back on the server's website in Safari, follow the link that connects pkg. pkg opens and shows the server's address; check that it is the server you expect and confirm. If the link does not open pkg, type the address into pkg instead.
 6. Sign in when pkg asks. The server's sign-in page opens inside pkg: use your passkey, your password and authenticator code, or an emailed link, then allow pkg to access your account. A link you open from Mail returns you to the same sign-in.
 7. Allow notifications if you want to hear about new builds. pkg works without them.
@@ -176,7 +211,7 @@ pkg server publish --team ABCDE12345
 pkg server members add sam@example.com
 ```
 
-Sam accepts the invitation and sends Alex their iPhone's UDID. Alex registers it, publishes pkg again with `pkg server publish --team ABCDE12345 --allow-provisioning-updates` so its profile includes Sam's iPhone, and publishes Boxie the same way from Boxie's project directory. Sam installs pkg from the website, connects it, signs in with a passkey and allows notifications. The next time Alex publishes Boxie, Sam's iPhone shows a notification; it opens Boxie's new build in pkg, and requesting installation replaces Sam's copy of Boxie and keeps its data.
+Sam accepts the invitation and, on their iPhone, chooses "Enroll this iPhone" and installs the profile. The server has Alex's App Store Connect key, so it registers the iPhone, finds that pkg and Boxie do not cover it, and emails Alex. `pkg server resign --poll 15m`, running on Alex's Mac, re-signs both builds within a quarter of an hour; Sam gets an email that pkg is ready, installs it from the website, connects it, signs in with a passkey and allows notifications. The next time Alex publishes Boxie, Sam's iPhone shows a notification; it opens Boxie's new build in pkg, and requesting installation replaces Sam's copy of Boxie and keeps its data.
 
 ## Limits and edge cases
 
@@ -191,8 +226,18 @@ Sam accepts the invitation and sends Alex their iPhone's UDID. Alex registers it
 ### Profile expiry and re-provisioning
 
 - Every build carries its provisioning profile's expiry date, and the server shows it. Rebuilding can reuse a profile, so a new build may expire on the same day as the previous one.
-- When a profile expires, iOS stops opening that build on every device, and the server stops offering it. Before that happens, renew the profile in your developer account, or let Xcode do it with `--allow-provisioning-updates`, and publish a new build. Members install it over the old copy and keep their data.
+- When a profile expires, iOS stops opening that build on every device, and the server stops offering it. Before that happens, renew the profile in your developer account, or let Xcode do it with `--allow-provisioning-updates`, and publish a new build. Members install it over the old copy and keep their data. With App Store Connect credentials, `pkg server resign --app <bundle id>` also renews it: the fresh `pkg-managed` profiles carry a new expiry date.
 - pkg expires the same way. If its profile runs out, members reinstall pkg from the website once you have published a renewed build.
+
+### Devices and re-signing
+
+- Enrollment works in Safari on the device itself. Without a profile-signing certificate, Settings shows the enrollment profile as Not Verified; it still works, and installing it installs nothing permanent.
+- An enrollment expires 15 minutes after the member starts it and works once. A device already enrolled to another member is refused rather than moved; the other member removes it, or you remove that member.
+- Each member may enroll `PKG_SERVER_DEVICE_LIMIT` devices, 5 by default. Your Apple account's limit of 100 devices per product family per membership year applies to every device the server registers, and removing a device or a member never gives a slot back.
+- Re-signing changes nothing but the provisioning profiles and signatures: the version, build number, entitlements and app extensions must stay the same, and the server refuses an IPA that changes them. Download links issued before a re-sign keep serving the earlier IPA until they expire 15 minutes later.
+- The server never touches profiles you or Xcode manage. It creates and replaces only profiles named `pkg-managed …`, which you can delete in your developer account at any time; the next re-sign creates them again.
+
+<!-- device-evidence: Enrollment through the Profile Service profile, its return to Safari, and installing a re-signed pkg with its notification service extension are not yet verified on a physical iOS 27 iPhone. -->
 
 ### Storage
 

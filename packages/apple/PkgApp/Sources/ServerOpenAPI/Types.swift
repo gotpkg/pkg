@@ -93,7 +93,7 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /me`.
     /// - Remark: Generated from `#/paths//me/get(getMe)`.
     func getMe(_ input: Operations.GetMe.Input) async throws -> Operations.GetMe.Output
-    /// Change the signed-in member's name.
+    /// Change the signed-in member's name or device-enrollment choice.
     ///
     /// Problem codes: member.name-required (422).
     ///
@@ -319,7 +319,7 @@ extension APIProtocol {
     package func getMe(headers: Operations.GetMe.Input.Headers = .init()) async throws -> Operations.GetMe.Output {
         try await getMe(Operations.GetMe.Input(headers: headers))
     }
-    /// Change the signed-in member's name.
+    /// Change the signed-in member's name or device-enrollment choice.
     ///
     /// Problem codes: member.name-required (422).
     ///

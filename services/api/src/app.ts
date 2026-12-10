@@ -11,15 +11,20 @@ import type { RateLimitRule } from "./api/rate-limit";
 
 import { type MiddlewareFor, registerBinaryRoutes } from "./api/binary";
 import { buildCanonicalDocument } from "./api/canonical";
+import { registerEnrollmentRoutes } from "./api/enrollment";
 import { problemForError } from "./api/errors";
 import { createRoutes } from "./api/generated/hono.gen";
 import { catalogHandlers } from "./api/handlers/catalog";
 import { clientHandlers } from "./api/handlers/clients";
+import { deviceHandlers } from "./api/handlers/devices";
 import { discoveryHandlers } from "./api/handlers/discovery";
 import { groupHandlers } from "./api/handlers/groups";
 import { memberHandlers } from "./api/handlers/members";
+import { provisioningHandlers } from "./api/handlers/provisioning";
 import { publishingHandlers } from "./api/handlers/publishing";
+import { reprovisioningHandlers } from "./api/handlers/reprovisioning";
 import { updateHandlers } from "./api/handlers/updates";
+import { webhookHandlers } from "./api/handlers/webhooks";
 import { problem } from "./api/problem";
 import { consumeRateLimit, UPDATE_RATE_LIMIT } from "./api/rate-limit";
 import { securityMiddleware } from "./api/security";
@@ -68,6 +73,7 @@ function createApi(context: ServerContext, options: ServerAppOptions): Hono<ApiE
         return c.json(await canonical);
     });
     registerBinaryRoutes(api, context, middlewareFor);
+    registerEnrollmentRoutes(api, context);
     api.route(
         "/",
         createRoutes<ApiEnv>(
@@ -79,6 +85,10 @@ function createApi(context: ServerContext, options: ServerAppOptions): Hono<ApiE
                 ...publishingHandlers(context),
                 ...clientHandlers(context),
                 ...updateHandlers(context),
+                ...deviceHandlers(context),
+                ...provisioningHandlers(context),
+                ...reprovisioningHandlers(context),
+                ...webhookHandlers(context),
             },
             { middleware: middlewareFor },
         ),

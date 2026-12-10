@@ -1,39 +1,89 @@
 ---
-import { createInstallationGrant } from "../api/generated";
+import {
+    createDeviceEnrollment,
+    createInstallationGrant,
+    listMyDevices,
+    updateMe,
+} from "../api/generated";
+import EnrollmentRequest from "../components/EnrollmentRequest.astro";
+import HandOff from "../components/HandOff.astro";
 import Icon from "../components/Icon.astro";
 import InstallationHelp from "../components/InstallationHelp.astro";
 import Notice from "../components/Notice.astro";
+import TouchScreenOnly from "../components/TouchScreenOnly.astro";
 import CopyButton from "../islands/CopyButton";
 import Member from "../layouts/Member.astro";
 import { connectionLink } from "../lib/connection-link";
+import { deviceStatus, enrollmentOutcome } from "../lib/devices";
 import { findApp } from "../lib/find-app";
 import { formatVersion } from "../lib/format";
-import { iosMajorVersion } from "../lib/ios-version";
+import { iosDeviceKind, iosMajorVersion, PKG_MINIMUM_IOS, presentsAsMac } from "../lib/ios-version";
 import { problemMessage } from "../lib/problems";
+import { requestedEnrollment } from "../lib/requested-enrollment";
 import { requestedInstallation } from "../lib/requested-installation";
 import { setFlash, takeFlash } from "../server/flash";
+import { afterChange, doneMessage, textField } from "../server/forms";
+import { signedInMember } from "../server/member";
 
 /*
- * THESIS: Getting pkg is one parcel with two labels, install then connect, never a catalog.
+ * THESIS: Getting pkg is one parcel with three labels, enroll, install, then connect, never a
+ * catalog.
  * OWN-WORLD: gotpkg.dev's paper, charcoal and parcel-label yellow; heavy italic Barlow for the one
  * headline; numbered steps on the label, like a packing slip.
- * STORY: A member learns what pkg is for, installs it, and points it at this server.
- * FIRST VIEWPORT: The headline and what pkg does on the left; the yellow parcel holding both steps,
- * with the install action, on the right; stacked on a phone, the parcel follows the headline.
+ * STORY: A member learns what pkg is for, enrolls their iPhone so builds can include it, installs
+ * pkg once one does, and points it at this server.
+ * FIRST VIEWPORT: The headline and what pkg does on the left; the yellow parcel holding the steps,
+ * with the next action, on the right; stacked on a phone, the parcel follows the headline.
  */
 
-const PKG_MINIMUM_IOS = 27;
-
+const member = signedInMember(Astro.locals);
 const { client } = Astro.locals.api;
 const { server } = Astro.locals.page;
 
-const pkg = await findApp(client, { teamId: server.pkgTeamId, bundleId: server.pkgBundleId });
-const current = pkg?.current?.state === "available" ? pkg.current : null;
-const iosVersion = iosMajorVersion(Astro.request.headers.get("user-agent") ?? "");
+const userAgent = Astro.request.headers.get("user-agent") ?? "";
+const iosVersion = iosMajorVersion(userAgent);
 const tooOld = iosVersion !== undefined && iosVersion < PKG_MINIMUM_IOS;
+// The device this browser runs on, which enrollment names; none on a computer. Safari on an iPad
+// presents itself as a Mac, so on a Mac the page offers enrolling an iPad once the browser reports
+// a touch screen.
+const kind = iosDeviceKind(userAgent);
+const enrollKind = kind ?? (presentsAsMac(userAgent) ? "iPad" : undefined);
+const deviceNoun = kind === "iPad" ? "iPad" : "iPhone";
+const openOnIphone =
+    "A build installs only on devices it lists, so the operator needs to know your iPhone. To enroll it, open this page in Safari on your iPhone.";
 
-let failure: string | null = null;
-if (Astro.request.method === "POST" && current !== null && !tooOld) {
+let installFailure: string | null = null;
+let enrollFailure: string | null = null;
+const intent =
+    Astro.request.method === "POST" ? textField(await Astro.request.formData(), "intent") : null;
+if (intent === "enroll") {
+    const { data, error } = await createDeviceEnrollment({ client, body: { returnTo: "home" } });
+    if (data !== undefined) {
+        const { profileUrl, expiresAt } = data;
+        setFlash(Astro.cookies, Astro.url, "/", "enrollment", { profileUrl, expiresAt });
+        return Astro.redirect("/", 303);
+    }
+    enrollFailure = problemMessage(error);
+} else if (intent === "skip-enrollment") {
+    const { error } = await updateMe({ client, body: { deviceEnrollmentSkipped: true } });
+    if (error === undefined) {
+        return afterChange("/", "enrollment-skipped");
+    }
+    enrollFailure = problemMessage(error);
+}
+
+const [pkg, { data: devices }] = await Promise.all([
+    findApp(client, { teamId: server.pkgTeamId, bundleId: server.pkgBundleId }),
+    listMyDevices({ client, throwOnError: true }),
+]);
+const current = pkg?.current?.state === "available" ? pkg.current : null;
+const skipped = member.deviceEnrollmentSkipped === true;
+// Enrollment comes before pkg until the member has a device or said theirs is registered already.
+const enrolling = devices.items.length === 0 && !skipped;
+// Offered only once a build of pkg can install on one of the member's devices, as far as we know.
+const installable = skipped || devices.items.some(device => device.pkgStatus === "ready");
+
+if (intent === "install" && current !== null && !tooOld) {
     const { data, error } = await createInstallationGrant({
         client,
         path: { artifactId: current.id },
@@ -43,13 +93,21 @@ if (Astro.request.method === "POST" && current !== null && !tooOld) {
         setFlash(Astro.cookies, Astro.url, "/", "installation", { itmsServicesUrl, expiresAt });
         return Astro.redirect("/", 303);
     }
-    failure = problemMessage(error);
+    installFailure = problemMessage(error);
 }
-// The grant reaches the page after a redirect, so reloading it never requests another one.
-const requested =
-    Astro.request.method === "GET"
-        ? requestedInstallation(takeFlash(Astro.cookies, "/", "installation"), server.origin)
-        : null;
+// Requests reach the page after a redirect, so reloading it never starts another one.
+const isGet = Astro.request.method === "GET";
+const requested = isGet
+    ? requestedInstallation(takeFlash(Astro.cookies, "/", "installation"), server.origin)
+    : null;
+const enrollment = isGet
+    ? requestedEnrollment(takeFlash(Astro.cookies, "/", "enrollment"), server.origin)
+    : null;
+const outcome = enrollmentOutcome(Astro.url.searchParams.get("enrollment"), "home");
+const done = doneMessage(Astro.url, {
+    "enrollment-skipped":
+        "pkg is offered without enrolling. Devices in your account settings still enrolls a device.",
+});
 ---
 
 <Member title="Get pkg">
@@ -71,6 +129,8 @@ const requested =
                     server.
                 </Notice>
             ) : null}
+            {outcome === null ? null : <Notice tone={outcome.tone}>{outcome.message}</Notice>}
+            {done === null ? null : <Notice tone="success">{done}</Notice>}
         </section>
 
         <div class="parcel">
@@ -79,19 +139,91 @@ const requested =
                 <Icon name="package" />
             </div>
             <ol class="parcel-steps">
+                <li aria-labelledby="enroll-step">
+                    <h2 class="parcel-step-title" id="enroll-step">
+                        <span aria-hidden="true">1</span> Enroll your {deviceNoun}
+                    </h2>
+                    {devices.items.length > 0 ? (
+                        <>
+                            <ul aria-label="Your devices" class="parcel-devices">
+                                {devices.items.map(device => {
+                                    const status = deviceStatus(device.pkgStatus);
+                                    return <li>
+                                        <span class="flex flex-wrap items-center gap-2">
+                                            <span class="font-semibold">{device.label}</span>
+                                            <span class="badge">{status.label}</span>
+                                        </span>
+                                        <span>{status.description}</span>
+                                    </li>;
+                                })}
+                            </ul>
+                            <a class="text-link self-start" href="/settings/devices">
+                                Manage your devices
+                            </a>
+                        </>
+                    ) : tooOld ? (
+                        <p>This device can’t run pkg, so enrolling it wouldn’t help.</p>
+                    ) : skipped ? (
+                        <p>
+                            You said your iPhone is already registered with this server’s operator.
+                            To enroll a device anyway, use{" "}
+                            <a class="text-link" href="/settings/devices">Devices</a> in your
+                            account settings.
+                        </p>
+                    ) : enrollKind === undefined ? (
+                        <p>{openOnIphone}</p>
+                    ) : (
+                        <TouchScreenOnly active={kind === undefined}>
+                            {enrollment !== null ? (
+                                <EnrollmentRequest kind={enrollKind} requested={enrollment} />
+                            ) : (
+                                <form class="flex flex-col gap-3" method="post">
+                                    <p>
+                                        A build installs only on devices it lists, so the operator
+                                        needs to know this {enrollKind}. Enrolling downloads a
+                                        short-lived profile; installing it in Settings sends
+                                        the{" "} {enrollKind}’s identifier to this server and leaves
+                                        nothing installed.
+                                    </p>
+                                    <input name="intent" type="hidden" value="enroll" />
+                                    <button
+                                        class="button button-primary button-large self-start"
+                                        type="submit"
+                                    >
+                                        Enroll this {enrollKind} <Icon name="arrow-right" />
+                                    </button>
+                                </form>
+                            )}
+                            <p slot="fallback">{openOnIphone}</p>
+                        </TouchScreenOnly>
+                    )}
+                    {enrollFailure === null ? null : (
+                        <p class="parcel-error" role="alert">{enrollFailure}</p>
+                    )}
+                    {enrolling && !tooOld ? (
+                        <form method="post">
+                            <input name="intent" type="hidden" value="skip-enrollment" />
+                            <button class="button button-secondary" type="submit">
+                                My iPhone is already registered
+                            </button>
+                        </form>
+                    ) : null}
+                </li>
                 <li aria-labelledby="install-step">
                     <h2 class="parcel-step-title" id="install-step">
-                        <span aria-hidden="true">1</span> Install pkg
+                        <span aria-hidden="true">2</span> Install pkg
                     </h2>
                     {current === null ? (
                         <p>pkg isn’t available on this server yet. Its operator publishes it.</p>
                     ) : tooOld ? (
                         <p>pkg {formatVersion(current)} can’t be installed on this device.</p>
+                    ) : !installable ? (
+                        <p>
+                            pkg {formatVersion(current)} can be installed once a build of it
+                            includes one of your devices.
+                        </p>
                     ) : requested !== null ? (
-                        <div
-                            class="flex flex-col gap-3"
-                            data-installation-request={requested.expiresAt}
-                        >
+                        <HandOff class="flex flex-col gap-3" expiresAt={requested.expiresAt}>
                             <p class="font-semibold" role="status">Installation requested</p>
                             <p data-while-valid>
                                 iOS asks you to confirm installing pkg, then it downloads on your
@@ -109,32 +241,34 @@ const requested =
                                 This installation link expired. Request the installation again.
                             </p>
                             <form data-once-expired hidden method="post">
+                                <input name="intent" type="hidden" value="install" />
                                 <button class="button button-primary" type="submit">
                                     Install pkg
                                 </button>
                             </form>
-                        </div>
+                        </HandOff>
                     ) : (
                         <form class="flex flex-col gap-3" method="post">
                             <p>
                                 pkg {formatVersion(current)}. Open this page in Safari on your
                                 iPhone, then install.
                             </p>
+                            <input name="intent" type="hidden" value="install" />
                             <button
                                 class="button button-primary button-large self-start"
                                 type="submit"
                             >
                                 Install pkg <Icon name="arrow-right" />
                             </button>
-                            {failure === null ? null : (
-                                <p class="parcel-error" role="alert">{failure}</p>
+                            {installFailure === null ? null : (
+                                <p class="parcel-error" role="alert">{installFailure}</p>
                             )}
                         </form>
                     )}
                 </li>
                 <li aria-labelledby="connect-step">
                     <h2 class="parcel-step-title" id="connect-step">
-                        <span aria-hidden="true">2</span> Connect it to this server
+                        <span aria-hidden="true">3</span> Connect it to this server
                     </h2>
                     <p>
                         Once pkg is on your iPhone, open this link there. It sets pkg up for this
@@ -160,28 +294,6 @@ const requested =
 
     {requested === null ? null : <InstallationHelp app="pkg" />}
 </Member>
-
-<script>
-    // Hands a requested installation to iOS at once, and stops offering its link when it expires.
-    const request = document.querySelector<HTMLElement>("[data-installation-request]");
-    if (request !== null) {
-        const expire = () => {
-            for (const element of request.querySelectorAll<HTMLElement>("[data-while-valid]")) {
-                element.hidden = true;
-            }
-            for (const element of request.querySelectorAll<HTMLElement>("[data-once-expired]")) {
-                element.hidden = false;
-            }
-        };
-        const remaining = Date.parse(request.dataset.installationRequest ?? "") - Date.now();
-        if (remaining > 0) {
-            request.querySelector<HTMLAnchorElement>("[data-hand-off]")?.click();
-            setTimeout(expire, remaining);
-        } else {
-            expire();
-        }
-    }
-</script>
 
 <style>
     .get-pkg {
@@ -232,6 +344,22 @@ const requested =
     }
     .parcel-steps > li + li {
         border-top: 1px dashed #8e7800;
+    }
+    .parcel-devices {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+    .parcel-devices > li {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .parcel :global(.badge) {
+        border-color: #8e7800;
     }
     .parcel-step-title {
         display: flex;

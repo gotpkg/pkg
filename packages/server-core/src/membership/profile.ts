@@ -21,6 +21,8 @@ export interface MemberProfile {
     readonly role: Role;
     readonly createdAt: Date;
     readonly image: ProfileImage | null;
+    /** The member said their iPhone is already registered, so the website skips enrollment. */
+    readonly deviceEnrollmentSkipped: boolean;
 }
 
 /** One or two letters from a name, shown in place of a missing image. */
@@ -50,6 +52,7 @@ export async function getMemberProfile(
             name: user.name,
             role: allowList.role,
             createdAt: user.createdAt,
+            deviceEnrollmentSkipped: allowList.deviceEnrollmentSkipped,
             contentType: profileImages.contentType,
             size: profileImages.size,
             updatedAt: profileImages.updatedAt,
@@ -86,6 +89,19 @@ export async function renameMember(
         .update(user)
         .set({ name: trimmed, updatedAt: context.clock.now() })
         .where(eq(user.id, memberId));
+    return activeProfile(context, memberId);
+}
+
+export async function setDeviceEnrollmentSkipped(
+    context: ServerContext,
+    memberId: string,
+    skipped: boolean,
+): Promise<MemberProfile> {
+    await activeProfile(context, memberId);
+    await context.persistence.db
+        .update(allowList)
+        .set({ deviceEnrollmentSkipped: skipped, updatedAt: context.clock.now() })
+        .where(and(eq(allowList.memberId, memberId), eq(allowList.state, "active")));
     return activeProfile(context, memberId);
 }
 

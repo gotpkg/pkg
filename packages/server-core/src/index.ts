@@ -114,3 +114,7 @@ export * from "./clients/clients";
 export * from "./notifications/drain";
 export * from "./notifications/failures";
 export * from "./maintenance";
+export * from "./devices";
+export * from "./provisioning";
+export * from "./reprovisioning";
+export * from "./webhooks";

@@ -95,7 +95,7 @@ pkg hands the number to Xcode as `CURRENT_PROJECT_VERSION`. If the project write
 
 `--build-number <n>` uses a number you choose and is refused if it is not newer. An existing IPA keeps its own numbers and is refused if they are not newer.
 
-Version and build numbers have one to three numeric parts and compare as numbers, version first: 1.10 is newer than 1.9, and 2 equals 2.0. Each version and build pair of an app belongs to one IPA for good, even after that build is withdrawn, so publishing different bytes under numbers already used is refused.
+Version and build numbers have one to three numeric parts and compare as numbers, version first: 1.10 is newer than 1.9, and 2 equals 2.0. Each version and build pair of an app belongs to one build for good, even after that build is withdrawn, so publishing different bytes under numbers already used is refused. Only `pkg server resign` replaces a build's IPA, with the same build signed again for more devices.
 
 ### Publish from CI
 
@@ -131,7 +131,18 @@ For an app whose entitlements use iCloud, `pkg-server.toml` or `--icloud-environ
 
 ### Register devices separately
 
-Publishing never registers a device or uses one of your Apple device slots; you register devices in your developer account. By default pkg uses the profiles Xcode already has. `--allow-provisioning-updates` lets Xcode create or update profiles while it archives and exports, so a build picks up newly registered devices, and the dry run shows that it will. `pkg server info com.example.boxie` shows administrators which devices each Boxie build covers; it accepts the app's bundle identifier or the server's app ID. A member whose iPhone a build does not cover finds out when iOS refuses the installation, and the server tells them that this is the likely cause.
+Publishing never registers a device or uses one of your Apple device slots. Members enroll their devices on the server's website, and the server registers them in your developer account when it has App Store Connect credentials; otherwise you register them there yourself, as [Run a pkg server](pkg-server.md#enroll-members-devices) explains. By default pkg uses the profiles Xcode already has. `--allow-provisioning-updates` lets Xcode create or update profiles while it archives and exports, so a build picks up newly registered devices, and the dry run shows that it will. `pkg server info com.example.boxie` shows administrators which devices each Boxie build covers; it accepts the app's bundle identifier or the server's app ID. A member whose iPhone a build does not cover finds out when iOS refuses the installation, and the server tells them that this is the likely cause.
+
+### Re-sign current builds for new devices
+
+A device registered after you published a build is not in that build's profile. Instead of building a new release, re-sign the current one on your Mac:
+
+```sh
+pkg server resign --dry-run
+pkg server resign
+```
+
+For every app whose current build misses an enabled device, pkg downloads the build, signs the app and its extensions again with fresh `pkg-managed` profiles the server generates through App Store Connect, and replaces the build on the server in place. The version and build number stay the same, so members get no new-build notification. `--app com.example.boxie` re-signs one app even when no device is missing, which also renews a profile that is about to expire. Re-signing needs the server's App Store Connect credentials and, on the Mac, the signing identity that signed the build, or the one `--identity` names. [Run a pkg server](pkg-server.md#re-sign-builds-automatically) shows how to keep it running so it reacts to new devices by itself.
 
 ### Withdraw a build or choose the current one
 

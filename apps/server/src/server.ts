@@ -1,5 +1,7 @@
 import {
+    drainDeviceRegistrations,
     drainNotifications,
+    drainWebhookDeliveries,
     parseServerConfig,
     runMaintenance,
     type ServerContext,
@@ -20,10 +22,12 @@ export interface PkgServerOptions
 
 const NOTIFICATION_DRAIN_INTERVAL_MS = 15_000;
 const MAINTENANCE_INTERVAL_MS = 60 * 60_000;
+const PROVISIONING_INTERVAL_MS = 60_000;
 
 /**
  * The standalone server: validates configuration, migrates the database, then serves /api, /dl
- * and the web app's pages while draining the notification outbox and running maintenance.
+ * and the web app's pages while draining the notification outbox, registering devices with Apple,
+ * delivering webhooks and running maintenance.
  */
 export async function startPkgServer(options: PkgServerOptions): Promise<RunningServer> {
     const config = parseServerConfig(options.env, "node");
@@ -48,6 +52,20 @@ function serverTasks(context: ServerContext): ScheduledTask[] {
             everyMs: NOTIFICATION_DRAIN_INTERVAL_MS,
             run: async () => {
                 await drainNotifications(context);
+            },
+        },
+        {
+            name: "device registration",
+            everyMs: PROVISIONING_INTERVAL_MS,
+            run: async () => {
+                await drainDeviceRegistrations(context);
+            },
+        },
+        {
+            name: "webhook delivery",
+            everyMs: PROVISIONING_INTERVAL_MS,
+            run: async () => {
+                await drainWebhookDeliveries(context);
             },
         },
         {

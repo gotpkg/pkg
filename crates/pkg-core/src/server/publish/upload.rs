@@ -2,6 +2,7 @@
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
+use std::path::Path;
 use std::time::Duration;
 
 use base64::Engine;
@@ -21,22 +22,35 @@ const ATTEMPTS: u32 = 4;
 const FIRST_PAUSE: Duration = Duration::from_millis(250);
 const MAX_PAUSE: Duration = Duration::from_secs(30);
 
-/// The key that makes a repeated upload of the same IPA find the same staging area.
-pub(crate) fn idempotency_key(ipa: &Ipa) -> String {
-    format!("pkg-ipa-{}", ipa.sha256)
+/// A file to upload: an IPA, its size, and its SHA-256 as 64 lowercase hexadecimal digits.
+pub(crate) struct Payload<'a> {
+    pub path: &'a Path,
+    pub size: u64,
+    pub sha256: &'a str,
 }
 
-/// Creates (or finds) the upload for `ipa` and sends every part the server does not have yet.
+impl<'a> Payload<'a> {
+    pub(crate) fn of(ipa: &'a Ipa) -> Payload<'a> {
+        Payload { path: &ipa.path, size: ipa.size, sha256: &ipa.sha256 }
+    }
+}
+
+/// The key that makes a repeated upload of the same IPA find the same staging area.
+fn idempotency_key(payload: &Payload<'_>) -> String {
+    format!("pkg-ipa-{}", payload.sha256)
+}
+
+/// Creates (or finds) the upload for `payload` and sends every part the server does not have yet.
 pub(crate) fn send(
     session: &Session,
-    ipa: &Ipa,
+    payload: &Payload<'_>,
     progress: &mut dyn FnMut(Progress<'_>),
 ) -> Result<Upload, Error> {
     let api = session.api();
     let create = UploadCreate {
-        idempotency_key: idempotency_key(ipa),
-        sha256: ipa.sha256.clone(),
-        size: ipa.size,
+        idempotency_key: idempotency_key(payload),
+        sha256: payload.sha256.to_string(),
+        size: payload.size,
     };
     let mut upload = retrying(session, 0, progress, |_| api.create_upload(&create))?;
     if upload.state != "staged" {
@@ -44,19 +58,19 @@ pub(crate) fn send(
     }
     let part_size = positive(upload.part_size, "partSize")?;
     let parts = positive(upload.part_count, "partCount")?;
-    let mut file = File::open(&ipa.path).map_err(|error| unreadable(ipa, &error))?;
+    let unreadable = |error: io::Error| unreadable(payload.path, &error);
+    let mut file = File::open(payload.path).map_err(unreadable)?;
     for part in 1..=parts {
         if upload.received_parts.contains(&part) {
             continue;
         }
         let offset = (part - 1) * part_size;
-        let length = part_size.min(ipa.size.saturating_sub(offset));
-        let digest =
-            part_digest(&mut file, offset, length).map_err(|error| unreadable(ipa, &error))?;
+        let length = part_size.min(payload.size.saturating_sub(offset));
+        let digest = part_digest(&mut file, offset, length).map_err(unreadable)?;
         progress(Progress::Server(ServerStep::Upload { part, parts }));
         let mut attempt = 1;
         loop {
-            file.seek(SeekFrom::Start(offset)).map_err(|error| unreadable(ipa, &error))?;
+            file.seek(SeekFrom::Start(offset)).map_err(unreadable)?;
             match api.put_upload_part(&upload.id, part, &digest, &mut file, length) {
                 Ok(_) => break,
                 Err(error) if part_retryable(&error) && attempt < ATTEMPTS => {
@@ -158,7 +172,7 @@ pub(crate) fn publish(
 }
 
 /// `call` until it succeeds, fails for good, or runs out of attempts.
-fn retrying<T>(
+pub(crate) fn retrying<T>(
     session: &Session,
     part: u64,
     progress: &mut dyn FnMut(Progress<'_>),
@@ -223,9 +237,9 @@ fn positive(value: i64, field: &str) -> Result<u64, Error> {
     })
 }
 
-fn unreadable(ipa: &Ipa, error: &io::Error) -> Error {
-    Error::precondition(format!("cannot read {}: {error}", ipa.path.display()))
-        .with_details(ErrorDetails { path: Some(ipa.path.clone()), ..Default::default() })
+fn unreadable(path: &Path, error: &io::Error) -> Error {
+    Error::precondition(format!("cannot read {}: {error}", path.display()))
+        .with_details(ErrorDetails { path: Some(path.to_path_buf()), ..Default::default() })
 }
 
 #[cfg(test)]

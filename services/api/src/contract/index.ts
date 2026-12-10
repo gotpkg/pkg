@@ -7,6 +7,7 @@ import type { ContractHarness, ContractSetup, HarnessFactory } from "./harness";
 
 import { authorizationCases } from "./cases/authorization";
 import { catalogCases } from "./cases/catalog";
+import { deviceCases } from "./cases/devices";
 import { discoveryCases } from "./cases/discovery";
 import { downloadCases } from "./cases/downloads";
 import { groupCases } from "./cases/groups";
@@ -14,9 +15,12 @@ import { membershipCases } from "./cases/membership";
 import { notificationCases } from "./cases/notifications";
 import { oauthCases } from "./cases/oauth";
 import { passwordCases } from "./cases/passwords";
+import { provisioningCases } from "./cases/provisioning";
+import { reprovisioningCases } from "./cases/reprovisioning";
 import { signInCases } from "./cases/sign-in";
 import { updateCases } from "./cases/updates";
 import { uploadCases } from "./cases/uploads";
+import { webhookCases } from "./cases/webhooks";
 import { CONTRACT_LIMITS, PKG_SERVER_VARIABLES } from "./harness";
 import { TestServer } from "./server";
 
@@ -35,6 +39,7 @@ export function contractSuite(name: string, factory: HarnessFactory): void {
                 limits: { ...CONTRACT_LIMITS, ...overrides.limits },
                 now: new Date(),
                 updateRateLimit: overrides.updateRateLimit ?? { windowMs: 60_000, max: 1000 },
+                appleConfigured: overrides.appleConfigured ?? true,
             });
             return new TestServer(harness);
         };
@@ -55,5 +60,9 @@ export function contractSuite(name: string, factory: HarnessFactory): void {
         downloadCases(open);
         updateCases(open);
         notificationCases(open);
+        deviceCases(open);
+        provisioningCases(open);
+        reprovisioningCases(open);
+        webhookCases(open);
     });
 }

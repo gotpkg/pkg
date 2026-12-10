@@ -137,7 +137,7 @@ extension Components {
                 case nextCursor
             }
         }
-        /// One immutable signed IPA: the only artifact for its app's version/build pair.
+        /// One signed build: the only artifact for its app's version/build pair. Re-provisioning can replace its IPA in place with one signed for more devices, keeping its version, build, team, bundle identifier, signing mode and entitlements; its sha256, size, profileExpiresAt and provisionedDevices then change, and reprovisionedAt says when.
         ///
         /// - Remark: Generated from `#/components/schemas/Artifact`.
         package struct Artifact: Codable, Hashable, Sendable {
@@ -171,6 +171,8 @@ extension Components {
             package var provisionedDevices: [Swift.String]?
             /// - Remark: Generated from `#/components/schemas/Artifact/publishedAt`.
             package var publishedAt: Components.Schemas.Timestamp
+            /// - Remark: Generated from `#/components/schemas/Artifact/reprovisionedAt`.
+            package var reprovisionedAt: Components.Schemas.Timestamp?
             /// - Remark: Generated from `#/components/schemas/Artifact/sha256`.
             package var sha256: Components.Schemas.Sha256
             /// How the build was signed. Handle values you do not know.
@@ -205,6 +207,7 @@ extension Components {
             ///   - profileExpiresAt:
             ///   - provisionedDevices: The device identifiers the embedded provisioning profile covers. Administrators only; null for other members.
             ///   - publishedAt:
+            ///   - reprovisionedAt:
             ///   - sha256:
             ///   - signingMode: How the build was signed. Handle values you do not know.
             ///   - size: The IPA's size in bytes.
@@ -224,6 +227,7 @@ extension Components {
                 profileExpiresAt: Components.Schemas.Timestamp,
                 provisionedDevices: [Swift.String]? = nil,
                 publishedAt: Components.Schemas.Timestamp,
+                reprovisionedAt: Components.Schemas.Timestamp? = nil,
                 sha256: Components.Schemas.Sha256,
                 signingMode: Swift.String,
                 size: Swift.Int,
@@ -243,6 +247,7 @@ extension Components {
                 self.profileExpiresAt = profileExpiresAt
                 self.provisionedDevices = provisionedDevices
                 self.publishedAt = publishedAt
+                self.reprovisionedAt = reprovisionedAt
                 self.sha256 = sha256
                 self.signingMode = signingMode
                 self.size = size
@@ -263,6 +268,7 @@ extension Components {
                 case profileExpiresAt
                 case provisionedDevices
                 case publishedAt
+                case reprovisionedAt
                 case sha256
                 case signingMode
                 case size
@@ -672,6 +678,10 @@ extension Components {
         package struct Me: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Me/createdAt`.
             package var createdAt: Components.Schemas.Timestamp
+            /// Whether the member said their iPhone is already registered with the operator's Apple developer account, so the website does not offer enrollment before pkg until they enroll a device. Servers before device enrollment omit it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Me/deviceEnrollmentSkipped`.
+            package var deviceEnrollmentSkipped: Swift.Bool?
             /// The member's verified address.
             ///
             /// - Remark: Generated from `#/components/schemas/Me/email`.
@@ -692,6 +702,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - createdAt:
+            ///   - deviceEnrollmentSkipped: Whether the member said their iPhone is already registered with the operator's Apple developer account, so the website does not offer enrollment before pkg until they enroll a device. Servers before device enrollment omit it.
             ///   - email: The member's verified address.
             ///   - imageUrl:
             ///   - initials: One or two letters from the name, shown when there is no image.
@@ -700,6 +711,7 @@ extension Components {
             ///   - role:
             package init(
                 createdAt: Components.Schemas.Timestamp,
+                deviceEnrollmentSkipped: Swift.Bool? = nil,
                 email: Swift.String,
                 imageUrl: Components.Schemas.Url? = nil,
                 initials: Swift.String,
@@ -708,6 +720,7 @@ extension Components {
                 role: Components.Schemas.Role
             ) {
                 self.createdAt = createdAt
+                self.deviceEnrollmentSkipped = deviceEnrollmentSkipped
                 self.email = email
                 self.imageUrl = imageUrl
                 self.initials = initials
@@ -717,6 +730,7 @@ extension Components {
             }
             package enum CodingKeys: String, CodingKey {
                 case createdAt
+                case deviceEnrollmentSkipped
                 case email
                 case imageUrl
                 case initials
@@ -729,6 +743,10 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/MePatch`.
         package struct MePatch: Codable, Hashable, Sendable {
+            /// true to skip device enrollment on the website's home page; false to offer it again.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MePatch/deviceEnrollmentSkipped`.
+            package var deviceEnrollmentSkipped: Swift.Bool?
             /// The display name: at least one character that is not whitespace. Surrounding whitespace is removed.
             ///
             /// - Remark: Generated from `#/components/schemas/MePatch/name`.
@@ -736,11 +754,17 @@ extension Components {
             /// Creates a new `MePatch`.
             ///
             /// - Parameters:
+            ///   - deviceEnrollmentSkipped: true to skip device enrollment on the website's home page; false to offer it again.
             ///   - name: The display name: at least one character that is not whitespace. Surrounding whitespace is removed.
-            package init(name: Swift.String? = nil) {
+            package init(
+                deviceEnrollmentSkipped: Swift.Bool? = nil,
+                name: Swift.String? = nil
+            ) {
+                self.deviceEnrollmentSkipped = deviceEnrollmentSkipped
                 self.name = name
             }
             package enum CodingKeys: String, CodingKey {
+                case deviceEnrollmentSkipped
                 case name
             }
         }

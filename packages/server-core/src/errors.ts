@@ -140,6 +140,74 @@ export const serverErrors = {
         title: "The automation credential is not valid",
     },
     "automation.not-found": { status: 404, title: "No such automation credential" },
+
+    "device.not-found": { status: 404, title: "No such device" },
+    "device.invalid-identifier": { status: 422, title: "The device identifier is not valid" },
+    "device.label-required": { status: 422, title: "A device needs a label" },
+    "device.limit-reached": {
+        status: 409,
+        title: "The member already has as many devices as the server allows",
+    },
+    "device.taken": { status: 409, title: "The device is enrolled to another member" },
+    "device.unsupported": { status: 422, title: "Only iPhones, iPads and iPod touches enroll" },
+    "device.registration-not-failed": {
+        status: 409,
+        title: "The device's registration has not failed",
+    },
+
+    "enrollment.not-found": { status: 404, title: "No such enrollment" },
+    "enrollment.expired": { status: 410, title: "The enrollment has expired" },
+    "enrollment.used": { status: 409, title: "The enrollment was already completed" },
+    "enrollment.malformed": { status: 400, title: "The device's response is not valid" },
+
+    "artifact.not-current": { status: 409, title: "The build is not the app's current build" },
+
+    "provisioning.unconfigured": {
+        status: 409,
+        title: "The server has no App Store Connect credentials",
+    },
+    "provisioning.team-mismatch": {
+        status: 409,
+        title: "The App Store Connect key manages another team",
+    },
+    "provisioning.bundle-id-invalid": {
+        status: 422,
+        title: "The bundle identifier is not the app's or one of its extensions'",
+    },
+    "provisioning.bundle-id-unregistered": {
+        status: 422,
+        title: "The bundle identifier is not registered on the team",
+    },
+    "provisioning.certificate-unavailable": {
+        status: 422,
+        title: "No certificate the build may be signed with is left on the team",
+    },
+    "provisioning.apple-refused": { status: 422, title: "App Store Connect refused the request" },
+    "provisioning.apple-unavailable": {
+        status: 503,
+        title: "App Store Connect could not be reached",
+    },
+
+    "reprovision.mismatch": {
+        status: 422,
+        title: "The IPA is not the same build signed again",
+    },
+    "reprovision.compatibility-change": {
+        status: 422,
+        title: "The IPA changes entitlements that affect existing installations",
+    },
+    "reprovision.devices-inconsistent": {
+        status: 422,
+        title: "The app and its extensions are provisioned for different devices",
+    },
+
+    "webhook.not-found": { status: 404, title: "No such webhook endpoint" },
+    "webhook.invalid-url": { status: 422, title: "The webhook URL is not allowed" },
+    "webhook.invalid-events": { status: 422, title: "The webhook events are not valid" },
+    "webhook.limit-reached": {
+        status: 409,
+        title: "The server has as many endpoints as it allows",
+    },
 } as const satisfies Record<string, { status: number; title: string }>;
 
 export type ServerErrorCode = keyof typeof serverErrors;

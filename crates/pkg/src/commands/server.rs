@@ -64,6 +64,31 @@ pub fn step_line(step: ServerStep<'_>) -> String {
         }
         ServerStep::Artwork => "Uploading the app icon as its artwork".into(),
         ServerStep::Publish => "Publishing".into(),
+        ServerStep::Download { app, version, build } => {
+            format!("Downloading {app} {version} ({build}) to re-sign it")
+        }
+        ServerStep::Profiles => "Asking the server for fresh provisioning profiles".into(),
+        ServerStep::Sign { bundle } => format!("Signing {bundle}"),
+        ServerStep::Reprovision => "Replacing the build on the server".into(),
+        ServerStep::Watch { address, poll } => {
+            let mut lines = Vec::new();
+            if let Some(address) = address {
+                lines.push(format!("Listening for webhooks on {address}"));
+            }
+            if let Some(poll) = poll {
+                lines.push(format!("Checking the server every {}", interval(poll)));
+            }
+            lines.join("\n")
+        }
+    }
+}
+
+/// An interval as `--poll` takes it: `15m`, `1h`, `90s`.
+fn interval(duration: std::time::Duration) -> String {
+    match duration.as_secs() {
+        seconds if seconds % 3600 == 0 => format!("{}h", seconds / 3600),
+        seconds if seconds % 60 == 0 => format!("{}m", seconds / 60),
+        seconds => format!("{seconds}s"),
     }
 }
 

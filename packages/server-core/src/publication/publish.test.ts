@@ -13,7 +13,8 @@ import {
 } from "../../test/publishing";
 import { apps, artifacts } from "../db/catalog";
 import { notificationOutbox, pushSubscriptions } from "../db/delivery";
-import { buildFixtureIpa } from "../testing/fixtures/ipa";
+import { buildFixtureIpa, fixtureIpaEntries, fixtureProfile } from "../testing/fixtures/ipa";
+import { buildZip } from "../testing/fixtures/zip";
 import { putUploadPart } from "../uploads/parts";
 import { getUpload, createUpload } from "../uploads/uploads";
 import { publishUpload } from "./publish";
@@ -52,6 +53,51 @@ describe("publishUpload", () => {
         });
         const [app] = await context.persistence.db.select().from(apps);
         expect(app).toMatchObject({ description: "Boxes", currentArtifactId: receipt.artifact.id });
+    });
+
+    it("publishes a build whose profile lists no readable certificate, recording none", async () => {
+        const { context, publisher } = await server();
+        const entries = fixtureIpaEntries(boxie).map(entry =>
+            entry.name.endsWith("Boxie.app/embedded.mobileprovision")
+                ? {
+                      ...entry,
+                      data: fixtureProfile(boxie, { DeveloperCertificates: [new Uint8Array(16)] }),
+                  }
+                : entry,
+        );
+        const uploadId = await stageIpa(context, publisher, buildZip(entries));
+        const receipt = await publishUpload(context, publisher, uploadId, {
+            notes: "",
+            expectedCurrentArtifactId: null,
+            allowCompatibilityChanges: false,
+        });
+        expect(receipt.outcome).toBe("published");
+        const [artifact] = await context.persistence.db.select().from(artifacts);
+        expect(artifact?.signingCertificates).toBeNull();
+    });
+
+    it("keeps the extensions and signing certificates the IPA's profiles name with the artifact", async () => {
+        const { context, publisher } = await server();
+        const receipt = await publishFixture(context, publisher, {
+            devices: ["00008110-0001"],
+            extensions: [{ bundleId: "com.example.boxie.NotificationService" }],
+            certificateSerials: ["0A1B"],
+        });
+        const [artifact] = await context.persistence.db
+            .select()
+            .from(artifacts)
+            .where(eq(artifacts.id, receipt.artifact.id));
+        expect(artifact).toMatchObject({
+            extensions: [
+                {
+                    bundleId: "com.example.boxie.NotificationService",
+                    provisionedDevices: ["00008110-0001"],
+                    profileExpiresAt: boxie.profileExpiresAt?.toISOString(),
+                },
+            ],
+            signingCertificates: ["0A1B"],
+            reprovisionedAt: null,
+        });
     });
 
     it("queues one notification per subscription of an active member, in the same step", async () => {

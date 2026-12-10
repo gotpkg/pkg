@@ -1,5 +1,6 @@
 import type { ServerConfig } from "./config/config";
 import type {
+    AppleDeveloper,
     ArtifactStorage,
     AuthRevocation,
     Clock,
@@ -8,6 +9,7 @@ import type {
     Persistence,
     RandomSource,
     Sha256,
+    WebhookTransport,
 } from "./ports";
 
 /** Everything an operation may touch, supplied by the runtime harness. */
@@ -22,6 +24,9 @@ export interface ServerContext {
     /** Null when the server has no APNs configuration. */
     readonly notifications: NotificationDelivery | null;
     readonly authRevocation: AuthRevocation;
+    /** Null when the server has no App Store Connect key. */
+    readonly apple: AppleDeveloper | null;
+    readonly webhooks: WebhookTransport;
 }
 
 export type Role = "member" | "administrator";

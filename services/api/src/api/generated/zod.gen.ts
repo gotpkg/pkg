@@ -111,14 +111,16 @@ export const zMe = z.object({
     initials: z.string(),
     imageUrl: zUrl.nullable(),
     role: zRole,
-    createdAt: zTimestamp
+    createdAt: zTimestamp,
+    deviceEnrollmentSkipped: z.boolean().optional()
 });
 
 /**
  * A JSON Merge Patch: only the fields present change.
  */
 export const zMePatch = z.object({
-    name: z.string().min(1).max(100).regex(/\S/).optional()
+    name: z.string().min(1).max(100).regex(/\S/).optional(),
+    deviceEnrollmentSkipped: z.boolean().optional()
 });
 
 /**
@@ -162,113 +164,6 @@ export const zMemberRemovalReceipt = z.object({
 });
 
 /**
- * A group, named.
- */
-export const zGroupReference = z.object({
-    id: zId,
-    name: z.string(),
-    builtIn: z.boolean()
-});
-
-/**
- * An entry of the server's allow list.
- */
-export const zMember = z.object({
-    email: z.string(),
-    state: zMemberState,
-    role: zRole,
-    memberId: zId.nullable(),
-    name: z.string().nullable(),
-    imageUrl: zUrl.nullable(),
-    invitationExpiresAt: zTimestamp.nullable(),
-    addedAt: zTimestamp,
-    groups: z.array(zGroupReference)
-});
-
-export const zMemberPage = z.object({
-    items: z.array(zMember),
-    nextCursor: z.string().min(1).max(1024).nullable()
-});
-
-export const zMemberInvitationReceipt = z.object({
-    member: zMember,
-    outcome: z.string(),
-    emailSent: z.boolean(),
-    emailFailure: z.string().nullable(),
-    invitationUrl: z.string().nullable()
-});
-
-/**
- * A member group. Every server has the built-in group All members, ID all-members, whose members are always every invited or active address on the allow list; it cannot be renamed, deleted or edited. Administrators create custom groups of invited or active addresses. Each app names the groups that may download it.
- */
-export const zGroup = z.object({
-    id: zId,
-    name: z.string(),
-    description: z.string().nullable(),
-    builtIn: z.boolean(),
-    memberCount: z.int().gte(0),
-    appCount: z.int().gte(0)
-});
-
-/**
- * An app a group may download.
- */
-export const zGroupApp = z.object({
-    id: zId,
-    name: z.string(),
-    soleGroup: z.boolean()
-});
-
-/**
- * A group and the apps it may download.
- */
-export const zGroupDetails = z.object({
-    id: zId,
-    name: z.string(),
-    description: z.string().nullable(),
-    builtIn: z.boolean(),
-    memberCount: z.int().gte(0),
-    appCount: z.int().gte(0),
-    apps: z.array(zGroupApp)
-});
-
-export const zGroupPage = z.object({
-    items: z.array(zGroup),
-    nextCursor: z.string().min(1).max(1024).nullable()
-});
-
-/**
- * A new custom group.
- */
-export const zGroupCreate = z.object({
-    name: z.string().min(1).max(100).regex(/\S/),
-    description: z.string().max(500).nullish()
-});
-
-/**
- * A JSON Merge Patch of a custom group's name or description.
- */
-export const zGroupPatch = z.object({
-    name: z.string().min(1).max(100).regex(/\S/).optional(),
-    description: z.string().max(500).nullish()
-});
-
-/**
- * What deleting a custom group did.
- */
-export const zGroupDeletionReceipt = z.object({
-    group: zGroupReference,
-    apps: z.array(zGroupApp)
-});
-
-/**
- * The groups that may download an app, replacing the ones it has.
- */
-export const zAppGroupsPut = z.object({
-    groupIds: z.array(zId).max(100)
-});
-
-/**
  * The entitlements whose change between consecutive builds can affect an installed copy's data or behavior.
  */
 export const zCompatibility = z.object({
@@ -292,7 +187,7 @@ export const zCompatibilityChange = z.object({
 export const zArtifactState = z.string();
 
 /**
- * One immutable signed IPA: the only artifact for its app's version/build pair.
+ * One signed build: the only artifact for its app's version/build pair. Re-provisioning can replace its IPA in place with one signed for more devices, keeping its version, build, team, bundle identifier, signing mode and entitlements; its sha256, size, profileExpiresAt and provisionedDevices then change, and reprovisionedAt says when.
  */
 export const zArtifact = z.object({
     id: zId,
@@ -312,7 +207,8 @@ export const zArtifact = z.object({
     notes: z.string(),
     compatibility: zCompatibility,
     compatibilityChanges: z.array(zCompatibilityChange),
-    provisionedDevices: z.array(z.string()).nullable()
+    provisionedDevices: z.array(z.string()).nullable(),
+    reprovisionedAt: zTimestamp.nullish()
 });
 
 export const zArtifactPage = z.object({
@@ -334,31 +230,6 @@ export const zCallerAppState = z.object({
         lastSeenAt: zTimestamp
     }).nullable(),
     updateAvailable: z.boolean()
-});
-
-/**
- * An app, identified within the server by its signing team and bundle identifier.
- */
-export const zApp = z.object({
-    id: zId,
-    teamId: zTeamId,
-    bundleId: zBundleId,
-    name: z.string(),
-    description: z.string().nullable(),
-    artworkUrl: zUrl.nullable(),
-    current: zArtifact.nullable(),
-    newestRelease: z.object({
-        version: zVersion,
-        build: zVersion
-    }).nullable(),
-    groups: z.array(zGroupReference).nullable(),
-    caller: zCallerAppState,
-    updatedAt: zTimestamp
-});
-
-export const zAppPage = z.object({
-    items: z.array(zApp),
-    nextCursor: z.string().min(1).max(1024).nullable()
 });
 
 /**
@@ -695,28 +566,381 @@ export const zServerDiscovery = z.object({
     oauth: zOAuthDiscovery
 });
 
-export const zAppId = zId;
+/**
+ * The device's registration with the operator's Apple developer team. manual: the server has no App Store Connect credentials, so the operator registers it by hand. pending: the server is registering it or checking it with Apple. processing: Apple accepted it and is processing it, which can take 24 to 72 hours; no profile can include it yet. enabled: registered and enabled, so profiles can include it. failed: Apple refused it permanently; detail says why, and an administrator can retry once the cause is fixed. Handle values you do not know.
+ */
+export const zDeviceRegistrationState = z.string();
 
-export const zArtifactId = zId;
+export const zDeviceRegistration = z.object({
+    state: zDeviceRegistrationState,
+    detail: z.string().nullable(),
+    updatedAt: zTimestamp
+});
 
 /**
- * A random identifier the pkg app created for this installation of itself.
+ * The device relative to the current build of pkg. ready: the embedded profiles of pkg's current build list the device, so pkg installs on it. waiting-for-build: registered with Apple, but pkg's current build does not cover it yet. registering: being registered with Apple. processing: Apple is processing the device (24 to 72 hours). action-needed: the operator has to register the device, because the server has no App Store Connect credentials or Apple refused it. Handle values you do not know.
  */
-export const zClientInstallationId = z.string().min(1).max(128).regex(/^[A-Za-z0-9._-]+$/);
-
-export const zCredentialId = zId;
+export const zDevicePkgStatus = z.string();
 
 /**
- * The nextCursor of the previous page. Omit it for the first page.
+ * An app whose current build's embedded profiles do not list the device.
  */
-export const zCursor2 = zCursor;
+export const zMissingApp = z.object({
+    appId: zId,
+    name: z.string(),
+    bundleId: zBundleId,
+    artifactId: zId,
+    version: zVersion,
+    build: zVersion
+});
 
 /**
- * The group's ID; all-members for All members.
+ * A device enrolled to one member. Enrolling captures its identifier; registering it with Apple and including it in a build's provisioning profile are separate facts, reported by registration and pkgStatus.
  */
-export const zGroupId = zId;
+export const zDevice = z.object({
+    id: zId,
+    udid: z.string(),
+    label: z.string(),
+    name: z.string().nullable(),
+    model: z.string().nullable(),
+    osBuild: z.string().nullable(),
+    member: zMemberReference,
+    registration: zDeviceRegistration,
+    pkgStatus: zDevicePkgStatus,
+    missingApps: z.array(zMissingApp).nullable(),
+    enrolledAt: zTimestamp,
+    updatedAt: zTimestamp
+});
 
-export const zInstallationId = zId;
+export const zDevicePage = z.object({
+    items: z.array(zDevice),
+    nextCursor: z.string().min(1).max(1024).nullable()
+});
+
+export const zMyDevices = z.object({
+    items: z.array(zDevice),
+    limit: z.int().gte(1)
+});
+
+/**
+ * A JSON Merge Patch: only the fields present change.
+ */
+export const zDevicePatch = z.object({
+    label: z.string().min(1).max(100).regex(/\S/).optional()
+});
+
+/**
+ * A device an administrator records for an active member.
+ */
+export const zDeviceRecord = z.object({
+    email: zEmail,
+    udid: z.string().min(25).max(40),
+    label: z.string().min(1).max(100).regex(/\S/),
+    model: z.string().max(100).nullish()
+});
+
+export const zDeviceEnrollmentCreate = z.object({
+    returnTo: z.enum(['home', 'settings']).optional().default('home')
+});
+
+/**
+ * A short-lived, single-use enrollment bound to the signed-in member.
+ */
+export const zDeviceEnrollment = z.object({
+    id: zId,
+    profileUrl: zUrl,
+    expiresAt: zTimestamp
+});
+
+export const zProvisioningApp = z.object({
+    id: zId,
+    teamId: zTeamId,
+    bundleId: zBundleId,
+    name: z.string()
+});
+
+export const zProvisioningArtifact = z.object({
+    id: zId,
+    version: zVersion,
+    build: zVersion,
+    sha256: zSha256,
+    size: z.int().gte(1),
+    signingMode: z.string(),
+    profileExpiresAt: zTimestamp,
+    extensions: z.array(zBundleId).nullable()
+});
+
+export const zProvisioningDevice = z.object({
+    id: zId,
+    udid: z.string(),
+    label: z.string(),
+    member: zMemberReference
+});
+
+/**
+ * An app's current build and the enabled devices it does not cover yet.
+ */
+export const zAppProvisioning = z.object({
+    app: zProvisioningApp,
+    artifact: zProvisioningArtifact,
+    missingDevices: z.array(zProvisioningDevice)
+});
+
+export const zAppProvisioningList = z.object({
+    items: z.array(zAppProvisioning)
+});
+
+export const zProvisioningProfileRequest = z.object({
+    bundleIds: z.array(zBundleId).min(1).max(32)
+});
+
+export const zProvisioningProfile = z.object({
+    bundleId: zBundleId,
+    name: z.string(),
+    uuid: z.string(),
+    expiresAt: zTimestamp,
+    content: z.string()
+});
+
+/**
+ * Fresh pkg-managed profiles for re-signing one build.
+ */
+export const zProvisioningProfiles = z.object({
+    artifactId: zId,
+    signingMode: z.string(),
+    devices: z.array(z.string()),
+    profiles: z.array(zProvisioningProfile)
+});
+
+export const zReprovisionRequest = z.object({
+    artifactId: zId
+});
+
+/**
+ * What re-provisioning did. Repeating the request returns an equivalent receipt with outcome existing.
+ */
+export const zReprovisionReceipt = z.object({
+    app: zProvisioningApp,
+    artifact: z.object({
+        id: zId,
+        version: zVersion,
+        build: zVersion,
+        sha256: zSha256,
+        size: z.int().gte(1),
+        previousSha256: zSha256,
+        profileExpiresAt: zTimestamp,
+        reprovisionedAt: zTimestamp
+    }),
+    outcome: z.string(),
+    devices: z.object({
+        added: z.array(z.string()),
+        removed: z.array(z.string())
+    }),
+    membersEmailed: z.int().gte(0)
+});
+
+/**
+ * device.enrolled: a member enrolled a device, or an administrator recorded one. device.enabled: Apple enabled a device. reprovision.needed: an enabled device is missing from current builds of apps its member may download. Handle values you do not know.
+ */
+export const zWebhookEventType = z.string();
+
+/**
+ * Where the server sends signed webhook deliveries. The signing secret is shown only when it is created.
+ */
+export const zWebhookEndpoint = z.object({
+    id: zId,
+    url: zUrl,
+    events: z.array(zWebhookEventType),
+    description: z.string().nullable(),
+    enabled: z.boolean(),
+    secretPrefix: z.string(),
+    createdAt: zTimestamp,
+    updatedAt: zTimestamp
+});
+
+export const zWebhookEndpointPage = z.object({
+    items: z.array(zWebhookEndpoint),
+    nextCursor: z.string().min(1).max(1024).nullable()
+});
+
+export const zWebhookEndpointCreate = z.object({
+    url: z.string().max(2048),
+    events: z.array(zWebhookEventType).min(1),
+    description: z.string().max(200).nullish()
+});
+
+/**
+ * A JSON Merge Patch: only the fields present change.
+ */
+export const zWebhookEndpointPatch = z.object({
+    url: z.string().max(2048).optional(),
+    events: z.array(zWebhookEventType).min(1).optional(),
+    description: z.string().max(200).nullish(),
+    enabled: z.boolean().optional()
+});
+
+export const zWebhookEndpointIssued = z.object({
+    endpoint: zWebhookEndpoint,
+    secret: z.string()
+});
+
+/**
+ * The outcome of one test delivery, sent at once and never retried.
+ */
+export const zWebhookTestResult = z.object({
+    delivered: z.boolean(),
+    status: z.int().nullable(),
+    error: z.string().nullable()
+});
+
+export const zWebhookFailure = z.object({
+    id: zId,
+    webhookId: zId,
+    url: zUrl,
+    event: zWebhookEventType,
+    attempts: z.int(),
+    lastStatus: z.int().nullable(),
+    lastError: z.string().nullable(),
+    createdAt: zTimestamp,
+    updatedAt: zTimestamp
+});
+
+export const zWebhookFailurePage = z.object({
+    items: z.array(zWebhookFailure),
+    nextCursor: z.string().min(1).max(1024).nullable()
+});
+
+/**
+ * A group, named.
+ */
+export const zGroupReference = z.object({
+    id: zId,
+    name: z.string(),
+    builtIn: z.boolean()
+});
+
+/**
+ * An entry of the server's allow list.
+ */
+export const zMember = z.object({
+    email: z.string(),
+    state: zMemberState,
+    role: zRole,
+    memberId: zId.nullable(),
+    name: z.string().nullable(),
+    imageUrl: zUrl.nullable(),
+    invitationExpiresAt: zTimestamp.nullable(),
+    addedAt: zTimestamp,
+    groups: z.array(zGroupReference)
+});
+
+export const zMemberPage = z.object({
+    items: z.array(zMember),
+    nextCursor: z.string().min(1).max(1024).nullable()
+});
+
+export const zMemberInvitationReceipt = z.object({
+    member: zMember,
+    outcome: z.string(),
+    emailSent: z.boolean(),
+    emailFailure: z.string().nullable(),
+    invitationUrl: z.string().nullable()
+});
+
+/**
+ * An app, identified within the server by its signing team and bundle identifier.
+ */
+export const zApp = z.object({
+    id: zId,
+    teamId: zTeamId,
+    bundleId: zBundleId,
+    name: z.string(),
+    description: z.string().nullable(),
+    artworkUrl: zUrl.nullable(),
+    current: zArtifact.nullable(),
+    newestRelease: z.object({
+        version: zVersion,
+        build: zVersion
+    }).nullable(),
+    groups: z.array(zGroupReference).nullable(),
+    caller: zCallerAppState,
+    updatedAt: zTimestamp
+});
+
+export const zAppPage = z.object({
+    items: z.array(zApp),
+    nextCursor: z.string().min(1).max(1024).nullable()
+});
+
+/**
+ * A member group. Every server has the built-in group All members, ID all-members, whose members are always every invited or active address on the allow list; it cannot be renamed, deleted or edited. Administrators create custom groups of invited or active addresses. Each app names the groups that may download it.
+ */
+export const zGroup = z.object({
+    id: zId,
+    name: z.string(),
+    description: z.string().nullable(),
+    builtIn: z.boolean(),
+    memberCount: z.int().gte(0),
+    appCount: z.int().gte(0)
+});
+
+/**
+ * An app a group may download.
+ */
+export const zGroupApp = z.object({
+    id: zId,
+    name: z.string(),
+    soleGroup: z.boolean()
+});
+
+/**
+ * A group and the apps it may download.
+ */
+export const zGroupDetails = z.object({
+    id: zId,
+    name: z.string(),
+    description: z.string().nullable(),
+    builtIn: z.boolean(),
+    memberCount: z.int().gte(0),
+    appCount: z.int().gte(0),
+    apps: z.array(zGroupApp)
+});
+
+export const zGroupPage = z.object({
+    items: z.array(zGroup),
+    nextCursor: z.string().min(1).max(1024).nullable()
+});
+
+/**
+ * A new custom group.
+ */
+export const zGroupCreate = z.object({
+    name: z.string().min(1).max(100).regex(/\S/),
+    description: z.string().max(500).nullish()
+});
+
+/**
+ * A JSON Merge Patch of a custom group's name or description.
+ */
+export const zGroupPatch = z.object({
+    name: z.string().min(1).max(100).regex(/\S/).optional(),
+    description: z.string().max(500).nullish()
+});
+
+/**
+ * What deleting a custom group did.
+ */
+export const zGroupDeletionReceipt = z.object({
+    group: zGroupReference,
+    apps: z.array(zGroupApp)
+});
+
+/**
+ * The groups that may download an app, replacing the ones it has.
+ */
+export const zAppGroupsPut = z.object({
+    groupIds: z.array(zId).max(100)
+});
 
 /**
  * The most items the page holds, 1 to 100. Larger values are reduced to 100.
@@ -724,13 +948,42 @@ export const zInstallationId = zId;
 export const zLimit = z.int().gte(1).default(50);
 
 /**
+ * The nextCursor of the previous page. Omit it for the first page.
+ */
+export const zCursor2 = zCursor;
+
+export const zAppId = zId;
+
+export const zArtifactId = zId;
+
+export const zMemberId = zId;
+
+/**
  * The allow-listed address, percent-encoded. Matched case-insensitively after trimming.
  */
 export const zMemberEmail = zEmail;
 
-export const zMemberId = zId;
-
 export const zUploadId = zId;
+
+export const zInstallationId = zId;
+
+export const zCredentialId = zId;
+
+/**
+ * A random identifier the pkg app created for this installation of itself.
+ */
+export const zClientInstallationId = z.string().min(1).max(128).regex(/^[A-Za-z0-9._-]+$/);
+
+export const zDeviceId = zId;
+
+export const zEnrollmentId = zId;
+
+export const zWebhookId = zId;
+
+/**
+ * The group's ID; all-members for All members.
+ */
+export const zGroupId = zId;
 
 /**
  * The server is running.
@@ -809,86 +1062,6 @@ export const zPutMemberPath = z.object({
  */
 export const zPutMemberResponse = zMemberInvitationReceipt;
 
-export const zListGroupsQuery = z.object({
-    limit: z.int().gte(1).optional().default(50),
-    cursor: zCursor.optional()
-});
-
-/**
- * One page of groups.
- */
-export const zListGroupsResponse = zGroupPage;
-
-export const zCreateGroupBody = zGroupCreate;
-
-/**
- * The new group.
- */
-export const zCreateGroupResponse = zGroup;
-
-export const zDeleteGroupPath = z.object({
-    groupId: zId
-});
-
-/**
- * The deleted group and the apps it could download.
- */
-export const zDeleteGroupResponse = zGroupDeletionReceipt;
-
-export const zGetGroupPath = z.object({
-    groupId: zId
-});
-
-/**
- * The group.
- */
-export const zGetGroupResponse = zGroupDetails;
-
-export const zUpdateGroupBody = zGroupPatch;
-
-export const zUpdateGroupPath = z.object({
-    groupId: zId
-});
-
-/**
- * The changed group.
- */
-export const zUpdateGroupResponse = zGroup;
-
-export const zListGroupMembersPath = z.object({
-    groupId: zId
-});
-
-export const zListGroupMembersQuery = z.object({
-    limit: z.int().gte(1).optional().default(50),
-    cursor: zCursor.optional()
-});
-
-/**
- * One page of allow-list entries.
- */
-export const zListGroupMembersResponse = zMemberPage;
-
-export const zRemoveGroupMemberPath = z.object({
-    groupId: zId,
-    email: zEmail
-});
-
-/**
- * The address's entry, with its groups.
- */
-export const zRemoveGroupMemberResponse = zMember;
-
-export const zAddGroupMemberPath = z.object({
-    groupId: zId,
-    email: zEmail
-});
-
-/**
- * The address's entry, with its groups.
- */
-export const zAddGroupMemberResponse = zMember;
-
 export const zListAppsQuery = z.object({
     limit: z.int().gte(1).optional().default(50),
     cursor: zCursor.optional()
@@ -941,17 +1114,6 @@ export const zSetCurrentArtifactPath = z.object({
  * The app with its new current build.
  */
 export const zSetCurrentArtifactResponse = zApp;
-
-export const zSetAppGroupsBody = zAppGroupsPut;
-
-export const zSetAppGroupsPath = z.object({
-    appId: zId
-});
-
-/**
- * The app with its new groups.
- */
-export const zSetAppGroupsResponse = zApp;
 
 export const zListAppInstallationsPath = z.object({
     appId: zId
@@ -1166,3 +1328,272 @@ export const zReportLaunchBody = zLaunchReport;
  * Recorded as the latest report for this member and installation.
  */
 export const zReportLaunchResponse = z.void();
+
+/**
+ * The member's devices and how many they may enroll.
+ */
+export const zListMyDevicesResponse = zMyDevices;
+
+export const zRemoveMyDevicePath = z.object({
+    deviceId: zId
+});
+
+/**
+ * Removed; removing again answers 404.
+ */
+export const zRemoveMyDeviceResponse = z.void();
+
+export const zUpdateMyDeviceBody = zDevicePatch;
+
+export const zUpdateMyDevicePath = z.object({
+    deviceId: zId
+});
+
+/**
+ * The changed device.
+ */
+export const zUpdateMyDeviceResponse = zDevice;
+
+export const zCreateDeviceEnrollmentBody = zDeviceEnrollmentCreate;
+
+/**
+ * The enrollment.
+ */
+export const zCreateDeviceEnrollmentResponse = zDeviceEnrollment;
+
+export const zGetDeviceEnrollmentProfilePath = z.object({
+    enrollmentId: zId
+});
+
+/**
+ * The enrollment profile.
+ */
+export const zGetDeviceEnrollmentProfileResponse = z.string();
+
+export const zListDevicesQuery = z.object({
+    limit: z.int().gte(1).optional().default(50),
+    cursor: zCursor.optional(),
+    pending: z.boolean().optional().default(false)
+});
+
+/**
+ * One page of devices.
+ */
+export const zListDevicesResponse = zDevicePage;
+
+export const zRecordDeviceBody = zDeviceRecord;
+
+/**
+ * The recorded device.
+ */
+export const zRecordDeviceResponse = zDevice;
+
+export const zRetryDeviceRegistrationPath = z.object({
+    deviceId: zId
+});
+
+/**
+ * The device.
+ */
+export const zRetryDeviceRegistrationResponse = zDevice;
+
+/**
+ * The apps that need re-provisioning.
+ */
+export const zListPendingReprovisionsResponse = zAppProvisioningList;
+
+export const zGetAppProvisioningPath = z.object({
+    appId: zId
+});
+
+/**
+ * The app's provisioning.
+ */
+export const zGetAppProvisioningResponse = zAppProvisioning;
+
+export const zDownloadArtifactIpaPath = z.object({
+    artifactId: zId
+});
+
+/**
+ * The IPA.
+ */
+export const zDownloadArtifactIpaResponse = z.string();
+
+export const zCreateProvisioningProfilesBody = zProvisioningProfileRequest;
+
+export const zCreateProvisioningProfilesPath = z.object({
+    artifactId: zId
+});
+
+/**
+ * The profiles.
+ */
+export const zCreateProvisioningProfilesResponse = zProvisioningProfiles;
+
+export const zReprovisionArtifactBody = zReprovisionRequest;
+
+export const zReprovisionArtifactPath = z.object({
+    uploadId: zId
+});
+
+/**
+ * The receipt.
+ */
+export const zReprovisionArtifactResponse = zReprovisionReceipt;
+
+export const zListWebhookEndpointsQuery = z.object({
+    limit: z.int().gte(1).optional().default(50),
+    cursor: zCursor.optional()
+});
+
+/**
+ * One page of endpoints, oldest first, without secrets.
+ */
+export const zListWebhookEndpointsResponse = zWebhookEndpointPage;
+
+export const zCreateWebhookEndpointBody = zWebhookEndpointCreate;
+
+/**
+ * The endpoint and its secret.
+ */
+export const zCreateWebhookEndpointResponse = zWebhookEndpointIssued;
+
+export const zListWebhookFailuresQuery = z.object({
+    limit: z.int().gte(1).optional().default(50),
+    cursor: zCursor.optional()
+});
+
+/**
+ * One page of failures, newest first.
+ */
+export const zListWebhookFailuresResponse = zWebhookFailurePage;
+
+export const zDeleteWebhookEndpointPath = z.object({
+    webhookId: zId
+});
+
+/**
+ * Deleted.
+ */
+export const zDeleteWebhookEndpointResponse = z.void();
+
+export const zUpdateWebhookEndpointBody = zWebhookEndpointPatch;
+
+export const zUpdateWebhookEndpointPath = z.object({
+    webhookId: zId
+});
+
+/**
+ * The changed endpoint.
+ */
+export const zUpdateWebhookEndpointResponse = zWebhookEndpoint;
+
+export const zRotateWebhookSecretPath = z.object({
+    webhookId: zId
+});
+
+/**
+ * The endpoint and its new secret, shown only now.
+ */
+export const zRotateWebhookSecretResponse = zWebhookEndpointIssued;
+
+export const zTestWebhookEndpointPath = z.object({
+    webhookId: zId
+});
+
+/**
+ * What the endpoint answered.
+ */
+export const zTestWebhookEndpointResponse = zWebhookTestResult;
+
+export const zListGroupsQuery = z.object({
+    limit: z.int().gte(1).optional().default(50),
+    cursor: zCursor.optional()
+});
+
+/**
+ * One page of groups.
+ */
+export const zListGroupsResponse = zGroupPage;
+
+export const zCreateGroupBody = zGroupCreate;
+
+/**
+ * The new group.
+ */
+export const zCreateGroupResponse = zGroup;
+
+export const zDeleteGroupPath = z.object({
+    groupId: zId
+});
+
+/**
+ * The deleted group and the apps it could download.
+ */
+export const zDeleteGroupResponse = zGroupDeletionReceipt;
+
+export const zGetGroupPath = z.object({
+    groupId: zId
+});
+
+/**
+ * The group.
+ */
+export const zGetGroupResponse = zGroupDetails;
+
+export const zUpdateGroupBody = zGroupPatch;
+
+export const zUpdateGroupPath = z.object({
+    groupId: zId
+});
+
+/**
+ * The changed group.
+ */
+export const zUpdateGroupResponse = zGroup;
+
+export const zListGroupMembersPath = z.object({
+    groupId: zId
+});
+
+export const zListGroupMembersQuery = z.object({
+    limit: z.int().gte(1).optional().default(50),
+    cursor: zCursor.optional()
+});
+
+/**
+ * One page of allow-list entries.
+ */
+export const zListGroupMembersResponse = zMemberPage;
+
+export const zRemoveGroupMemberPath = z.object({
+    groupId: zId,
+    email: zEmail
+});
+
+/**
+ * The address's entry, with its groups.
+ */
+export const zRemoveGroupMemberResponse = zMember;
+
+export const zAddGroupMemberPath = z.object({
+    groupId: zId,
+    email: zEmail
+});
+
+/**
+ * The address's entry, with its groups.
+ */
+export const zAddGroupMemberResponse = zMember;
+
+export const zSetAppGroupsBody = zAppGroupsPut;
+
+export const zSetAppGroupsPath = z.object({
+    appId: zId
+});
+
+/**
+ * The app with its new groups.
+ */
+export const zSetAppGroupsResponse = zApp;

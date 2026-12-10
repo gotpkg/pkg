@@ -30,37 +30,65 @@ const privateHeaders = {
 /**
  * Answers a `/dl/<token>/…` request. The capability is checked on every request, HEAD and
  * conditional ones included: the grant must be unexpired, its member active and still allowed to
- * access the app, and the artifact neither withdrawn nor expired. Bytes stream from storage;
- * nothing is buffered.
+ * access the app, and the artifact neither withdrawn nor expired. The IPA is the one the grant was
+ * issued for, so a download in progress never switches to a re-provisioned IPA. Bytes stream from
+ * storage; nothing is buffered.
  */
 export async function serveDownload(
     context: ServerContext,
     request: DownloadRequest,
 ): Promise<Response> {
-    const { artifact, app } = await authorizeDownload(context, request.token);
-    if (request.file === "manifest") {
-        const { ipaUrl } = downloadUrls(context.config.public.origin, request.token);
-        const body = installationManifest({
-            ipaUrl,
-            bundleId: app.bundleId,
-            version: artifact.version,
-            title: artifact.name,
-        });
-        const bytes = new TextEncoder().encode(body);
-        const headers = {
-            ...privateHeaders,
-            "Content-Type": "application/xml; charset=utf-8",
-            "Content-Length": String(bytes.length),
-        };
-        return new Response(request.method === "HEAD" ? null : bytes, { status: 200, headers });
-    }
-    const etag = `"${artifact.sha256}"`;
+    const { grant, artifact, app } = await authorizeDownload(context, request.token);
+    if (request.file === "ipa") return serveIpa(context, request, pinnedIpa(grant, artifact));
+    const { ipaUrl } = downloadUrls(context.config.public.origin, request.token);
+    const body = installationManifest({
+        ipaUrl,
+        bundleId: app.bundleId,
+        version: artifact.version,
+        title: artifact.name,
+    });
+    const bytes = new TextEncoder().encode(body);
+    const headers = {
+        ...privateHeaders,
+        "Content-Type": "application/xml; charset=utf-8",
+        "Content-Length": String(bytes.length),
+    };
+    return new Response(request.method === "HEAD" ? null : bytes, { status: 200, headers });
+}
+
+interface StoredIpa {
+    readonly storageKey: string;
+    readonly sha256: string;
+    readonly size: number;
+}
+
+/** The IPA a grant pinned; grants issued before grants pinned one serve the artifact's. */
+function pinnedIpa(
+    grant: {
+        readonly storageKey: string | null;
+        readonly sha256: string | null;
+        readonly size: number | null;
+    },
+    artifact: StoredIpa,
+): StoredIpa {
+    const { storageKey, sha256, size } = grant;
+    return storageKey !== null && sha256 !== null && size !== null
+        ? { storageKey, sha256, size }
+        : artifact;
+}
+
+async function serveIpa(
+    context: ServerContext,
+    request: DownloadRequest,
+    ipa: StoredIpa,
+): Promise<Response> {
+    const etag = `"${ipa.sha256}"`;
     const common = { ...privateHeaders, ETag: etag, "Accept-Ranges": "bytes" };
     if (request.ifNoneMatch !== null && matchesEtag(request.ifNoneMatch, etag)) {
         return new Response(null, { status: 304, headers: common });
     }
     const honorsRange = request.ifRange === null || request.ifRange.trim() === etag;
-    const selection = parseRange(honorsRange ? request.range : null, artifact.size);
+    const selection = parseRange(honorsRange ? request.range : null, ipa.size);
     const range =
         selection.kind === "partial"
             ? { offset: selection.start, length: selection.end - selection.start + 1 }
@@ -68,15 +96,15 @@ export async function serveDownload(
     const headers: Record<string, string> = {
         ...common,
         "Content-Type": "application/octet-stream",
-        "Content-Length": String(range ? range.length : artifact.size),
+        "Content-Length": String(range ? range.length : ipa.size),
         ...(selection.kind === "partial"
-            ? { "Content-Range": `bytes ${selection.start}-${selection.end}/${artifact.size}` }
+            ? { "Content-Range": `bytes ${selection.start}-${selection.end}/${ipa.size}` }
             : {}),
     };
     const status = range ? 206 : 200;
     if (request.method === "HEAD") return new Response(null, { status, headers });
-    const body = await context.storage.get(artifact.storageKey, range ?? undefined);
-    if (!body) throw new Error(`The artifact ${artifact.id} is missing from storage.`);
+    const body = await context.storage.get(ipa.storageKey, range ?? undefined);
+    if (!body) throw new Error(`The IPA ${ipa.storageKey} is missing from storage.`);
     return new Response(body, { status, headers });
 }
 

@@ -55,6 +55,7 @@ it("streams a multi-part IPA to the installer without buffering it", async () =>
         limits: CONTRACT_LIMITS,
         now: new Date(),
         updateRateLimit: { windowMs: 60_000, max: 1000 },
+        appleConfigured: false,
     });
     const server = new TestServer(harness);
     const admin = await server.bootstrapAdministrator();

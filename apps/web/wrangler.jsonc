@@ -45,7 +45,8 @@
     // Invitations and sign-in links, through Cloudflare Email Service. Deployments allow only the
     // address in PKG_SERVER_EMAIL_FROM; local runs keep what they send on this machine.
     "send_email": [{ "name": "EMAIL" }],
-    // Drains the notification outbox and runs the server's maintenance.
+    // Drains the notification outbox, registers devices with Apple, delivers webhooks and runs the
+    // server's maintenance.
     "triggers": { "crons": ["* * * * *"] },
     // The APNs sender: apps/server's Dockerfile, whose final stage the build argument selects. The
     // ApnsSender Durable Object starts it (`durable_object` scheduling), with its instance size,

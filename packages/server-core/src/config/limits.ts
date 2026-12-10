@@ -39,6 +39,24 @@ export interface ServerLimits {
     readonly notificationMaxAttempts: number;
     readonly notificationRetryBaseMs: number;
     readonly notificationRetryMaxMs: number;
+    /** How long a device enrollment can be completed, and the largest device response read. */
+    readonly deviceEnrollmentLifetimeMs: number;
+    readonly deviceResponseMaxBytes: number;
+    /** Devices one registration run handles, how long it holds them, and its retry schedule. */
+    readonly registrationBatchSize: number;
+    readonly registrationLeaseMs: number;
+    readonly registrationRetryBaseMs: number;
+    readonly registrationRetryMaxMs: number;
+    /** How often a device Apple is processing is checked again. */
+    readonly registrationProcessingPollMs: number;
+    /** Webhook deliveries per run, how long a run holds them, retries, and each POST's timeout. */
+    readonly webhookBatchSize: number;
+    readonly webhookLeaseMs: number;
+    readonly webhookMaxAttempts: number;
+    readonly webhookRetryBaseMs: number;
+    readonly webhookRetryMaxMs: number;
+    readonly webhookTimeoutMs: number;
+    readonly webhookEndpointLimit: number;
 }
 
 export const defaultLimits: ServerLimits = {
@@ -67,4 +85,18 @@ export const defaultLimits: ServerLimits = {
     notificationMaxAttempts: 10,
     notificationRetryBaseMs: 30 * 1000,
     notificationRetryMaxMs: hour,
+    deviceEnrollmentLifetimeMs: 15 * minute,
+    deviceResponseMaxBytes: 64 * KiB,
+    registrationBatchSize: 20,
+    registrationLeaseMs: 5 * minute,
+    registrationRetryBaseMs: 30 * 1000,
+    registrationRetryMaxMs: hour,
+    registrationProcessingPollMs: 30 * minute,
+    webhookBatchSize: 50,
+    webhookLeaseMs: 5 * minute,
+    webhookMaxAttempts: 10,
+    webhookRetryBaseMs: 30 * 1000,
+    webhookRetryMaxMs: hour,
+    webhookTimeoutMs: 10 * 1000,
+    webhookEndpointLimit: 20,
 };

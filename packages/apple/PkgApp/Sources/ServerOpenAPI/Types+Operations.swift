@@ -2141,7 +2141,7 @@ package enum Operations {
             }
         }
     }
-    /// Change the signed-in member's name.
+    /// Change the signed-in member's name or device-enrollment choice.
     ///
     /// Problem codes: member.name-required (422).
     ///

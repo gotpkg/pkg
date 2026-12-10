@@ -1,0 +1,227 @@
+---
+import {
+    createDeviceEnrollment,
+    listMyDevices,
+    removeMyDevice,
+    updateMyDevice,
+} from "../../api/generated";
+import ConfirmDialog from "../../components/ConfirmDialog.astro";
+import EnrollmentRequest from "../../components/EnrollmentRequest.astro";
+import Field from "../../components/Field.astro";
+import LocalTime from "../../components/LocalTime.astro";
+import Notice from "../../components/Notice.astro";
+import SettingsHeading from "../../components/SettingsHeading.astro";
+import TouchScreenOnly from "../../components/TouchScreenOnly.astro";
+import Settings from "../../layouts/Settings.astro";
+import { deviceStatus, enrollmentOutcome } from "../../lib/devices";
+import {
+    iosDeviceKind,
+    iosMajorVersion,
+    PKG_MINIMUM_IOS,
+    presentsAsMac,
+} from "../../lib/ios-version";
+import { hasProblemCode, isMalformedAt, problemMessage } from "../../lib/problems";
+import { requestedEnrollment } from "../../lib/requested-enrollment";
+import { setFlash, takeFlash } from "../../server/flash";
+import { afterChange, doneMessage, textField } from "../../server/forms";
+
+const PAGE = "/settings/devices";
+const { client } = Astro.locals.api;
+const { server } = Astro.locals.page;
+
+const userAgent = Astro.request.headers.get("user-agent") ?? "";
+const iosVersion = iosMajorVersion(userAgent);
+const tooOld = iosVersion !== undefined && iosVersion < PKG_MINIMUM_IOS;
+const kind = iosDeviceKind(userAgent);
+// Safari on an iPad presents itself as a Mac; the browser tells the two apart by touch screen.
+const enrollKind = kind ?? (presentsAsMac(userAgent) ? "iPad" : undefined);
+const openOnDevice = "To enroll an iPhone or iPad, open this page in Safari on it.";
+
+let error: string | null = null;
+if (Astro.request.method === "POST") {
+    const form = await Astro.request.formData();
+    const intent = textField(form, "intent");
+    const deviceId = textField(form, "device");
+    if (intent === "enroll") {
+        const { data, error: failure } = await createDeviceEnrollment({
+            client,
+            body: { returnTo: "settings" },
+        });
+        if (data !== undefined) {
+            const { profileUrl, expiresAt } = data;
+            setFlash(Astro.cookies, Astro.url, PAGE, "enrollment", { profileUrl, expiresAt });
+            return Astro.redirect(PAGE, 303);
+        }
+        error = problemMessage(failure);
+    } else if (intent === "rename") {
+        const { error: failure } = await updateMyDevice({
+            client,
+            path: { deviceId },
+            body: { label: textField(form, "label").trim() },
+        });
+        if (failure === undefined) {
+            return afterChange(PAGE, "renamed");
+        }
+        error =
+            hasProblemCode(failure, "device.label-required") || isMalformedAt(failure, "label")
+                ? "Enter a name for the device, up to 100 characters."
+                : problemMessage(failure);
+    } else if (intent === "remove") {
+        const { error: failure } = await removeMyDevice({ client, path: { deviceId } });
+        if (failure === undefined) {
+            return afterChange(PAGE, "removed");
+        }
+        error = problemMessage(failure);
+    }
+}
+
+const { data: devices } = await listMyDevices({ client, throwOnError: true });
+const atLimit = devices.items.length >= devices.limit;
+const limit = devices.limit === 1 ? "1 device" : `${devices.limit} devices`;
+// The enrollment just started reaches the page after a redirect, so reloading it starts no other.
+const enrollment =
+    Astro.request.method === "GET"
+        ? requestedEnrollment(takeFlash(Astro.cookies, PAGE, "enrollment"), server.origin)
+        : null;
+const outcome = enrollmentOutcome(Astro.url.searchParams.get("enrollment"), "devices");
+const done = doneMessage(Astro.url, {
+    renamed: "The device was renamed.",
+    removed: "The device was removed.",
+});
+---
+
+<Settings title="Devices">
+    <SettingsHeading title="Devices">
+        A build installs only on the devices its provisioning profile lists. Enrolling a device
+        tells this server’s operator about it, so the builds they publish can include it.
+    </SettingsHeading>
+    {outcome === null ? null : <Notice tone={outcome.tone}>{outcome.message}</Notice>}
+    {done === null ? null : <Notice tone="success">{done}</Notice>}
+    {error === null ? null : <Notice tone="danger">{error}</Notice>}
+
+    <section aria-labelledby="your-devices" class="settings-section">
+        <h2 class="section-title" id="your-devices">Your devices</h2>
+        <ul aria-labelledby="your-devices" class="box m-0 list-none p-0">
+            {devices.items.length === 0 ? (
+                <li class="box-empty">No enrolled devices.</li>
+            ) : (
+                devices.items.map(device => {
+                    const status = deviceStatus(device.pkgStatus);
+                    const rename = `rename-${device.id}`;
+                    return <li class="box-row">
+                        <div class="mr-auto flex min-w-0 flex-col gap-0.5">
+                            <span class="flex flex-wrap items-center gap-2 font-semibold">
+                                {device.label}
+                                <span
+                                    class:list={[
+                                        "badge",
+                                        device.pkgStatus === "ready" && "badge-brand",
+                                    ]}
+                                >
+                                    {status.label}
+                                </span>
+                            </span>
+                            <span class="muted small">
+                                {device.model ?? "Model unknown"}. Enrolled{" "}
+                                <LocalTime value={device.enrolledAt} />.
+                            </span>
+                            <span class="small">{status.description}</span>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button
+                                class="button button-secondary"
+                                command="show-modal"
+                                commandfor={rename}
+                                type="button"
+                            >
+                                Rename
+                            </button>
+                            <dialog aria-labelledby={`${rename}-title`} class="confirm" id={rename}>
+                                <form class="flex flex-col gap-4" method="post">
+                                    <h2 class="section-title" id={`${rename}-title`}>
+                                        Rename {device.label}
+                                    </h2>
+                                    <input name="intent" type="hidden" value="rename" />
+                                    <input name="device" type="hidden" value={device.id} />
+                                    <Field
+                                        autocomplete="off"
+                                        id={`${rename}-label`}
+                                        label="Name"
+                                        maxlength={100}
+                                        name="label"
+                                        required
+                                        value={device.label}
+                                    />
+                                    <div class="flex flex-wrap justify-end gap-3">
+                                        <button
+                                            class="button button-secondary"
+                                            command="close"
+                                            commandfor={rename}
+                                            type="button"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button class="button button-primary" type="submit">
+                                            Save
+                                        </button>
+                                    </div>
+                                </form>
+                            </dialog>
+                            <ConfirmDialog
+                                confirm="Remove"
+                                fields={{ intent: "remove", device: device.id }}
+                                id={`remove-${device.id}`}
+                                title={`Remove ${device.label}?`}
+                                trigger="Remove"
+                            >
+                                <p>
+                                    It stays registered with the operator’s Apple developer account,
+                                    and keeps installing builds that already include it until their
+                                    profiles expire.
+                                </p>
+                                <p>
+                                    Builds the server prepares from now on leave it out. To use it
+                                    with pkg again, enroll it again.
+                                </p>
+                            </ConfirmDialog>
+                        </div>
+                    </li>;
+                })
+            )}
+        </ul>
+    </section>
+
+    <section aria-labelledby="enroll-device" class="settings-section">
+        <h2 class="section-title" id="enroll-device">Enroll a device</h2>
+        <div class="box box-body flex flex-col gap-4">
+            <p class="muted">
+                Enroll a replacement iPhone or an iPad here. Each member can enroll up to {limit} on
+                this server.
+            </p>
+            {atLimit ? (
+                <p>You have as many devices as this server allows. Remove one to enroll another.</p>
+            ) : tooOld ? (
+                <p>
+                    This device runs iOS {iosVersion}, and pkg needs iOS {PKG_MINIMUM_IOS} or later,
+                    so enrolling it wouldn’t help.
+                </p>
+            ) : enrollKind === undefined ? (
+                <p>{openOnDevice}</p>
+            ) : (
+                <TouchScreenOnly active={kind === undefined}>
+                    {enrollment !== null ? (
+                        <EnrollmentRequest kind={enrollKind} requested={enrollment} />
+                    ) : (
+                        <form method="post">
+                            <input name="intent" type="hidden" value="enroll" />
+                            <button class="button button-primary" type="submit">
+                                Enroll this {enrollKind}
+                            </button>
+                        </form>
+                    )}
+                    <p slot="fallback">{openOnDevice}</p>
+                </TouchScreenOnly>
+            )}
+        </div>
+    </section>
+</Settings>

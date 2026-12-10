@@ -31,9 +31,12 @@ describe("parseServerConfig", () => {
             storage: "r2",
             protocolVersions: [1],
             updateProtocolVersions: [1],
+            deviceLimit: 5,
         });
         expect(config.private.adminEmail).toBe("admin@example.com");
         expect(config.private.apns).toBeNull();
+        expect(config.private.appStoreConnect).toBeNull();
+        expect(config.private.profileSigning).toBeNull();
         expect(config.private.s3).toBeNull();
         expect(config.node).toBeNull();
         expect(config.limits).toEqual(defaultLimits);
@@ -160,6 +163,76 @@ describe("parseServerConfig", () => {
                 ),
             ),
         ).toEqual(["PKG_SERVER_APNS_TEAM_ID"]);
+    });
+
+    it("reads an App Store Connect key whose three settings come together", () => {
+        const key = {
+            PKG_SERVER_APP_STORE_CONNECT_ISSUER_ID: "57246542-96fe-1a63-e053-0824d011072a",
+            PKG_SERVER_APP_STORE_CONNECT_KEY_ID: "2X9R4HXF34",
+            PKG_SERVER_APP_STORE_CONNECT_PRIVATE_KEY:
+                "-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----",
+        };
+        expect(
+            parseServerConfig({ ...workers, ...key }, "workers").private.appStoreConnect,
+        ).toEqual({
+            issuerId: "57246542-96fe-1a63-e053-0824d011072a",
+            keyId: "2X9R4HXF34",
+            privateKey: "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----",
+        });
+        expect(
+            issuesOf(() =>
+                parseServerConfig(
+                    { ...workers, ...key, PKG_SERVER_APP_STORE_CONNECT_KEY_ID: "" },
+                    "workers",
+                ),
+            ),
+        ).toEqual(["PKG_SERVER_APP_STORE_CONNECT_KEY_ID"]);
+        expect(
+            issuesOf(() =>
+                parseServerConfig(
+                    { ...workers, ...key, PKG_SERVER_APP_STORE_CONNECT_PRIVATE_KEY: "not a key" },
+                    "workers",
+                ),
+            ),
+        ).toEqual(["PKG_SERVER_APP_STORE_CONNECT_PRIVATE_KEY"]);
+    });
+
+    it("reads a profile-signing certificate and key only together", () => {
+        const signing = {
+            PKG_SERVER_PROFILE_SIGNING_CERTIFICATE:
+                "-----BEGIN CERTIFICATE-----\\nabc\\n-----END CERTIFICATE-----",
+            PKG_SERVER_PROFILE_SIGNING_KEY:
+                "-----BEGIN PRIVATE KEY-----\\ndef\\n-----END PRIVATE KEY-----",
+        };
+        expect(parseServerConfig({ ...node, ...signing }, "node").private.profileSigning).toEqual({
+            certificateChain: "-----BEGIN CERTIFICATE-----\nabc\n-----END CERTIFICATE-----",
+            privateKey: "-----BEGIN PRIVATE KEY-----\ndef\n-----END PRIVATE KEY-----",
+        });
+        expect(
+            issuesOf(() =>
+                parseServerConfig(
+                    {
+                        ...node,
+                        PKG_SERVER_PROFILE_SIGNING_KEY: signing.PKG_SERVER_PROFILE_SIGNING_KEY,
+                    },
+                    "node",
+                ),
+            ),
+        ).toEqual(["PKG_SERVER_PROFILE_SIGNING_CERTIFICATE"]);
+    });
+
+    it("takes a device limit from 1 to 100", () => {
+        expect(
+            parseServerConfig({ ...workers, PKG_SERVER_DEVICE_LIMIT: "12" }, "workers").public
+                .deviceLimit,
+        ).toBe(12);
+        for (const limit of ["0", "101", "2.5", "five"]) {
+            expect(
+                issuesOf(() =>
+                    parseServerConfig({ ...workers, PKG_SERVER_DEVICE_LIMIT: limit }, "workers"),
+                ),
+            ).toEqual(["PKG_SERVER_DEVICE_LIMIT"]);
+        }
     });
 
     it("accepts only R2 on Workers and filesystem or S3 on Node", () => {

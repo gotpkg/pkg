@@ -132,6 +132,7 @@ async function publishInspected(
         : await appGroupIds(context, inspection, input.groupIds ?? [ALL_MEMBERS.id]);
     return publishNew(context, publisher, upload, inspection, input, {
         app: app ?? null,
+        replaced: baseline,
         groupIds,
         assessment,
         version,

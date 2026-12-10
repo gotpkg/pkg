@@ -202,11 +202,15 @@ fn every_alias_names_its_command() {
 #[test]
 fn every_example_runs_and_its_output_matches_its_schema() {
     // A command that becomes another program is exercised in tests/cli/shims.rs: its output is
-    // that program's, not a result matching a schema. Server examples run against the seeded
-    // fixture's fake server in place of the address they name.
-    for command in
-        registry::all().into_iter().filter(|command| !matches!(command.effect, Effect::Runs(_)))
-    {
+    // that program's, not a result matching a schema. Re-signing needs macOS, so elsewhere its
+    // examples are left to the refusal tests/cli/server_resign.rs makes. Server examples run
+    // against the seeded fixture's fake server in place of the address they name.
+    let runs_here = |command: &CommandSpec| {
+        !matches!(command.effect, Effect::Runs(_))
+            && (cfg!(target_os = "macos")
+                || !command.requires.contains(&registry::Requirement::Signing))
+    };
+    for command in registry::all().into_iter().filter(|command| runs_here(command)) {
         for example in command.examples {
             let shown = registry::example_command_line(example);
             let run = |output: &[&str]| {

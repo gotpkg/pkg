@@ -27,6 +27,8 @@ mod remove;
 #[cfg(unix)]
 mod server_catalog;
 #[cfg(unix)]
+mod server_devices;
+#[cfg(unix)]
 mod server_fixture;
 #[cfg(unix)]
 mod server_groups;
@@ -38,6 +40,10 @@ mod server_members;
 mod server_publish;
 #[cfg(unix)]
 mod server_publish_ipa;
+#[cfg(unix)]
+mod server_resign;
+#[cfg(target_os = "macos")]
+mod server_resign_watch;
 #[cfg(unix)]
 mod setup;
 #[cfg(unix)]

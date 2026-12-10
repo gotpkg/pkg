@@ -170,3 +170,96 @@ export interface NotificationDelivery {
      */
     send(deliveries: readonly PushDelivery[]): Promise<readonly PushDeliveryResult[]>;
 }
+
+export type AppleDeviceStatus = "ENABLED" | "DISABLED" | "PROCESSING";
+
+/** A device registered on the operator's Apple team, as App Store Connect reports it. */
+export interface AppleDevice {
+    /** App Store Connect's resource ID. */
+    readonly id: string;
+    readonly udid: string;
+    readonly name: string;
+    /** Apple may report statuses this server does not know; they count as not enabled. */
+    readonly status: AppleDeviceStatus | (string & {});
+}
+
+export interface AppleCertificate {
+    readonly id: string;
+    /** Uppercase hexadecimal, as in the certificate. */
+    readonly serialNumber: string;
+    readonly certificateType: string;
+    readonly expirationDate: Date;
+}
+
+export type AppleProfileType = "IOS_APP_DEVELOPMENT" | "IOS_APP_ADHOC";
+
+export interface AppleProfile {
+    readonly id: string;
+    readonly name: string;
+    readonly uuid: string;
+    readonly expirationDate: Date;
+    /** The signed .mobileprovision, base64. */
+    readonly content: string;
+}
+
+/**
+ * Why App Store Connect did not do what was asked. `transient` failures (network errors,
+ * timeouts, 429 and 5xx answers) may succeed later; `permanent` ones need the operator.
+ * `detail` is Apple's explanation, safe to show administrators; it never holds the key or token.
+ */
+export class AppleDeveloperError extends Error {
+    readonly kind: "transient" | "permanent";
+    readonly status: number | null;
+
+    constructor(kind: "transient" | "permanent", detail: string, status: number | null = null) {
+        super(detail);
+        this.name = "AppleDeveloperError";
+        this.kind = kind;
+        this.status = status;
+    }
+}
+
+/**
+ * The operator's Apple developer team through App Store Connect's API: devices and provisioning
+ * profiles only. It cannot sign code. Every method rejects with {@link AppleDeveloperError}.
+ */
+export interface AppleDeveloper {
+    /** The team's device with this UDID, compared without regard to case, or null. */
+    findDevice(udid: string): Promise<AppleDevice | null>;
+    registerDevice(device: { readonly udid: string; readonly name: string }): Promise<AppleDevice>;
+    readDevice(id: string): Promise<AppleDevice>;
+    enableDevice(id: string): Promise<AppleDevice>;
+    /** Every enabled iOS device of the team. */
+    listEnabledDevices(): Promise<readonly AppleDevice[]>;
+    /** The explicit App ID with exactly this identifier, or null. */
+    findBundleId(identifier: string): Promise<{ readonly id: string } | null>;
+    listCertificates(): Promise<readonly AppleCertificate[]>;
+    /** The team's profiles with exactly this name. */
+    listProfiles(name: string): Promise<readonly { readonly id: string; readonly name: string }[]>;
+    deleteProfile(id: string): Promise<void>;
+    createProfile(profile: {
+        readonly name: string;
+        readonly profileType: AppleProfileType;
+        readonly bundleIdId: string;
+        readonly certificateIds: readonly string[];
+        readonly deviceIds: readonly string[];
+    }): Promise<AppleProfile>;
+}
+
+export interface WebhookRequest {
+    readonly url: string;
+    readonly headers: Readonly<Record<string, string>>;
+    readonly body: string;
+    readonly timeoutMs: number;
+}
+
+/** What one webhook POST got: the endpoint's status, or why no answer arrived. */
+export type WebhookResponse =
+    | { readonly status: number }
+    | { readonly status: null; readonly error: string };
+
+/** Sends signed webhook deliveries to operator endpoints: `fetch` on both runtimes. */
+export interface WebhookTransport {
+    /** POSTs once, never follows redirects, and never rejects. */
+    post(request: WebhookRequest): Promise<WebhookResponse>;
+}

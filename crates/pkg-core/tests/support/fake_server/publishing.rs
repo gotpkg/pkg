@@ -13,7 +13,8 @@ use super::catalog::{compare, newest};
 use super::http::{Request, Response};
 use super::oauth::Caller;
 use super::{
-    Artifact, PART_IN_PROGRESS_RETRY_AFTER, PART_SIZE, PUBLISHED_AT, State, Upload, no_entitlements,
+    Artifact, DEVICE, PART_IN_PROGRESS_RETRY_AFTER, PART_SIZE, PUBLISHED_AT, State, Upload,
+    no_entitlements,
 };
 
 const MAX_SIZE: u64 = 4 << 30;
@@ -337,6 +338,9 @@ impl State {
             notes,
             compatibility,
             changes: Value::Array(changes),
+            provisioned: vec![DEVICE.into()],
+            extensions: Vec::new(),
+            ipa: Some(bytes),
         };
         let recipients = self.subscribers;
         if recipients > 0 {
@@ -397,7 +401,7 @@ fn numbers(release: &Value) -> (&str, &str) {
     (release["version"].as_str().unwrap_or_default(), release["build"].as_str().unwrap_or_default())
 }
 
-fn in_scope(caller: &Caller, app: Option<&str>) -> bool {
+pub(super) fn in_scope(caller: &Caller, app: Option<&str>) -> bool {
     match caller {
         Caller::Automation(Some(apps)) => app.is_some_and(|app| apps.iter().any(|id| id == app)),
         _ => true,
@@ -408,7 +412,7 @@ fn problem(code: &str, detail: &str) -> Value {
     json!({ "code": code, "detail": detail })
 }
 
-fn part_count(size: u64) -> u64 {
+pub(super) fn part_count(size: u64) -> u64 {
     size.div_ceil(PART_SIZE).max(1)
 }
 
@@ -451,6 +455,6 @@ fn differences(previous: &Value, current: &Value) -> Vec<Value> {
         .collect()
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(super) fn hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }

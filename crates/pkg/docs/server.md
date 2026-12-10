@@ -1,6 +1,6 @@
 # pkg server
 
-The `pkg server` commands work with a pkg server: a self-hosted service at your own HTTPS address that members use to install the iOS apps you build. These commands read its catalog, manage who may join, and build, sign and publish apps. They never run mise and never touch your mise configuration. The [CLI reference](cli.md) lists every option, output field and error code; this page explains how the commands behave together.
+The `pkg server` commands work with a pkg server: a self-hosted service at your own HTTPS address that members use to install the iOS apps you build. These commands read its catalog, manage who may join, list members' devices, and build, sign, publish and re-sign apps. They never run mise and never touch your mise configuration. The [CLI reference](cli.md) lists every option, output field and error code; this page explains how the commands behave together.
 
 ## Choosing a server
 
@@ -31,7 +31,7 @@ When the system has no usable credential store, such as a Linux server without a
 
 ### Automation credentials
 
-An administrator creates an automation credential (`pkgp_…`) on the server's website, scoped to publishing and optionally to some apps. Put it in `PKG_SERVER_TOKEN` and the server's address in `PKG_SERVER_URL`, and `pkg server publish` needs no login and no credential store, as in CI. While `PKG_SERVER_TOKEN` is set, every server command uses it instead of a saved login. pkg never passes it to the programs it runs.
+An administrator creates an automation credential (`pkgp_…`) on the server's website, scoped to publishing and optionally to some apps. Put it in `PKG_SERVER_TOKEN` and the server's address in `PKG_SERVER_URL`, and `pkg server publish` and `pkg server resign` need no login and no credential store, as in CI. While `PKG_SERVER_TOKEN` is set, every server command uses it instead of a saved login. pkg never passes it to the programs it runs.
 
 No command prints a token, in text or JSON, and errors never contain one. `pkg context show` reports the selected server and whether `PKG_SERVER_TOKEN` is set, never its value.
 
@@ -120,7 +120,7 @@ pkg checks every IPA itself before uploading it, on any operating system:
 - the embedded provisioning profile names a team, has not expired, and its signing mode is development or ad hoc;
 - the executable is signed, and its entitlements give the iCloud containers and environment, push environment, app groups, keychain access groups and associated domains.
 
-On macOS it also runs `codesign --verify --deep --strict` on the app and `security cms -D` on the profile. Where those tools are missing, as on Linux, the receipt says that Apple's signature verification did not run; the server checks the bytes again either way. pkg never re-signs an IPA.
+On macOS it also runs `codesign --verify --deep --strict` on the app and `security cms -D` on the profile. Where those tools are missing, as on Linux, the receipt says that Apple's signature verification did not run; the server checks the bytes again either way. `pkg server publish` never re-signs an IPA.
 
 It then asks the server (`POST /api/publishing/preflight`), which reports the app's newest release, its current build, and every reason it would refuse the release:
 
@@ -153,26 +153,84 @@ The receipt names the server, the app (ID, name, team and bundle identifier), th
 
 `pkg server publish --dry-run` reads `pkg-server.toml` and the project's build settings (`xcodebuild -showBuildSettings`), or the IPA, and asks the server's read-only preflight. It runs no preparation step, builds nothing, updates no provisioning, uploads nothing, writes no file and sends no notification. It reports the build number it would use, whether it would let Xcode update provisioning, and, with `--group`, the groups the new app would get. When the real run would be refused for a reason the dry run can see, the dry run fails the same way, with the first refusal's error listing every refusal, as [Checks before uploading](#checks-before-uploading) describes; before a build from Xcode exists, those are the version and build and the credential's permission, not a change of entitlements. For a build that does not exist yet it reports that the digest and size are unknown, and it cannot read the app's identity when the workspace is created by `prepare` and does not exist yet.
 
+## Devices
+
+Members enroll their devices on the server's website, and the server can register them with Apple through an App Store Connect API key. `pkg server devices` lists one page of every member's enrolled devices, newest first: the label, the UDID, the member, the device's registration with Apple (`manual`, `pending`, `processing`, `enabled` or `failed`, with Apple's explanation of a failure), whether pkg's current build covers it, and the apps whose current build does not cover it yet. `--pending` lists only enabled devices that some current build misses, which is what `pkg server resign` would fix. Administrators only. It never changes anything.
+
+## Re-signing builds
+
+When an enabled device is missing from the current build of an app its member may download, `pkg server resign` fixes it on your Mac without rebuilding from source: it re-signs the current build with fresh provisioning profiles that include the device, and replaces the build on the server in place. The version and build number stay the same, members get no new-build notification, and a member whose device pkg's current build now covers for the first time gets an email that pkg is ready. Re-signing needs macOS, its `codesign` and `security` tools, and the signing identity in your Keychain; on another system the command fails with `PRECONDITION_FAILED`. The server must have App Store Connect credentials, since it generates the profiles; without them it fails with `PRECONDITION_FAILED`.
+
+For each app the server lists as pending (`GET /api/provisioning/pending`), or only the app `--app` names (its app ID or bundle identifier, re-signed even when no device is pending), pkg:
+
+1. downloads the current build's IPA and checks its SHA-256 against the server's;
+2. unpacks it under pkg's cache directory (`$XDG_CACHE_HOME/pkg/server/resign`, else `~/.cache/pkg/server/resign`) and finds the app and the app extensions in its `PlugIns` and `Extensions` folders;
+3. chooses the signing identity: `--identity`, which names one in the Keychain by its SHA-1 hash, its name, or part of its name (as `codesign -s` takes it), or else the identity in the Keychain whose certificate signed the build; when the Keychain has none, it stops with `PRECONDITION_FAILED`;
+4. asks the server for fresh `pkg-managed` profiles for the app and each extension, stops with `PRECONDITION_FAILED` before signing anything when a profile does not allow the identity's certificate, and writes each into its bundle as `embedded.mobileprovision`;
+5. signs each extension, then the app, with that identity, keeping the entitlements each one was signed with (`codesign --force --sign <identity> --entitlements <its own> --generate-entitlement-der --timestamp=none`), and checks the result with `codesign --verify --deep --strict`;
+6. packs the IPA again, uploads it in parts like a publish, and asks the server to replace the build in place (`POST /api/uploads/{uploadId}/reprovisioning`).
+
+Signing happens only on your Mac; the server never receives a private key. pkg handles one app at a time and holds a lock in its cache directory while it does, so two runs on one Mac never re-sign at once; a second run waits for the first. When an app fails, pkg stops and the error lists the apps it re-signed before. When the app's current build changed on the server while pkg worked, the server refuses with `CONFLICT` and nothing changes; run the command again.
+
+The receipt lists, for each app, its version and build, the extensions it re-signed, the devices the new profiles added, the new SHA-256 and the number of members emailed. `--dry-run` lists the apps it would re-sign, their missing devices and extensions, and the identity it would use: it downloads and unpacks the IPA but generates no profile, signs nothing, and uploads nothing. With nothing pending, the receipt says that every current build covers every enabled device.
+
+### Re-signing automatically
+
+`pkg server resign` can keep running and re-sign as soon as a device needs it:
+
+- `--poll <interval>` checks the server every interval, such as `15m` or `1h` (at least `1m`). It needs no network setup on the Mac.
+- `--listen <address>` accepts the server's signed webhooks on that address, such as `127.0.0.1:8787`, behind a tunnel that gives it a public HTTPS URL, such as Cloudflare Tunnel or Tailscale Funnel. Add that URL as a webhook endpoint on the server's website with the `reprovision.needed` event, and put the secret the website shows in `PKG_SERVER_WEBHOOK_SECRET`. pkg answers `401` to a delivery whose `Pkg-Webhook-Signature` does not match or whose `Pkg-Webhook-Timestamp` is more than 5 minutes off, accepts any other signed `POST` at once with `202`, and starts a run; deliveries that arrive while one runs cause one more run afterwards, and a delivery whose `Pkg-Webhook-Id` it already saw starts nothing. A `webhook.test` delivery is answered with `200` and starts nothing.
+
+Use both for the quickest reaction that also catches up after the Mac sleeps or the tunnel drops. Either way pkg runs once at startup, then keeps running until it is stopped, for example with Ctrl-C or by `launchd`. Each run prints its receipt to stdout, one JSON line per run with `--output json`; a run that fails prints its error to stderr, and pkg keeps running and tries again at the next trigger. `--app` and `--dry-run` cannot be combined with either option. A minimal `launchd` agent, in `~/Library/LaunchAgents/com.example.pkg-resign.plist`, keeps it running:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.example.pkg-resign</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/alex/.local/bin/pkg</string>
+        <string>server</string>
+        <string>resign</string>
+        <string>--poll</string>
+        <string>15m</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardErrorPath</key>
+    <string>/Users/alex/Library/Logs/pkg-resign.log</string>
+</dict>
+</plist>
+```
+
+Load it with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.pkg-resign.plist`. It uses your saved `pkg server login`, so run it in your own login session, where the Keychain holding the signing identity is unlocked.
+
 ## Errors
 
-| Code                  | When                                                                                                                                                                                                                                                                                          |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `INVALID_ARGUMENT`    | A malformed address, email, option combination or `pkg-server.toml`, `--allow-compatibility-changes` without `--notes` for a release that changes compatibility entitlements, an ambiguous bundle identifier, or All members named together with a custom group                               |
-| `NOT_FOUND`           | No such app, member or group, an address that is not on the allow list, or no IPA at the path given                                                                                                                                                                                           |
-| `PRECONDITION_FAILED` | No server chosen, no credential store, Xcode missing, a release that is not newer, a change of compatibility entitlements without `--allow-compatibility-changes`, a build number Xcode did not use, a missing iCloud environment, or `--group` when publishing an app the server already has |
-| `UNAUTHENTICATED`     | No saved login for the server, or one the server no longer accepts                                                                                                                                                                                                                            |
-| `PERMISSION_DENIED`   | The account or automation credential may not do this, such as a member managing the allow list or groups, or an automation credential choosing a new app's groups                                                                                                                             |
-| `CONFLICT`            | The current build changed, a version and build were already published with other bytes, the last administrator would be removed, a group name is taken, All members would be changed, a disabled address would join a group, or the server's pkg app would lose All members                   |
-| `BUILD_FAILED`        | `prepare`, `xcodebuild`, `codesign` or `security` failed; their output is on stderr                                                                                                                                                                                                           |
-| `UNAVAILABLE`         | The server could not be reached or is overloaded; retrying can succeed                                                                                                                                                                                                                        |
+| Code                  | When                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INVALID_ARGUMENT`    | A malformed address, email, option combination, interval or `pkg-server.toml`, `--allow-compatibility-changes` without `--notes` for a release that changes compatibility entitlements, an ambiguous bundle identifier, or All members named together with a custom group                                                                                                                                                                         |
+| `NOT_FOUND`           | No such app, member or group, an address that is not on the allow list, no current build to re-sign, or no IPA at the path given                                                                                                                                                                                                                                                                                                                  |
+| `PRECONDITION_FAILED` | No server chosen, no credential store, Xcode missing, a release that is not newer, a change of compatibility entitlements without `--allow-compatibility-changes`, a build number Xcode did not use, a missing iCloud environment, `--group` when publishing an app the server already has, re-signing off macOS, no matching signing identity, a server without App Store Connect credentials, or `--listen` without `PKG_SERVER_WEBHOOK_SECRET` |
+| `UNAUTHENTICATED`     | No saved login for the server, or one the server no longer accepts                                                                                                                                                                                                                                                                                                                                                                                |
+| `PERMISSION_DENIED`   | The account or automation credential may not do this, such as a member managing the allow list or groups, or an automation credential choosing a new app's groups                                                                                                                                                                                                                                                                                 |
+| `CONFLICT`            | The current build changed, a version and build were already published with other bytes, the last administrator would be removed, a group name is taken, All members would be changed, a disabled address would join a group, or the server's pkg app would lose All members                                                                                                                                                                       |
+| `BUILD_FAILED`        | `prepare`, `xcodebuild`, `codesign` or `security` failed; their output is on stderr                                                                                                                                                                                                                                                                                                                                                               |
+| `UNAVAILABLE`         | The server, or Apple behind it, could not be reached or is overloaded, or `--listen` could not open its address; retrying can succeed                                                                                                                                                                                                                                                                                                             |
 
 ## Settings
 
-| Variable                  | What it changes                                          |
-| ------------------------- | -------------------------------------------------------- |
-| `PKG_SERVER_URL`          | The server to use instead of the saved default           |
-| `PKG_SERVER_TOKEN`        | An automation credential to use instead of a saved login |
-| `BROWSER`                 | The program that opens the sign-in page                  |
-| `XDG_CONFIG_HOME`         | Where `pkg/servers.json` lives                           |
-| `XDG_CACHE_HOME`          | Where Xcode builds are archived and exported             |
-| `HTTPS_PROXY`, `NO_PROXY` | The proxy for requests to the server                     |
+| Variable                    | What it changes                                                              |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| `PKG_SERVER_URL`            | The server to use instead of the saved default                               |
+| `PKG_SERVER_TOKEN`          | An automation credential to use instead of a saved login                     |
+| `PKG_SERVER_WEBHOOK_SECRET` | The webhook endpoint's signing secret that `--listen` checks deliveries with |
+| `BROWSER`                   | The program that opens the sign-in page                                      |
+| `XDG_CONFIG_HOME`           | Where `pkg/servers.json` lives                                               |
+| `XDG_CACHE_HOME`            | Where Xcode builds are archived and exported, and builds are re-signed       |
+| `HTTPS_PROXY`, `NO_PROXY`   | The proxy for requests to the server                                         |

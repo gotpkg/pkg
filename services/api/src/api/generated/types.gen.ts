@@ -190,6 +190,10 @@ export type Me = {
     imageUrl: Url | null;
     role: Role;
     createdAt: Timestamp;
+    /**
+     * Whether the member said their iPhone is already registered with the operator's Apple developer account, so the website does not offer enrollment before pkg until they enroll a device. Servers before device enrollment omit it.
+     */
+    deviceEnrollmentSkipped?: boolean;
 };
 
 /**
@@ -200,6 +204,10 @@ export type MePatch = {
      * The display name: at least one character that is not whitespace. Surrounding whitespace is removed.
      */
     name?: string;
+    /**
+     * true to skip device enrollment on the website's home page; false to offer it again.
+     */
+    deviceEnrollmentSkipped?: boolean;
 };
 
 /**
@@ -316,139 +324,6 @@ export type MemberRemovalReceipt = {
 };
 
 /**
- * A group, named.
- */
-export type GroupReference = {
-    id: Id;
-    name: string;
-    /**
-     * Whether this is All members, the server's built-in group.
-     */
-    builtIn: boolean;
-};
-
-/**
- * A member group. Every server has the built-in group All members, ID all-members, whose members are always every invited or active address on the allow list; it cannot be renamed, deleted or edited. Administrators create custom groups of invited or active addresses. Each app names the groups that may download it.
- */
-export type Group = {
-    id: Id;
-    /**
-     * Unique among the server's groups, compared without regard to case or surrounding spaces.
-     */
-    name: string;
-    description: string | null;
-    /**
-     * true for All members.
-     */
-    builtIn: boolean;
-    /**
-     * The invited or active addresses in the group.
-     */
-    memberCount: number;
-    /**
-     * The apps the group may download.
-     */
-    appCount: number;
-};
-
-/**
- * An app a group may download.
- */
-export type GroupApp = {
-    id: Id;
-    name: string;
-    /**
-     * Whether this is the app's only group, so that without it only administrators can see and download the app.
-     */
-    soleGroup: boolean;
-};
-
-/**
- * A group and the apps it may download.
- */
-export type GroupDetails = {
-    id: Id;
-    /**
-     * Unique among the server's groups, compared without regard to case or surrounding spaces.
-     */
-    name: string;
-    description: string | null;
-    /**
-     * true for All members.
-     */
-    builtIn: boolean;
-    /**
-     * The invited or active addresses in the group.
-     */
-    memberCount: number;
-    /**
-     * The apps the group may download.
-     */
-    appCount: number;
-    /**
-     * Every app the group may download, by name.
-     */
-    apps: Array<GroupApp>;
-};
-
-export type GroupPage = {
-    items: Array<Group>;
-    /**
-     * Pass as cursor to read the next page; null on the last page.
-     */
-    nextCursor: string | null;
-};
-
-/**
- * A new custom group.
- */
-export type GroupCreate = {
-    /**
-     * Trimmed. Refused with 409 group.name-taken when another group, All members included, has it without regard to case, and for all-members, All members' ID.
-     */
-    name: string;
-    /**
-     * Trimmed; empty or null for none.
-     */
-    description?: string | null;
-};
-
-/**
- * A JSON Merge Patch of a custom group's name or description.
- */
-export type GroupPatch = {
-    /**
-     * Trimmed. Refused with 409 group.name-taken when another group has it without regard to case, and for all-members, All members' ID.
-     */
-    name?: string;
-    /**
-     * Trimmed; empty or null removes it.
-     */
-    description?: string | null;
-};
-
-/**
- * What deleting a custom group did.
- */
-export type GroupDeletionReceipt = {
-    group: GroupReference;
-    /**
-     * The apps the group could download, by name. soleGroup marks each app left with no group, which only administrators can now see and download.
-     */
-    apps: Array<GroupApp>;
-};
-
-/**
- * The groups that may download an app, replacing the ones it has.
- */
-export type AppGroupsPut = {
-    /**
-     * all-members alone for every member, or custom group IDs, never both (422 app.all-members-combined). An empty list leaves the app to administrators only. The server's pkg app must keep all-members.
-     */
-    groupIds: Array<Id>;
-};
-
-/**
  * The entitlements whose change between consecutive builds can affect an installed copy's data or behavior.
  */
 export type Compatibility = {
@@ -487,7 +362,7 @@ export type CompatibilityChange = {
 export type ArtifactState = string;
 
 /**
- * One immutable signed IPA: the only artifact for its app's version/build pair.
+ * One signed build: the only artifact for its app's version/build pair. Re-provisioning can replace its IPA in place with one signed for more devices, keeping its version, build, team, bundle identifier, signing mode and entitlements; its sha256, size, profileExpiresAt and provisionedDevices then change, and reprovisionedAt says when.
  */
 export type Artifact = {
     id: Id;
@@ -529,6 +404,10 @@ export type Artifact = {
      * The device identifiers the embedded provisioning profile covers. Administrators only; null for other members.
      */
     provisionedDevices: Array<string> | null;
+    /**
+     * When the IPA was last replaced in place by re-provisioning; null when it never was. Servers before re-provisioning omit it.
+     */
+    reprovisionedAt?: Timestamp | null;
 };
 
 export type ArtifactPage = {
@@ -1084,28 +963,493 @@ export type OAuthClientRegistration = {
     redirectUri: string;
 };
 
-export type AppId = Id;
+/**
+ * The device's registration with the operator's Apple developer team. manual: the server has no App Store Connect credentials, so the operator registers it by hand. pending: the server is registering it or checking it with Apple. processing: Apple accepted it and is processing it, which can take 24 to 72 hours; no profile can include it yet. enabled: registered and enabled, so profiles can include it. failed: Apple refused it permanently; detail says why, and an administrator can retry once the cause is fixed. Handle values you do not know.
+ */
+export type DeviceRegistrationState = string;
 
-export type ArtifactId = Id;
+export type DeviceRegistration = {
+    state: DeviceRegistrationState;
+    /**
+     * Apple's explanation of a failure, or of the last transient error while pending; null otherwise.
+     */
+    detail: string | null;
+    updatedAt: Timestamp;
+};
 
 /**
- * A random identifier the pkg app created for this installation of itself.
+ * The device relative to the current build of pkg. ready: the embedded profiles of pkg's current build list the device, so pkg installs on it. waiting-for-build: registered with Apple, but pkg's current build does not cover it yet. registering: being registered with Apple. processing: Apple is processing the device (24 to 72 hours). action-needed: the operator has to register the device, because the server has no App Store Connect credentials or Apple refused it. Handle values you do not know.
  */
-export type ClientInstallationId = string;
-
-export type CredentialId = Id;
+export type DevicePkgStatus = string;
 
 /**
- * The nextCursor of the previous page. Omit it for the first page.
+ * An app whose current build's embedded profiles do not list the device.
  */
-export type Cursor2 = Cursor;
+export type MissingApp = {
+    appId: Id;
+    name: string;
+    bundleId: BundleId;
+    artifactId: Id;
+    version: Version;
+    build: Version;
+};
 
 /**
- * The group's ID; all-members for All members.
+ * A device enrolled to one member. Enrolling captures its identifier; registering it with Apple and including it in a build's provisioning profile are separate facts, reported by registration and pkgStatus.
  */
-export type GroupId = Id;
+export type Device = {
+    id: Id;
+    /**
+     * The device's unique identifier (UDID), as provisioning profiles list it.
+     */
+    udid: string;
+    /**
+     * The member's name for the device, first the name the device reported.
+     */
+    label: string;
+    /**
+     * The name the device reported when it enrolled; null when an administrator recorded it.
+     */
+    name: string | null;
+    /**
+     * The hardware model the device reported, such as iPhone17,1; null when unknown.
+     */
+    model: string | null;
+    /**
+     * The OS build the device reported when it enrolled, such as 24A335; null when unknown.
+     */
+    osBuild: string | null;
+    member: MemberReference;
+    registration: DeviceRegistration;
+    pkgStatus: DevicePkgStatus;
+    /**
+     * For an enabled device, the apps signed by the server's pkg team that the device's member may download and whose current build does not cover it; empty when none, and for a device that is not enabled yet. Administrators only; null for other callers.
+     */
+    missingApps: Array<MissingApp> | null;
+    enrolledAt: Timestamp;
+    updatedAt: Timestamp;
+};
 
-export type InstallationId = Id;
+export type DevicePage = {
+    items: Array<Device>;
+    /**
+     * Pass as cursor to read the next page; null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type MyDevices = {
+    /**
+     * The signed-in member's devices, newest first.
+     */
+    items: Array<Device>;
+    /**
+     * How many devices a member may enroll.
+     */
+    limit: number;
+};
+
+/**
+ * A JSON Merge Patch: only the fields present change.
+ */
+export type DevicePatch = {
+    /**
+     * The member's name for the device. Surrounding whitespace is removed.
+     */
+    label?: string;
+};
+
+/**
+ * A device an administrator records for an active member.
+ */
+export type DeviceRecord = {
+    email: Email;
+    /**
+     * The UDID: 40 hexadecimal digits, or 8 and 16 hexadecimal digits joined by a hyphen.
+     */
+    udid: string;
+    label: string;
+    model?: string | null;
+};
+
+export type DeviceEnrollmentCreate = {
+    /**
+     * The website page iOS returns the member to after the device responds: the home page or the device settings.
+     */
+    returnTo?: 'home' | 'settings';
+};
+
+/**
+ * A short-lived, single-use enrollment bound to the signed-in member.
+ */
+export type DeviceEnrollment = {
+    id: Id;
+    /**
+     * GET /api/me/device-enrollments/{enrollmentId}/profile, the enrollment profile to open in Safari on the device.
+     */
+    profileUrl: Url;
+    expiresAt: Timestamp;
+};
+
+export type ProvisioningApp = {
+    id: Id;
+    teamId: TeamId;
+    bundleId: BundleId;
+    name: string;
+};
+
+export type ProvisioningArtifact = {
+    id: Id;
+    version: Version;
+    build: Version;
+    sha256: Sha256;
+    size: number;
+    /**
+     * How the build was signed. Handle values you do not know.
+     */
+    signingMode: string;
+    profileExpiresAt: Timestamp;
+    /**
+     * Bundle identifiers of the app extensions embedded in the IPA; null for a build published before the server read extensions.
+     */
+    extensions: Array<BundleId> | null;
+};
+
+export type ProvisioningDevice = {
+    id: Id;
+    udid: string;
+    label: string;
+    member: MemberReference;
+};
+
+/**
+ * An app's current build and the enabled devices it does not cover yet.
+ */
+export type AppProvisioning = {
+    app: ProvisioningApp;
+    artifact: ProvisioningArtifact;
+    /**
+     * Enabled devices of members who may download the app that the current build's embedded profiles do not list.
+     */
+    missingDevices: Array<ProvisioningDevice>;
+};
+
+export type AppProvisioningList = {
+    /**
+     * Every app whose current, available build misses at least one enabled device, by name.
+     */
+    items: Array<AppProvisioning>;
+};
+
+export type ProvisioningProfileRequest = {
+    /**
+     * The app's bundle identifier and those of the app extensions embedded in the IPA being re-signed. Each must be the app's identifier or one of the current build's app extensions'; for a build published before the server read its extensions, any identifier that begins with the app's followed by a period.
+     */
+    bundleIds: Array<BundleId>;
+};
+
+export type ProvisioningProfile = {
+    bundleId: BundleId;
+    /**
+     * The profile's name in the developer account: pkg-managed, the signing mode and the bundle identifier.
+     */
+    name: string;
+    uuid: string;
+    expiresAt: Timestamp;
+    /**
+     * The signed .mobileprovision Apple generated, in base64.
+     */
+    content: string;
+};
+
+/**
+ * Fresh pkg-managed profiles for re-signing one build.
+ */
+export type ProvisioningProfiles = {
+    artifactId: Id;
+    /**
+     * How the build was signed. Handle values you do not know.
+     */
+    signingMode: string;
+    /**
+     * The UDIDs every profile lists.
+     */
+    devices: Array<string>;
+    profiles: Array<ProvisioningProfile>;
+};
+
+export type ReprovisionRequest = {
+    /**
+     * The app's current artifact, which the upload replaces in place.
+     */
+    artifactId: Id;
+};
+
+/**
+ * What re-provisioning did. Repeating the request returns an equivalent receipt with outcome existing.
+ */
+export type ReprovisionReceipt = {
+    app: ProvisioningApp;
+    artifact: {
+        id: Id;
+        version: Version;
+        build: Version;
+        sha256: Sha256;
+        size: number;
+        previousSha256: Sha256;
+        profileExpiresAt: Timestamp;
+        reprovisionedAt: Timestamp;
+    };
+    /**
+     * reprovisioned: this request replaced the artifact's IPA. existing: the artifact already has this IPA; nothing changed. Handle values you do not know.
+     */
+    outcome: string;
+    devices: {
+        /**
+         * UDIDs the new profiles list that the replaced ones did not.
+         */
+        added: Array<string>;
+        /**
+         * UDIDs the replaced profiles listed that the new ones do not.
+         */
+        removed: Array<string>;
+    };
+    /**
+     * Members told by email that pkg now installs on one of their devices. Re-provisioning never queues new-build notifications.
+     */
+    membersEmailed: number;
+};
+
+/**
+ * device.enrolled: a member enrolled a device, or an administrator recorded one. device.enabled: Apple enabled a device. reprovision.needed: an enabled device is missing from current builds of apps its member may download. Handle values you do not know.
+ */
+export type WebhookEventType = string;
+
+/**
+ * Where the server sends signed webhook deliveries. The signing secret is shown only when it is created.
+ */
+export type WebhookEndpoint = {
+    id: Id;
+    url: Url;
+    events: Array<WebhookEventType>;
+    description: string | null;
+    /**
+     * Disabled endpoints receive nothing; their queued deliveries are cancelled.
+     */
+    enabled: boolean;
+    /**
+     * The first characters of the signing secret, to recognize it.
+     */
+    secretPrefix: string;
+    createdAt: Timestamp;
+    updatedAt: Timestamp;
+};
+
+export type WebhookEndpointPage = {
+    items: Array<WebhookEndpoint>;
+    /**
+     * Pass as cursor to read the next page; null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type WebhookEndpointCreate = {
+    /**
+     * An https: URL, or an http: URL on localhost, 127.0.0.1 or [::1] for local development.
+     */
+    url: string;
+    events: Array<WebhookEventType>;
+    description?: string | null;
+};
+
+/**
+ * A JSON Merge Patch: only the fields present change.
+ */
+export type WebhookEndpointPatch = {
+    url?: string;
+    events?: Array<WebhookEventType>;
+    description?: string | null;
+    enabled?: boolean;
+};
+
+export type WebhookEndpointIssued = {
+    endpoint: WebhookEndpoint;
+    /**
+     * pkgw_ followed by the signing secret. Shown only in this response; any earlier secret stops being used at once.
+     */
+    secret: string;
+};
+
+/**
+ * The outcome of one test delivery, sent at once and never retried.
+ */
+export type WebhookTestResult = {
+    /**
+     * Whether the endpoint answered with a 2xx status.
+     */
+    delivered: boolean;
+    /**
+     * The endpoint's HTTP status; null when no answer arrived.
+     */
+    status: number | null;
+    /**
+     * Why the delivery failed; null when it succeeded.
+     */
+    error: string | null;
+};
+
+export type WebhookFailure = {
+    id: Id;
+    webhookId: Id;
+    url: Url;
+    event: WebhookEventType;
+    attempts: number;
+    lastStatus: number | null;
+    lastError: string | null;
+    createdAt: Timestamp;
+    updatedAt: Timestamp;
+};
+
+export type WebhookFailurePage = {
+    items: Array<WebhookFailure>;
+    /**
+     * Pass as cursor to read the next page; null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+/**
+ * A group, named.
+ */
+export type GroupReference = {
+    id: Id;
+    name: string;
+    /**
+     * Whether this is All members, the server's built-in group.
+     */
+    builtIn: boolean;
+};
+
+/**
+ * A member group. Every server has the built-in group All members, ID all-members, whose members are always every invited or active address on the allow list; it cannot be renamed, deleted or edited. Administrators create custom groups of invited or active addresses. Each app names the groups that may download it.
+ */
+export type Group = {
+    id: Id;
+    /**
+     * Unique among the server's groups, compared without regard to case or surrounding spaces.
+     */
+    name: string;
+    description: string | null;
+    /**
+     * true for All members.
+     */
+    builtIn: boolean;
+    /**
+     * The invited or active addresses in the group.
+     */
+    memberCount: number;
+    /**
+     * The apps the group may download.
+     */
+    appCount: number;
+};
+
+/**
+ * An app a group may download.
+ */
+export type GroupApp = {
+    id: Id;
+    name: string;
+    /**
+     * Whether this is the app's only group, so that without it only administrators can see and download the app.
+     */
+    soleGroup: boolean;
+};
+
+/**
+ * A group and the apps it may download.
+ */
+export type GroupDetails = {
+    id: Id;
+    /**
+     * Unique among the server's groups, compared without regard to case or surrounding spaces.
+     */
+    name: string;
+    description: string | null;
+    /**
+     * true for All members.
+     */
+    builtIn: boolean;
+    /**
+     * The invited or active addresses in the group.
+     */
+    memberCount: number;
+    /**
+     * The apps the group may download.
+     */
+    appCount: number;
+    /**
+     * Every app the group may download, by name.
+     */
+    apps: Array<GroupApp>;
+};
+
+export type GroupPage = {
+    items: Array<Group>;
+    /**
+     * Pass as cursor to read the next page; null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+/**
+ * A new custom group.
+ */
+export type GroupCreate = {
+    /**
+     * Trimmed. Refused with 409 group.name-taken when another group, All members included, has it without regard to case, and for all-members, All members' ID.
+     */
+    name: string;
+    /**
+     * Trimmed; empty or null for none.
+     */
+    description?: string | null;
+};
+
+/**
+ * A JSON Merge Patch of a custom group's name or description.
+ */
+export type GroupPatch = {
+    /**
+     * Trimmed. Refused with 409 group.name-taken when another group has it without regard to case, and for all-members, All members' ID.
+     */
+    name?: string;
+    /**
+     * Trimmed; empty or null removes it.
+     */
+    description?: string | null;
+};
+
+/**
+ * What deleting a custom group did.
+ */
+export type GroupDeletionReceipt = {
+    group: GroupReference;
+    /**
+     * The apps the group could download, by name. soleGroup marks each app left with no group, which only administrators can now see and download.
+     */
+    apps: Array<GroupApp>;
+};
+
+/**
+ * The groups that may download an app, replacing the ones it has.
+ */
+export type AppGroupsPut = {
+    /**
+     * all-members alone for every member, or custom group IDs, never both (422 app.all-members-combined). An empty list leaves the app to administrators only. The server's pkg app must keep all-members.
+     */
+    groupIds: Array<Id>;
+};
 
 /**
  * The most items the page holds, 1 to 100. Larger values are reduced to 100.
@@ -1113,13 +1457,42 @@ export type InstallationId = Id;
 export type Limit = number;
 
 /**
+ * The nextCursor of the previous page. Omit it for the first page.
+ */
+export type Cursor2 = Cursor;
+
+export type AppId = Id;
+
+export type ArtifactId = Id;
+
+export type MemberId = Id;
+
+/**
  * The allow-listed address, percent-encoded. Matched case-insensitively after trimming.
  */
 export type MemberEmail = Email;
 
-export type MemberId = Id;
-
 export type UploadId = Id;
+
+export type InstallationId = Id;
+
+export type CredentialId = Id;
+
+/**
+ * A random identifier the pkg app created for this installation of itself.
+ */
+export type ClientInstallationId = string;
+
+export type DeviceId = Id;
+
+export type EnrollmentId = Id;
+
+export type WebhookId = Id;
+
+/**
+ * The group's ID; all-members for All members.
+ */
+export type GroupId = Id;
 
 export type GetHealthData = {
     body?: never;
@@ -1513,410 +1886,6 @@ export type PutMemberResponses = {
 
 export type PutMemberResponse = PutMemberResponses[keyof PutMemberResponses];
 
-export type ListGroupsData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * The most items the page holds, 1 to 100. Larger values are reduced to 100.
-         */
-        limit?: number;
-        /**
-         * The nextCursor of the previous page. Omit it for the first page.
-         */
-        cursor?: Cursor;
-    };
-    url: '/groups';
-};
-
-export type ListGroupsErrors = {
-    /**
-     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
-     */
-    400: ValidationProblem;
-    /**
-     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
-     */
-    401: Problem;
-    /**
-     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
-     */
-    403: Problem;
-    /**
-     * Any other failure.
-     */
-    default: Problem;
-};
-
-export type ListGroupsError = ListGroupsErrors[keyof ListGroupsErrors];
-
-export type ListGroupsResponses = {
-    /**
-     * One page of groups.
-     */
-    200: GroupPage;
-};
-
-export type ListGroupsResponse = ListGroupsResponses[keyof ListGroupsResponses];
-
-export type CreateGroupData = {
-    body: GroupCreate;
-    path?: never;
-    query?: never;
-    url: '/groups';
-};
-
-export type CreateGroupErrors = {
-    /**
-     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
-     */
-    400: ValidationProblem;
-    /**
-     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
-     */
-    401: Problem;
-    /**
-     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
-     */
-    403: Problem;
-    /**
-     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
-     */
-    409: Problem;
-    /**
-     * The request body's media type is not one this operation accepts (request.unsupported-media-type, or a code the operation lists).
-     */
-    415: Problem;
-    /**
-     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
-     */
-    422: Problem;
-    /**
-     * Any other failure.
-     */
-    default: Problem;
-};
-
-export type CreateGroupError = CreateGroupErrors[keyof CreateGroupErrors];
-
-export type CreateGroupResponses = {
-    /**
-     * The new group.
-     */
-    201: Group;
-};
-
-export type CreateGroupResponse = CreateGroupResponses[keyof CreateGroupResponses];
-
-export type DeleteGroupData = {
-    body?: never;
-    path: {
-        /**
-         * The group's ID; all-members for All members.
-         */
-        groupId: Id;
-    };
-    query?: never;
-    url: '/groups/{groupId}';
-};
-
-export type DeleteGroupErrors = {
-    /**
-     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
-     */
-    401: Problem;
-    /**
-     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
-     */
-    403: Problem;
-    /**
-     * No such resource, or one the caller may not see; the operation lists the codes.
-     */
-    404: Problem;
-    /**
-     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
-     */
-    409: Problem;
-    /**
-     * Any other failure.
-     */
-    default: Problem;
-};
-
-export type DeleteGroupError = DeleteGroupErrors[keyof DeleteGroupErrors];
-
-export type DeleteGroupResponses = {
-    /**
-     * The deleted group and the apps it could download.
-     */
-    200: GroupDeletionReceipt;
-};
-
-export type DeleteGroupResponse = DeleteGroupResponses[keyof DeleteGroupResponses];
-
-export type GetGroupData = {
-    body?: never;
-    path: {
-        /**
-         * The group's ID; all-members for All members.
-         */
-        groupId: Id;
-    };
-    query?: never;
-    url: '/groups/{groupId}';
-};
-
-export type GetGroupErrors = {
-    /**
-     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
-     */
-    401: Problem;
-    /**
-     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
-     */
-    403: Problem;
-    /**
-     * No such resource, or one the caller may not see; the operation lists the codes.
-     */
-    404: Problem;
-    /**
-     * Any other failure.
-     */
-    default: Problem;
-};
-
-export type GetGroupError = GetGroupErrors[keyof GetGroupErrors];
-
-export type GetGroupResponses = {
-    /**
-     * The group.
-     */
-    200: GroupDetails;
-};
-
-export type GetGroupResponse = GetGroupResponses[keyof GetGroupResponses];
-
-export type UpdateGroupData = {
-    body: GroupPatch;
-    path: {
-        /**
-         * The group's ID; all-members for All members.
-         */
-        groupId: Id;
-    };
-    query?: never;
-    url: '/groups/{groupId}';
-};
-
-export type UpdateGroupErrors = {
-    /**
-     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
-     */
-    400: ValidationProblem;
-    /**
-     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
-     */
-    401: Problem;
-    /**
-     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
-     */
-    403: Problem;
-    /**
-     * No such resource, or one the caller may not see; the operation lists the codes.
-     */
-    404: Problem;
-    /**
-     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
-     */
-    409: Problem;
-    /**
-     * The request body's media type is not one this operation accepts (request.unsupported-media-type, or a code the operation lists).
-     */
-    415: Problem;
-    /**
-     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
-     */
-    422: Problem;
-    /**
-     * Any other failure.
-     */
-    default: Problem;
-};
-
-export type UpdateGroupError = UpdateGroupErrors[keyof UpdateGroupErrors];
-
-export type UpdateGroupResponses = {
-    /**
-     * The changed group.
-     */
-    200: Group;
-};
-
-export type UpdateGroupResponse = UpdateGroupResponses[keyof UpdateGroupResponses];
-
-export type ListGroupMembersData = {
-    body?: never;
-    path: {
-        /**
-         * The group's ID; all-members for All members.
-         */
-        groupId: Id;
-    };
-    query?: {
-        /**
-         * The most items the page holds, 1 to 100. Larger values are reduced to 100.
-         */
-        limit?: number;
-        /**
-         * The nextCursor of the previous page. Omit it for the first page.
-         */
-        cursor?: Cursor;
-    };
-    url: '/groups/{groupId}/members';
-};
-
-export type ListGroupMembersErrors = {
-    /**
-     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
-     */
-    400: ValidationProblem;
-    /**
-     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
-     */
-    401: Problem;
-    /**
-     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
-     */
-    403: Problem;
-    /**
-     * No such resource, or one the caller may not see; the operation lists the codes.
-     */
-    404: Problem;
-    /**
-     * Any other failure.
-     */
-    default: Problem;
-};
-
-export type ListGroupMembersError = ListGroupMembersErrors[keyof ListGroupMembersErrors];
-
-export type ListGroupMembersResponses = {
-    /**
-     * One page of allow-list entries.
-     */
-    200: MemberPage;
-};
-
-export type ListGroupMembersResponse = ListGroupMembersResponses[keyof ListGroupMembersResponses];
-
-export type RemoveGroupMemberData = {
-    body?: never;
-    path: {
-        /**
-         * The group's ID; all-members for All members.
-         */
-        groupId: Id;
-        /**
-         * The allow-listed address, percent-encoded. Matched case-insensitively after trimming.
-         */
-        email: Email;
-    };
-    query?: never;
-    url: '/groups/{groupId}/members/{email}';
-};
-
-export type RemoveGroupMemberErrors = {
-    /**
-     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
-     */
-    401: Problem;
-    /**
-     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
-     */
-    403: Problem;
-    /**
-     * No such resource, or one the caller may not see; the operation lists the codes.
-     */
-    404: Problem;
-    /**
-     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
-     */
-    409: Problem;
-    /**
-     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
-     */
-    422: Problem;
-    /**
-     * Any other failure.
-     */
-    default: Problem;
-};
-
-export type RemoveGroupMemberError = RemoveGroupMemberErrors[keyof RemoveGroupMemberErrors];
-
-export type RemoveGroupMemberResponses = {
-    /**
-     * The address's entry, with its groups.
-     */
-    200: Member;
-};
-
-export type RemoveGroupMemberResponse = RemoveGroupMemberResponses[keyof RemoveGroupMemberResponses];
-
-export type AddGroupMemberData = {
-    body?: never;
-    path: {
-        /**
-         * The group's ID; all-members for All members.
-         */
-        groupId: Id;
-        /**
-         * The allow-listed address, percent-encoded. Matched case-insensitively after trimming.
-         */
-        email: Email;
-    };
-    query?: never;
-    url: '/groups/{groupId}/members/{email}';
-};
-
-export type AddGroupMemberErrors = {
-    /**
-     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
-     */
-    401: Problem;
-    /**
-     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
-     */
-    403: Problem;
-    /**
-     * No such resource, or one the caller may not see; the operation lists the codes.
-     */
-    404: Problem;
-    /**
-     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
-     */
-    409: Problem;
-    /**
-     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
-     */
-    422: Problem;
-    /**
-     * Any other failure.
-     */
-    default: Problem;
-};
-
-export type AddGroupMemberError = AddGroupMemberErrors[keyof AddGroupMemberErrors];
-
-export type AddGroupMemberResponses = {
-    /**
-     * The address's entry, with its groups.
-     */
-    200: Member;
-};
-
-export type AddGroupMemberResponse = AddGroupMemberResponses[keyof AddGroupMemberResponses];
-
 export type ListAppsData = {
     body?: never;
     path?: never;
@@ -2135,61 +2104,6 @@ export type SetCurrentArtifactResponses = {
 };
 
 export type SetCurrentArtifactResponse = SetCurrentArtifactResponses[keyof SetCurrentArtifactResponses];
-
-export type SetAppGroupsData = {
-    body: AppGroupsPut;
-    path: {
-        appId: Id;
-    };
-    query?: never;
-    url: '/apps/{appId}/groups';
-};
-
-export type SetAppGroupsErrors = {
-    /**
-     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
-     */
-    400: ValidationProblem;
-    /**
-     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
-     */
-    401: Problem;
-    /**
-     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
-     */
-    403: Problem;
-    /**
-     * No such resource, or one the caller may not see; the operation lists the codes.
-     */
-    404: Problem;
-    /**
-     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
-     */
-    409: Problem;
-    /**
-     * The request body's media type is not one this operation accepts (request.unsupported-media-type, or a code the operation lists).
-     */
-    415: Problem;
-    /**
-     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
-     */
-    422: Problem;
-    /**
-     * Any other failure.
-     */
-    default: Problem;
-};
-
-export type SetAppGroupsError = SetAppGroupsErrors[keyof SetAppGroupsErrors];
-
-export type SetAppGroupsResponses = {
-    /**
-     * The app with its new groups.
-     */
-    200: App;
-};
-
-export type SetAppGroupsResponse = SetAppGroupsResponses[keyof SetAppGroupsResponses];
 
 export type ListAppInstallationsData = {
     body?: never;
@@ -3261,3 +3175,1341 @@ export type ReportLaunchResponses = {
 };
 
 export type ReportLaunchResponse = ReportLaunchResponses[keyof ReportLaunchResponses];
+
+export type ListMyDevicesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me/devices';
+};
+
+export type ListMyDevicesErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type ListMyDevicesError = ListMyDevicesErrors[keyof ListMyDevicesErrors];
+
+export type ListMyDevicesResponses = {
+    /**
+     * The member's devices and how many they may enroll.
+     */
+    200: MyDevices;
+};
+
+export type ListMyDevicesResponse = ListMyDevicesResponses[keyof ListMyDevicesResponses];
+
+export type RemoveMyDeviceData = {
+    body?: never;
+    path: {
+        deviceId: Id;
+    };
+    query?: never;
+    url: '/me/devices/{deviceId}';
+};
+
+export type RemoveMyDeviceErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type RemoveMyDeviceError = RemoveMyDeviceErrors[keyof RemoveMyDeviceErrors];
+
+export type RemoveMyDeviceResponses = {
+    /**
+     * Removed; removing again answers 404.
+     */
+    204: void;
+};
+
+export type RemoveMyDeviceResponse = RemoveMyDeviceResponses[keyof RemoveMyDeviceResponses];
+
+export type UpdateMyDeviceData = {
+    body: DevicePatch;
+    path: {
+        deviceId: Id;
+    };
+    query?: never;
+    url: '/me/devices/{deviceId}';
+};
+
+export type UpdateMyDeviceErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request body's media type is not one this operation accepts (request.unsupported-media-type, or a code the operation lists).
+     */
+    415: Problem;
+    /**
+     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
+     */
+    422: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type UpdateMyDeviceError = UpdateMyDeviceErrors[keyof UpdateMyDeviceErrors];
+
+export type UpdateMyDeviceResponses = {
+    /**
+     * The changed device.
+     */
+    200: Device;
+};
+
+export type UpdateMyDeviceResponse = UpdateMyDeviceResponses[keyof UpdateMyDeviceResponses];
+
+export type CreateDeviceEnrollmentData = {
+    body?: DeviceEnrollmentCreate;
+    path?: never;
+    query?: never;
+    url: '/me/device-enrollments';
+};
+
+export type CreateDeviceEnrollmentErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * The request body's media type is not one this operation accepts (request.unsupported-media-type, or a code the operation lists).
+     */
+    415: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type CreateDeviceEnrollmentError = CreateDeviceEnrollmentErrors[keyof CreateDeviceEnrollmentErrors];
+
+export type CreateDeviceEnrollmentResponses = {
+    /**
+     * The enrollment.
+     */
+    201: DeviceEnrollment;
+};
+
+export type CreateDeviceEnrollmentResponse = CreateDeviceEnrollmentResponses[keyof CreateDeviceEnrollmentResponses];
+
+export type GetDeviceEnrollmentProfileData = {
+    body?: never;
+    path: {
+        enrollmentId: Id;
+    };
+    query?: never;
+    url: '/me/device-enrollments/{enrollmentId}/profile';
+};
+
+export type GetDeviceEnrollmentProfileErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * The resource existed but can no longer be used; the operation lists the codes.
+     */
+    410: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type GetDeviceEnrollmentProfileError = GetDeviceEnrollmentProfileErrors[keyof GetDeviceEnrollmentProfileErrors];
+
+export type GetDeviceEnrollmentProfileResponses = {
+    /**
+     * The enrollment profile.
+     */
+    200: Blob | File;
+};
+
+export type GetDeviceEnrollmentProfileResponse = GetDeviceEnrollmentProfileResponses[keyof GetDeviceEnrollmentProfileResponses];
+
+export type ListDevicesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The most items the page holds, 1 to 100. Larger values are reduced to 100.
+         */
+        limit?: number;
+        /**
+         * The nextCursor of the previous page. Omit it for the first page.
+         */
+        cursor?: Cursor;
+        /**
+         * Only devices with missing apps.
+         */
+        pending?: boolean;
+    };
+    url: '/devices';
+};
+
+export type ListDevicesErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type ListDevicesError = ListDevicesErrors[keyof ListDevicesErrors];
+
+export type ListDevicesResponses = {
+    /**
+     * One page of devices.
+     */
+    200: DevicePage;
+};
+
+export type ListDevicesResponse = ListDevicesResponses[keyof ListDevicesResponses];
+
+export type RecordDeviceData = {
+    body: DeviceRecord;
+    path?: never;
+    query?: never;
+    url: '/devices';
+};
+
+export type RecordDeviceErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * The request body's media type is not one this operation accepts (request.unsupported-media-type, or a code the operation lists).
+     */
+    415: Problem;
+    /**
+     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
+     */
+    422: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type RecordDeviceError = RecordDeviceErrors[keyof RecordDeviceErrors];
+
+export type RecordDeviceResponses = {
+    /**
+     * The recorded device.
+     */
+    201: Device;
+};
+
+export type RecordDeviceResponse = RecordDeviceResponses[keyof RecordDeviceResponses];
+
+export type RetryDeviceRegistrationData = {
+    body?: never;
+    path: {
+        deviceId: Id;
+    };
+    query?: never;
+    url: '/devices/{deviceId}/registration-retry';
+};
+
+export type RetryDeviceRegistrationErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type RetryDeviceRegistrationError = RetryDeviceRegistrationErrors[keyof RetryDeviceRegistrationErrors];
+
+export type RetryDeviceRegistrationResponses = {
+    /**
+     * The device.
+     */
+    200: Device;
+};
+
+export type RetryDeviceRegistrationResponse = RetryDeviceRegistrationResponses[keyof RetryDeviceRegistrationResponses];
+
+export type ListPendingReprovisionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/provisioning/pending';
+};
+
+export type ListPendingReprovisionsErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type ListPendingReprovisionsError = ListPendingReprovisionsErrors[keyof ListPendingReprovisionsErrors];
+
+export type ListPendingReprovisionsResponses = {
+    /**
+     * The apps that need re-provisioning.
+     */
+    200: AppProvisioningList;
+};
+
+export type ListPendingReprovisionsResponse = ListPendingReprovisionsResponses[keyof ListPendingReprovisionsResponses];
+
+export type GetAppProvisioningData = {
+    body?: never;
+    path: {
+        appId: Id;
+    };
+    query?: never;
+    url: '/apps/{appId}/provisioning';
+};
+
+export type GetAppProvisioningErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type GetAppProvisioningError = GetAppProvisioningErrors[keyof GetAppProvisioningErrors];
+
+export type GetAppProvisioningResponses = {
+    /**
+     * The app's provisioning.
+     */
+    200: AppProvisioning;
+};
+
+export type GetAppProvisioningResponse = GetAppProvisioningResponses[keyof GetAppProvisioningResponses];
+
+export type DownloadArtifactIpaData = {
+    body?: never;
+    path: {
+        artifactId: Id;
+    };
+    query?: never;
+    url: '/artifacts/{artifactId}/ipa';
+};
+
+export type DownloadArtifactIpaErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type DownloadArtifactIpaError = DownloadArtifactIpaErrors[keyof DownloadArtifactIpaErrors];
+
+export type DownloadArtifactIpaResponses = {
+    /**
+     * The IPA.
+     */
+    200: Blob | File;
+};
+
+export type DownloadArtifactIpaResponse = DownloadArtifactIpaResponses[keyof DownloadArtifactIpaResponses];
+
+export type CreateProvisioningProfilesData = {
+    body: ProvisioningProfileRequest;
+    path: {
+        artifactId: Id;
+    };
+    query?: never;
+    url: '/artifacts/{artifactId}/provisioning-profiles';
+};
+
+export type CreateProvisioningProfilesErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * The request body's media type is not one this operation accepts (request.unsupported-media-type, or a code the operation lists).
+     */
+    415: Problem;
+    /**
+     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
+     */
+    422: Problem;
+    /**
+     * The service cannot answer now (server.unavailable).
+     */
+    503: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type CreateProvisioningProfilesError = CreateProvisioningProfilesErrors[keyof CreateProvisioningProfilesErrors];
+
+export type CreateProvisioningProfilesResponses = {
+    /**
+     * The profiles.
+     */
+    201: ProvisioningProfiles;
+};
+
+export type CreateProvisioningProfilesResponse = CreateProvisioningProfilesResponses[keyof CreateProvisioningProfilesResponses];
+
+export type ReprovisionArtifactData = {
+    body: ReprovisionRequest;
+    path: {
+        uploadId: Id;
+    };
+    query?: never;
+    url: '/uploads/{uploadId}/reprovisioning';
+};
+
+export type ReprovisionArtifactErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * The resource existed but can no longer be used; the operation lists the codes.
+     */
+    410: Problem;
+    /**
+     * The request body's media type is not one this operation accepts (request.unsupported-media-type, or a code the operation lists).
+     */
+    415: Problem;
+    /**
+     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
+     */
+    422: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type ReprovisionArtifactError = ReprovisionArtifactErrors[keyof ReprovisionArtifactErrors];
+
+export type ReprovisionArtifactResponses = {
+    /**
+     * The receipt.
+     */
+    200: ReprovisionReceipt;
+};
+
+export type ReprovisionArtifactResponse = ReprovisionArtifactResponses[keyof ReprovisionArtifactResponses];
+
+export type ListWebhookEndpointsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The most items the page holds, 1 to 100. Larger values are reduced to 100.
+         */
+        limit?: number;
+        /**
+         * The nextCursor of the previous page. Omit it for the first page.
+         */
+        cursor?: Cursor;
+    };
+    url: '/webhooks';
+};
+
+export type ListWebhookEndpointsErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type ListWebhookEndpointsError = ListWebhookEndpointsErrors[keyof ListWebhookEndpointsErrors];
+
+export type ListWebhookEndpointsResponses = {
+    /**
+     * One page of endpoints, oldest first, without secrets.
+     */
+    200: WebhookEndpointPage;
+};
+
+export type ListWebhookEndpointsResponse = ListWebhookEndpointsResponses[keyof ListWebhookEndpointsResponses];
+
+export type CreateWebhookEndpointData = {
+    body: WebhookEndpointCreate;
+    path?: never;
+    query?: never;
+    url: '/webhooks';
+};
+
+export type CreateWebhookEndpointErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * The request body's media type is not one this operation accepts (request.unsupported-media-type, or a code the operation lists).
+     */
+    415: Problem;
+    /**
+     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
+     */
+    422: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type CreateWebhookEndpointError = CreateWebhookEndpointErrors[keyof CreateWebhookEndpointErrors];
+
+export type CreateWebhookEndpointResponses = {
+    /**
+     * The endpoint and its secret.
+     */
+    201: WebhookEndpointIssued;
+};
+
+export type CreateWebhookEndpointResponse = CreateWebhookEndpointResponses[keyof CreateWebhookEndpointResponses];
+
+export type ListWebhookFailuresData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The most items the page holds, 1 to 100. Larger values are reduced to 100.
+         */
+        limit?: number;
+        /**
+         * The nextCursor of the previous page. Omit it for the first page.
+         */
+        cursor?: Cursor;
+    };
+    url: '/webhooks/failures';
+};
+
+export type ListWebhookFailuresErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type ListWebhookFailuresError = ListWebhookFailuresErrors[keyof ListWebhookFailuresErrors];
+
+export type ListWebhookFailuresResponses = {
+    /**
+     * One page of failures, newest first.
+     */
+    200: WebhookFailurePage;
+};
+
+export type ListWebhookFailuresResponse = ListWebhookFailuresResponses[keyof ListWebhookFailuresResponses];
+
+export type DeleteWebhookEndpointData = {
+    body?: never;
+    path: {
+        webhookId: Id;
+    };
+    query?: never;
+    url: '/webhooks/{webhookId}';
+};
+
+export type DeleteWebhookEndpointErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type DeleteWebhookEndpointError = DeleteWebhookEndpointErrors[keyof DeleteWebhookEndpointErrors];
+
+export type DeleteWebhookEndpointResponses = {
+    /**
+     * Deleted.
+     */
+    204: void;
+};
+
+export type DeleteWebhookEndpointResponse = DeleteWebhookEndpointResponses[keyof DeleteWebhookEndpointResponses];
+
+export type UpdateWebhookEndpointData = {
+    body: WebhookEndpointPatch;
+    path: {
+        webhookId: Id;
+    };
+    query?: never;
+    url: '/webhooks/{webhookId}';
+};
+
+export type UpdateWebhookEndpointErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request body's media type is not one this operation accepts (request.unsupported-media-type, or a code the operation lists).
+     */
+    415: Problem;
+    /**
+     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
+     */
+    422: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type UpdateWebhookEndpointError = UpdateWebhookEndpointErrors[keyof UpdateWebhookEndpointErrors];
+
+export type UpdateWebhookEndpointResponses = {
+    /**
+     * The changed endpoint.
+     */
+    200: WebhookEndpoint;
+};
+
+export type UpdateWebhookEndpointResponse = UpdateWebhookEndpointResponses[keyof UpdateWebhookEndpointResponses];
+
+export type RotateWebhookSecretData = {
+    body?: never;
+    path: {
+        webhookId: Id;
+    };
+    query?: never;
+    url: '/webhooks/{webhookId}/secret';
+};
+
+export type RotateWebhookSecretErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type RotateWebhookSecretError = RotateWebhookSecretErrors[keyof RotateWebhookSecretErrors];
+
+export type RotateWebhookSecretResponses = {
+    /**
+     * The endpoint and its new secret, shown only now.
+     */
+    200: WebhookEndpointIssued;
+};
+
+export type RotateWebhookSecretResponse = RotateWebhookSecretResponses[keyof RotateWebhookSecretResponses];
+
+export type TestWebhookEndpointData = {
+    body?: never;
+    path: {
+        webhookId: Id;
+    };
+    query?: never;
+    url: '/webhooks/{webhookId}/test';
+};
+
+export type TestWebhookEndpointErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type TestWebhookEndpointError = TestWebhookEndpointErrors[keyof TestWebhookEndpointErrors];
+
+export type TestWebhookEndpointResponses = {
+    /**
+     * What the endpoint answered.
+     */
+    200: WebhookTestResult;
+};
+
+export type TestWebhookEndpointResponse = TestWebhookEndpointResponses[keyof TestWebhookEndpointResponses];
+
+export type ListGroupsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The most items the page holds, 1 to 100. Larger values are reduced to 100.
+         */
+        limit?: number;
+        /**
+         * The nextCursor of the previous page. Omit it for the first page.
+         */
+        cursor?: Cursor;
+    };
+    url: '/groups';
+};
+
+export type ListGroupsErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type ListGroupsError = ListGroupsErrors[keyof ListGroupsErrors];
+
+export type ListGroupsResponses = {
+    /**
+     * One page of groups.
+     */
+    200: GroupPage;
+};
+
+export type ListGroupsResponse = ListGroupsResponses[keyof ListGroupsResponses];
+
+export type CreateGroupData = {
+    body: GroupCreate;
+    path?: never;
+    query?: never;
+    url: '/groups';
+};
+
+export type CreateGroupErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * The request body's media type is not one this operation accepts (request.unsupported-media-type, or a code the operation lists).
+     */
+    415: Problem;
+    /**
+     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
+     */
+    422: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type CreateGroupError = CreateGroupErrors[keyof CreateGroupErrors];
+
+export type CreateGroupResponses = {
+    /**
+     * The new group.
+     */
+    201: Group;
+};
+
+export type CreateGroupResponse = CreateGroupResponses[keyof CreateGroupResponses];
+
+export type DeleteGroupData = {
+    body?: never;
+    path: {
+        /**
+         * The group's ID; all-members for All members.
+         */
+        groupId: Id;
+    };
+    query?: never;
+    url: '/groups/{groupId}';
+};
+
+export type DeleteGroupErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type DeleteGroupError = DeleteGroupErrors[keyof DeleteGroupErrors];
+
+export type DeleteGroupResponses = {
+    /**
+     * The deleted group and the apps it could download.
+     */
+    200: GroupDeletionReceipt;
+};
+
+export type DeleteGroupResponse = DeleteGroupResponses[keyof DeleteGroupResponses];
+
+export type GetGroupData = {
+    body?: never;
+    path: {
+        /**
+         * The group's ID; all-members for All members.
+         */
+        groupId: Id;
+    };
+    query?: never;
+    url: '/groups/{groupId}';
+};
+
+export type GetGroupErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type GetGroupError = GetGroupErrors[keyof GetGroupErrors];
+
+export type GetGroupResponses = {
+    /**
+     * The group.
+     */
+    200: GroupDetails;
+};
+
+export type GetGroupResponse = GetGroupResponses[keyof GetGroupResponses];
+
+export type UpdateGroupData = {
+    body: GroupPatch;
+    path: {
+        /**
+         * The group's ID; all-members for All members.
+         */
+        groupId: Id;
+    };
+    query?: never;
+    url: '/groups/{groupId}';
+};
+
+export type UpdateGroupErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * The request body's media type is not one this operation accepts (request.unsupported-media-type, or a code the operation lists).
+     */
+    415: Problem;
+    /**
+     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
+     */
+    422: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type UpdateGroupError = UpdateGroupErrors[keyof UpdateGroupErrors];
+
+export type UpdateGroupResponses = {
+    /**
+     * The changed group.
+     */
+    200: Group;
+};
+
+export type UpdateGroupResponse = UpdateGroupResponses[keyof UpdateGroupResponses];
+
+export type ListGroupMembersData = {
+    body?: never;
+    path: {
+        /**
+         * The group's ID; all-members for All members.
+         */
+        groupId: Id;
+    };
+    query?: {
+        /**
+         * The most items the page holds, 1 to 100. Larger values are reduced to 100.
+         */
+        limit?: number;
+        /**
+         * The nextCursor of the previous page. Omit it for the first page.
+         */
+        cursor?: Cursor;
+    };
+    url: '/groups/{groupId}/members';
+};
+
+export type ListGroupMembersErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type ListGroupMembersError = ListGroupMembersErrors[keyof ListGroupMembersErrors];
+
+export type ListGroupMembersResponses = {
+    /**
+     * One page of allow-list entries.
+     */
+    200: MemberPage;
+};
+
+export type ListGroupMembersResponse = ListGroupMembersResponses[keyof ListGroupMembersResponses];
+
+export type RemoveGroupMemberData = {
+    body?: never;
+    path: {
+        /**
+         * The group's ID; all-members for All members.
+         */
+        groupId: Id;
+        /**
+         * The allow-listed address, percent-encoded. Matched case-insensitively after trimming.
+         */
+        email: Email;
+    };
+    query?: never;
+    url: '/groups/{groupId}/members/{email}';
+};
+
+export type RemoveGroupMemberErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
+     */
+    422: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type RemoveGroupMemberError = RemoveGroupMemberErrors[keyof RemoveGroupMemberErrors];
+
+export type RemoveGroupMemberResponses = {
+    /**
+     * The address's entry, with its groups.
+     */
+    200: Member;
+};
+
+export type RemoveGroupMemberResponse = RemoveGroupMemberResponses[keyof RemoveGroupMemberResponses];
+
+export type AddGroupMemberData = {
+    body?: never;
+    path: {
+        /**
+         * The group's ID; all-members for All members.
+         */
+        groupId: Id;
+        /**
+         * The allow-listed address, percent-encoded. Matched case-insensitively after trimming.
+         */
+        email: Email;
+    };
+    query?: never;
+    url: '/groups/{groupId}/members/{email}';
+};
+
+export type AddGroupMemberErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
+     */
+    422: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type AddGroupMemberError = AddGroupMemberErrors[keyof AddGroupMemberErrors];
+
+export type AddGroupMemberResponses = {
+    /**
+     * The address's entry, with its groups.
+     */
+    200: Member;
+};
+
+export type AddGroupMemberResponse = AddGroupMemberResponses[keyof AddGroupMemberResponses];
+
+export type SetAppGroupsData = {
+    body: AppGroupsPut;
+    path: {
+        appId: Id;
+    };
+    query?: never;
+    url: '/apps/{appId}/groups';
+};
+
+export type SetAppGroupsErrors = {
+    /**
+     * The request does not match this document (request.malformed), or its cursor is not valid (pagination.invalid-cursor). Nothing was changed.
+     */
+    400: ValidationProblem;
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * No such resource, or one the caller may not see; the operation lists the codes.
+     */
+    404: Problem;
+    /**
+     * The request conflicts with the resource's current state; the operation lists the codes. Nothing was changed.
+     */
+    409: Problem;
+    /**
+     * The request body's media type is not one this operation accepts (request.unsupported-media-type, or a code the operation lists).
+     */
+    415: Problem;
+    /**
+     * The request is well-formed but its content is refused; the operation lists the codes. Nothing was changed.
+     */
+    422: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type SetAppGroupsError = SetAppGroupsErrors[keyof SetAppGroupsErrors];
+
+export type SetAppGroupsResponses = {
+    /**
+     * The app with its new groups.
+     */
+    200: App;
+};
+
+export type SetAppGroupsResponse = SetAppGroupsResponses[keyof SetAppGroupsResponses];

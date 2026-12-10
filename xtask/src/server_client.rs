@@ -46,6 +46,11 @@ const OPERATIONS: &[&str] = &[
     "putUploadPart",
     "putUploadArtwork",
     "publishUpload",
+    "listDevices",
+    "listPendingReprovisions",
+    "getAppProvisioning",
+    "createProvisioningProfiles",
+    "reprovisionArtifact",
 ];
 
 pub(crate) fn run(root: &Path, args: &[String]) -> Result<(), String> {
@@ -143,6 +148,7 @@ impl<'a> Generator<'a> {
             let kind = match schema["type"].as_str() {
                 Some("integer") => "u64",
                 Some("string") => "&str",
+                Some("boolean") => "bool",
                 other => return Err(format!("{id}: parameter {name} has type {other:?}")),
             };
             parameters.push(if required {

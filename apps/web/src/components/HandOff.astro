@@ -1,0 +1,39 @@
+---
+/**
+ * Something the page hands to iOS once, as it loads: a requested installation or an enrollment
+ * profile. The script opens the slot's `[data-hand-off]` link at once. Until `expiresAt`, the
+ * elements marked `data-while-valid` show; afterwards those marked `data-once-expired`, rendered
+ * hidden, replace them.
+ */
+interface Props {
+    expiresAt: string;
+    class?: string;
+}
+
+const { expiresAt, class: className } = Astro.props;
+---
+
+<div class:list={[className]} data-hand-off-until={expiresAt}>
+    <slot />
+</div>
+
+<script>
+    // Hands each request to iOS at once, and stops offering its link when it expires.
+    for (const request of document.querySelectorAll<HTMLElement>("[data-hand-off-until]")) {
+        const expire = () => {
+            for (const element of request.querySelectorAll<HTMLElement>("[data-while-valid]")) {
+                element.hidden = true;
+            }
+            for (const element of request.querySelectorAll<HTMLElement>("[data-once-expired]")) {
+                element.hidden = false;
+            }
+        };
+        const remaining = Date.parse(request.dataset.handOffUntil ?? "") - Date.now();
+        if (remaining > 0) {
+            request.querySelector<HTMLAnchorElement>("[data-hand-off]")?.click();
+            setTimeout(expire, remaining);
+        } else {
+            expire();
+        }
+    }
+</script>

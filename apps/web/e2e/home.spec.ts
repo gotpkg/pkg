@@ -1,23 +1,28 @@
 import { adminApi } from "./support/clients";
+import {
+    IOS_26_SAFARI,
+    IOS_27_SAFARI,
+    newUdid,
+    respondAsDevice,
+    startEnrollment,
+} from "./support/devices";
 import { expect, test } from "./support/fixtures";
 import { appGroupIds, createGroup } from "./support/groups";
+import { joinAsNewMember } from "./support/members";
 import { publishFixture } from "./support/publish";
 import { SERVER_SETTINGS } from "./support/servers";
 
 // The home page installs pkg itself and connects it to this server (README "Getting pkg"). pkg is
 // the app whose team and bundle identifier are the server's PKG_SERVER_PKG_TEAM_ID and
-// PKG_SERVER_PKG_BUNDLE_ID. Only this file publishes it, so its app page is checked here too.
+// PKG_SERVER_PKG_BUNDLE_ID. Only this file publishes it, so its app page is checked here too. The
+// administrator here says their iPhone is already registered rather than enrolling it; a member who
+// enrolls gets pkg once a build of it covers their iPhone.
 
 test.describe.configure({ mode: "serial" });
 
 test.use({
     storageState: async ({}, use, testInfo) => use(testInfo.project.metadata.adminState as string),
 });
-
-const IOS_26_SAFARI =
-    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1";
-const IOS_27_SAFARI =
-    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1";
 
 test("before pkg is published, the page states its iOS requirement and offers only the connection", async ({
     page,
@@ -58,7 +63,16 @@ test("once pkg is published, the page requests its installation through a grant"
     });
     await admin.dispose();
 
+    // pkg waits for a device a build includes, until the administrator says theirs is registered.
     await page.goto("/");
+    await expect(
+        page.getByText(
+            "pkg 1.0 (1) can be installed once a build of it includes one of your devices.",
+        ),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Install pkg" })).toHaveCount(0);
+    await page.getByRole("button", { name: "My iPhone is already registered" }).click();
+
     await expect(page.getByText("pkg 1.0 (1).", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Install pkg" }).click();
 
@@ -83,6 +97,47 @@ test("once pkg is published, the page requests its installation through a grant"
     await page.reload();
     await expect(page.getByRole("button", { name: "Install pkg" })).toBeVisible();
     expect(posts).toEqual([]);
+});
+
+test.describe("for a member who enrolled their iPhone", () => {
+    test.use({ storageState: { cookies: [], origins: [] }, userAgent: IOS_27_SAFARI });
+
+    test("pkg is offered once a build of it includes the iPhone, and not before", async ({
+        page,
+        baseURL,
+    }, testInfo) => {
+        await joinAsNewMember(page, baseURL!, testInfo, "rhea@example.test", "Rhea Ready");
+        const challenge = await startEnrollment(page, "Enroll this iPhone");
+        const udid = newUdid();
+        await page.goto(
+            await respondAsDevice(baseURL!, { udid, challenge, deviceName: "Rhea’s iPhone" }),
+        );
+        const device = page
+            .getByRole("list", { name: "Your devices" })
+            .getByRole("listitem")
+            .filter({ hasText: "Rhea’s iPhone" });
+        await expect(device).toContainText("Waiting for the operator");
+        await expect(
+            page.getByText(
+                "pkg 1.0 (1) can be installed once a build of it includes one of your devices.",
+            ),
+        ).toBeVisible();
+        await expect(page.getByRole("button", { name: "Install pkg" })).toHaveCount(0);
+
+        const admin = await adminApi(baseURL!, testInfo);
+        await publishFixture(admin, SERVER_SETTINGS.PKG_SERVER_PKG_TEAM_ID, {
+            name: "pkg",
+            bundleId: SERVER_SETTINGS.PKG_SERVER_PKG_BUNDLE_ID,
+            version: "1.0",
+            build: "2",
+            devices: [udid],
+        });
+        await admin.dispose();
+
+        await page.goto("/");
+        await expect(device).toContainText("Ready");
+        await expect(page.getByRole("button", { name: "Install pkg" })).toBeEnabled();
+    });
 });
 
 test("pkg keeps All members, and its app page says why", async ({ page, request }) => {

@@ -1,6 +1,6 @@
-//! A pkg server: logging in, reading its catalog, managing its members, groups, and who may
-//! download each app, and publishing.
-//! The crate documentation's "Server operations" section is the contract.
+//! A pkg server: logging in, reading its catalog and devices, managing its members, groups, and who
+//! may download each app, publishing, and re-signing. The crate documentation's "Server
+//! operations" section is the contract.
 
 mod access;
 #[expect(dead_code, reason = "generated from the whole contract; pkg reads only some fields")]
@@ -9,6 +9,7 @@ mod browser;
 mod catalog;
 mod connections;
 mod context;
+mod devices;
 mod groups;
 mod http;
 mod ipa;
@@ -17,6 +18,7 @@ mod members;
 mod oauth;
 mod origin;
 mod publish;
+mod resign;
 mod secrets;
 mod session;
 mod version;
@@ -29,6 +31,9 @@ pub use catalog::{
 pub use connections::ServerConnection;
 pub use context::ServerContext;
 pub(crate) use context::server_context;
+pub use devices::{
+    DeviceMember, DeviceRegistration, MissingApp, ServerDevice, ServerDevices, ServerDevicesRequest,
+};
 pub use groups::{
     GroupApp, GroupCreateReceipt, GroupCreateRequest, GroupDeleteReceipt, GroupDeleteRequest,
     GroupMembers, GroupMembersRequest, GroupMembershipReceipt, GroupMembershipRequest,
@@ -46,5 +51,9 @@ pub use publish::{
     AppleVerification, BuildNumberSource, CurrentBuild, ExpectedCurrent, ExportMethod,
     ICloudEnvironment, Notifications, PublishReceipt, PublishRequest, PublishSource,
     PublishSourceKind, PublishedApp, PublishedArtifact, PublishedRelease, XcodeInputs,
+};
+pub use resign::{
+    MIN_POLL, MissingDevice, ResignApp, ResignArtifact, ResignReceipt, ResignRequest,
+    ResignTrigger, ResignedApp, SigningIdentity, WatchRequest, parse_interval,
 };
 pub use secrets::{PlatformSecrets, SECRET_SERVICE, SecretStore};

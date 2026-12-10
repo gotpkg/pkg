@@ -1,9 +1,12 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import { testContext } from "../../test/context";
+import { type TestContext, testContext } from "../../test/context";
 import { seedMember } from "../../test/members";
 import { asPublisher, publishFixture } from "../../test/publishing";
 import { withdrawArtifact } from "../catalog/administration";
+import { artifacts } from "../db/catalog";
+import { grants } from "../db/delivery";
 import { removeMember } from "../membership/removal";
 import { parsePlist } from "../plist/plist";
 import { type DownloadRequest, serveDownload } from "./downloads";
@@ -39,6 +42,19 @@ async function refusal(promise: Promise<unknown>) {
         () => "served",
         (error: { code?: string }) => error.code,
     );
+}
+
+/** What re-provisioning does to the artifact's row: point it at other bytes. */
+async function replaceIpa(context: TestContext, artifactId: string, bytes: Uint8Array) {
+    await context.storage.put("artifacts/replacement.ipa", bytes);
+    await context.persistence.db
+        .update(artifacts)
+        .set({
+            storageKey: "artifacts/replacement.ipa",
+            sha256: "f".repeat(64),
+            size: bytes.length,
+        })
+        .where(eq(artifacts.id, artifactId));
 }
 
 describe("createInstallationGrant", () => {
@@ -158,5 +174,38 @@ describe("serveDownload", () => {
         const removed = await granted();
         await removeMember(removed.context, removed.admin, "member@example.com");
         expect(await refusal(removed.request())).toMatch(/^download\./);
+    });
+
+    it("keeps serving the IPA, size and ETag it was issued for after the artifact's IPA changes", async () => {
+        const { context, member, receipt, request, ipa } = await granted();
+        const replacement = new Uint8Array(ipa.length + 10).fill(7);
+        await replaceIpa(context, receipt.artifact.id, replacement);
+        const pinned = await request();
+        expect(pinned.headers.get("Content-Length")).toBe(String(ipa.length));
+        expect(pinned.headers.get("ETag")).toBe(`"${receipt.artifact.sha256}"`);
+        expect(new Uint8Array(await pinned.arrayBuffer())).toEqual(ipa);
+        const later = await createInstallationGrant(context, member, receipt.artifact.id);
+        const fresh = await serveDownload(context, {
+            token: new URL(later.manifestUrl).pathname.split("/")[2] ?? "",
+            file: "ipa",
+            method: "GET",
+            range: null,
+            ifNoneMatch: null,
+            ifRange: null,
+        });
+        expect(fresh.headers.get("ETag")).toBe(`"${"f".repeat(64)}"`);
+        expect(new Uint8Array(await fresh.arrayBuffer())).toEqual(replacement);
+    });
+
+    it("serves the artifact's current IPA to a grant that recorded none", async () => {
+        const { context, receipt, request } = await granted();
+        await context.persistence.db
+            .update(grants)
+            .set({ storageKey: null, sha256: null, size: null });
+        const replacement = new Uint8Array(50).fill(7);
+        await replaceIpa(context, receipt.artifact.id, replacement);
+        const response = await request();
+        expect(response.headers.get("Content-Length")).toBe("50");
+        expect(new Uint8Array(await response.arrayBuffer())).toEqual(replacement);
     });
 });

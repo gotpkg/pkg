@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddGroupMemberData, AddGroupMemberErrors, AddGroupMemberResponses, AddPasswordData, AddPasswordErrors, AddPasswordResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckForUpdateData, CheckForUpdateErrors, CheckForUpdateResponses, CreateAutomationCredentialData, CreateAutomationCredentialErrors, CreateAutomationCredentialResponses, CreateGroupData, CreateGroupErrors, CreateGroupResponses, CreateInstallationGrantData, CreateInstallationGrantErrors, CreateInstallationGrantResponses, CreateUpdateGrantData, CreateUpdateGrantErrors, CreateUpdateGrantResponses, CreateUploadData, CreateUploadErrors, CreateUploadResponses, DeleteClientData, DeleteClientErrors, DeleteClientResponses, DeleteGroupData, DeleteGroupErrors, DeleteGroupResponses, DeleteMyImageData, DeleteMyImageErrors, DeleteMyImageResponses, DeleteMyInstallationData, DeleteMyInstallationErrors, DeleteMyInstallationResponses, DeletePushSubscriptionData, DeletePushSubscriptionErrors, DeletePushSubscriptionResponses, DeleteUploadData, DeleteUploadErrors, DeleteUploadResponses, GeneratePasskeyRegistrationOptionsData, GeneratePasskeyRegistrationOptionsErrors, GeneratePasskeyRegistrationOptionsResponses, GetAppArtworkData, GetAppArtworkErrors, GetAppArtworkResponses, GetAppData, GetAppErrors, GetAppResponses, GetArtifactData, GetArtifactErrors, GetArtifactResponses, GetAuthErrorData, GetAuthErrorErrors, GetAuthErrorResponses, GetAuthOauth2AuthorizeData, GetAuthOauth2AuthorizeErrors, GetAuthOauth2PublicClientData, GetAuthOauth2PublicClientErrors, GetAuthOkData, GetAuthOkErrors, GetAuthOkResponses, GetAuthPasskeyListUserPasskeysData, GetAuthPasskeyListUserPasskeysErrors, GetAuthPasskeyListUserPasskeysResponses, GetDownloadArtifactData, GetDownloadArtifactErrors, GetDownloadArtifactResponses, GetDownloadManifestData, GetDownloadManifestErrors, GetDownloadManifestResponses, GetGroupData, GetGroupErrors, GetGroupResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMemberImageData, GetMemberImageErrors, GetMemberImageResponses, GetMeResponses, GetServerData, GetServerErrors, GetServerResponses, GetSessionData, GetSessionErrors, GetSessionPostData, GetSessionPostErrors, GetSessionPostResponses, GetSessionResponses, GetUploadData, GetUploadErrors, GetUploadResponses, HeadDownloadArtifactData, HeadDownloadArtifactErrors, HeadDownloadArtifactResponses, HeadDownloadManifestData, HeadDownloadManifestErrors, HeadDownloadManifestResponses, InspectInvitationData, InspectInvitationErrors, InspectInvitationResponses, IssueUpdateCredentialData, IssueUpdateCredentialErrors, IssueUpdateCredentialResponses, ListAppInstallationsData, ListAppInstallationsErrors, ListAppInstallationsResponses, ListAppsData, ListAppsErrors, ListAppsResponses, ListAutomationCredentialsData, ListAutomationCredentialsErrors, ListAutomationCredentialsResponses, ListGroupMembersData, ListGroupMembersErrors, ListGroupMembersResponses, ListGroupsData, ListGroupsErrors, ListGroupsResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListMyInstallationsData, ListMyInstallationsErrors, ListMyInstallationsResponses, ListNotificationFailuresData, ListNotificationFailuresErrors, ListNotificationFailuresResponses, ListReleasesData, ListReleasesErrors, ListReleasesResponses, ListUserAccountsData, ListUserAccountsErrors, ListUserAccountsResponses, ListUserSessionsData, ListUserSessionsErrors, ListUserSessionsResponses, PasskeyGenerateAuthenticateOptionsData, PasskeyGenerateAuthenticateOptionsErrors, PasskeyGenerateAuthenticateOptionsResponses, PasskeyVerifyAuthenticationData, PasskeyVerifyAuthenticationErrors, PasskeyVerifyAuthenticationResponses, PasskeyVerifyRegistrationData, PasskeyVerifyRegistrationErrors, PasskeyVerifyRegistrationResponses, PostAuthOauth2AuthorizeData, PostAuthOauth2AuthorizeErrors, PostAuthOauth2ConsentData, PostAuthOauth2ConsentErrors, PostAuthOauth2ConsentResponses, PostAuthOauth2ContinueData, PostAuthOauth2ContinueErrors, PostAuthOauth2ContinueResponses, PostAuthOauth2RevokeData, PostAuthOauth2RevokeErrors, PostAuthOauth2RevokeResponses, PostAuthOauth2TokenData, PostAuthOauth2TokenErrors, PostAuthOauth2TokenResponses, PostAuthPasskeyDeletePasskeyData, PostAuthPasskeyDeletePasskeyErrors, PostAuthPasskeyDeletePasskeyResponses, PostAuthPasskeyUpdatePasskeyData, PostAuthPasskeyUpdatePasskeyErrors, PostAuthPasskeyUpdatePasskeyResponses, PostAuthRevokeOtherSessionsData, PostAuthRevokeOtherSessionsErrors, PostAuthRevokeOtherSessionsResponses, PostAuthRevokeSessionData, PostAuthRevokeSessionErrors, PostAuthRevokeSessionResponses, PostAuthRevokeSessionsData, PostAuthRevokeSessionsErrors, PostAuthRevokeSessionsResponses, PostAuthSignInUsernameData, PostAuthSignInUsernameErrors, PostAuthSignInUsernameResponses, PostAuthTwoFactorDisableData, PostAuthTwoFactorDisableErrors, PostAuthTwoFactorDisableResponses, PostAuthTwoFactorEnableData, PostAuthTwoFactorEnableErrors, PostAuthTwoFactorEnableResponses, PostAuthTwoFactorVerifyTotpData, PostAuthTwoFactorVerifyTotpErrors, PostAuthTwoFactorVerifyTotpResponses, PreflightPublicationData, PreflightPublicationErrors, PreflightPublicationResponses, PublishUploadData, PublishUploadErrors, PublishUploadResponses, PutMemberData, PutMemberErrors, PutMemberResponses, PutMyImageData, PutMyImageErrors, PutMyImageResponses, PutPushSubscriptionData, PutPushSubscriptionErrors, PutPushSubscriptionResponses, PutUploadArtworkData, PutUploadArtworkErrors, PutUploadArtworkResponses, PutUploadPartData, PutUploadPartErrors, PutUploadPartResponses, RemoveGroupMemberData, RemoveGroupMemberErrors, RemoveGroupMemberResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RenewInvitationData, RenewInvitationErrors, RenewInvitationResponses, ReportLaunchData, ReportLaunchErrors, ReportLaunchResponses, RequestPasswordResetData, RequestPasswordResetErrors, RequestPasswordResetResponses, ResetPasswordCallbackData, ResetPasswordCallbackErrors, ResetPasswordCallbackResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RevokeAutomationCredentialData, RevokeAutomationCredentialErrors, RevokeAutomationCredentialResponses, RevokeFoundUpdateCredentialData, RevokeFoundUpdateCredentialErrors, RevokeFoundUpdateCredentialResponses, RevokeUpdateCredentialData, RevokeUpdateCredentialErrors, RevokeUpdateCredentialResponses, SetAppGroupsData, SetAppGroupsErrors, SetAppGroupsResponses, SetCurrentArtifactData, SetCurrentArtifactErrors, SetCurrentArtifactResponses, SignInEmailData, SignInEmailErrors, SignInEmailResponses, SignInWithMagicLinkData, SignInWithMagicLinkErrors, SignInWithMagicLinkResponses, SignOutData, SignOutErrors, SignOutResponses, UpdateGroupData, UpdateGroupErrors, UpdateGroupResponses, UpdateMeData, UpdateMeErrors, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateMeResponses, VerifyMagicLinkData, VerifyMagicLinkErrors, VerifyMagicLinkResponses, WithdrawArtifactData, WithdrawArtifactErrors, WithdrawArtifactResponses } from './types.gen';
+import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddGroupMemberData, AddGroupMemberErrors, AddGroupMemberResponses, AddPasswordData, AddPasswordErrors, AddPasswordResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckForUpdateData, CheckForUpdateErrors, CheckForUpdateResponses, CreateAutomationCredentialData, CreateAutomationCredentialErrors, CreateAutomationCredentialResponses, CreateDeviceEnrollmentData, CreateDeviceEnrollmentErrors, CreateDeviceEnrollmentResponses, CreateGroupData, CreateGroupErrors, CreateGroupResponses, CreateInstallationGrantData, CreateInstallationGrantErrors, CreateInstallationGrantResponses, CreateProvisioningProfilesData, CreateProvisioningProfilesErrors, CreateProvisioningProfilesResponses, CreateUpdateGrantData, CreateUpdateGrantErrors, CreateUpdateGrantResponses, CreateUploadData, CreateUploadErrors, CreateUploadResponses, CreateWebhookEndpointData, CreateWebhookEndpointErrors, CreateWebhookEndpointResponses, DeleteClientData, DeleteClientErrors, DeleteClientResponses, DeleteGroupData, DeleteGroupErrors, DeleteGroupResponses, DeleteMyImageData, DeleteMyImageErrors, DeleteMyImageResponses, DeleteMyInstallationData, DeleteMyInstallationErrors, DeleteMyInstallationResponses, DeletePushSubscriptionData, DeletePushSubscriptionErrors, DeletePushSubscriptionResponses, DeleteUploadData, DeleteUploadErrors, DeleteUploadResponses, DeleteWebhookEndpointData, DeleteWebhookEndpointErrors, DeleteWebhookEndpointResponses, DownloadArtifactIpaData, DownloadArtifactIpaErrors, DownloadArtifactIpaResponses, GeneratePasskeyRegistrationOptionsData, GeneratePasskeyRegistrationOptionsErrors, GeneratePasskeyRegistrationOptionsResponses, GetAppArtworkData, GetAppArtworkErrors, GetAppArtworkResponses, GetAppData, GetAppErrors, GetAppProvisioningData, GetAppProvisioningErrors, GetAppProvisioningResponses, GetAppResponses, GetArtifactData, GetArtifactErrors, GetArtifactResponses, GetAuthErrorData, GetAuthErrorErrors, GetAuthErrorResponses, GetAuthOauth2AuthorizeData, GetAuthOauth2AuthorizeErrors, GetAuthOauth2PublicClientData, GetAuthOauth2PublicClientErrors, GetAuthOkData, GetAuthOkErrors, GetAuthOkResponses, GetAuthPasskeyListUserPasskeysData, GetAuthPasskeyListUserPasskeysErrors, GetAuthPasskeyListUserPasskeysResponses, GetDeviceEnrollmentProfileData, GetDeviceEnrollmentProfileErrors, GetDeviceEnrollmentProfileResponses, GetDownloadArtifactData, GetDownloadArtifactErrors, GetDownloadArtifactResponses, GetDownloadManifestData, GetDownloadManifestErrors, GetDownloadManifestResponses, GetGroupData, GetGroupErrors, GetGroupResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMemberImageData, GetMemberImageErrors, GetMemberImageResponses, GetMeResponses, GetServerData, GetServerErrors, GetServerResponses, GetSessionData, GetSessionErrors, GetSessionPostData, GetSessionPostErrors, GetSessionPostResponses, GetSessionResponses, GetUploadData, GetUploadErrors, GetUploadResponses, HeadDownloadArtifactData, HeadDownloadArtifactErrors, HeadDownloadArtifactResponses, HeadDownloadManifestData, HeadDownloadManifestErrors, HeadDownloadManifestResponses, InspectInvitationData, InspectInvitationErrors, InspectInvitationResponses, IssueUpdateCredentialData, IssueUpdateCredentialErrors, IssueUpdateCredentialResponses, ListAppInstallationsData, ListAppInstallationsErrors, ListAppInstallationsResponses, ListAppsData, ListAppsErrors, ListAppsResponses, ListAutomationCredentialsData, ListAutomationCredentialsErrors, ListAutomationCredentialsResponses, ListDevicesData, ListDevicesErrors, ListDevicesResponses, ListGroupMembersData, ListGroupMembersErrors, ListGroupMembersResponses, ListGroupsData, ListGroupsErrors, ListGroupsResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListMyDevicesData, ListMyDevicesErrors, ListMyDevicesResponses, ListMyInstallationsData, ListMyInstallationsErrors, ListMyInstallationsResponses, ListNotificationFailuresData, ListNotificationFailuresErrors, ListNotificationFailuresResponses, ListPendingReprovisionsData, ListPendingReprovisionsErrors, ListPendingReprovisionsResponses, ListReleasesData, ListReleasesErrors, ListReleasesResponses, ListUserAccountsData, ListUserAccountsErrors, ListUserAccountsResponses, ListUserSessionsData, ListUserSessionsErrors, ListUserSessionsResponses, ListWebhookEndpointsData, ListWebhookEndpointsErrors, ListWebhookEndpointsResponses, ListWebhookFailuresData, ListWebhookFailuresErrors, ListWebhookFailuresResponses, PasskeyGenerateAuthenticateOptionsData, PasskeyGenerateAuthenticateOptionsErrors, PasskeyGenerateAuthenticateOptionsResponses, PasskeyVerifyAuthenticationData, PasskeyVerifyAuthenticationErrors, PasskeyVerifyAuthenticationResponses, PasskeyVerifyRegistrationData, PasskeyVerifyRegistrationErrors, PasskeyVerifyRegistrationResponses, PostAuthOauth2AuthorizeData, PostAuthOauth2AuthorizeErrors, PostAuthOauth2ConsentData, PostAuthOauth2ConsentErrors, PostAuthOauth2ConsentResponses, PostAuthOauth2ContinueData, PostAuthOauth2ContinueErrors, PostAuthOauth2ContinueResponses, PostAuthOauth2RevokeData, PostAuthOauth2RevokeErrors, PostAuthOauth2RevokeResponses, PostAuthOauth2TokenData, PostAuthOauth2TokenErrors, PostAuthOauth2TokenResponses, PostAuthPasskeyDeletePasskeyData, PostAuthPasskeyDeletePasskeyErrors, PostAuthPasskeyDeletePasskeyResponses, PostAuthPasskeyUpdatePasskeyData, PostAuthPasskeyUpdatePasskeyErrors, PostAuthPasskeyUpdatePasskeyResponses, PostAuthRevokeOtherSessionsData, PostAuthRevokeOtherSessionsErrors, PostAuthRevokeOtherSessionsResponses, PostAuthRevokeSessionData, PostAuthRevokeSessionErrors, PostAuthRevokeSessionResponses, PostAuthRevokeSessionsData, PostAuthRevokeSessionsErrors, PostAuthRevokeSessionsResponses, PostAuthSignInUsernameData, PostAuthSignInUsernameErrors, PostAuthSignInUsernameResponses, PostAuthTwoFactorDisableData, PostAuthTwoFactorDisableErrors, PostAuthTwoFactorDisableResponses, PostAuthTwoFactorEnableData, PostAuthTwoFactorEnableErrors, PostAuthTwoFactorEnableResponses, PostAuthTwoFactorVerifyTotpData, PostAuthTwoFactorVerifyTotpErrors, PostAuthTwoFactorVerifyTotpResponses, PreflightPublicationData, PreflightPublicationErrors, PreflightPublicationResponses, PublishUploadData, PublishUploadErrors, PublishUploadResponses, PutMemberData, PutMemberErrors, PutMemberResponses, PutMyImageData, PutMyImageErrors, PutMyImageResponses, PutPushSubscriptionData, PutPushSubscriptionErrors, PutPushSubscriptionResponses, PutUploadArtworkData, PutUploadArtworkErrors, PutUploadArtworkResponses, PutUploadPartData, PutUploadPartErrors, PutUploadPartResponses, RecordDeviceData, RecordDeviceErrors, RecordDeviceResponses, RemoveGroupMemberData, RemoveGroupMemberErrors, RemoveGroupMemberResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RemoveMyDeviceData, RemoveMyDeviceErrors, RemoveMyDeviceResponses, RenewInvitationData, RenewInvitationErrors, RenewInvitationResponses, ReportLaunchData, ReportLaunchErrors, ReportLaunchResponses, ReprovisionArtifactData, ReprovisionArtifactErrors, ReprovisionArtifactResponses, RequestPasswordResetData, RequestPasswordResetErrors, RequestPasswordResetResponses, ResetPasswordCallbackData, ResetPasswordCallbackErrors, ResetPasswordCallbackResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RetryDeviceRegistrationData, RetryDeviceRegistrationErrors, RetryDeviceRegistrationResponses, RevokeAutomationCredentialData, RevokeAutomationCredentialErrors, RevokeAutomationCredentialResponses, RevokeFoundUpdateCredentialData, RevokeFoundUpdateCredentialErrors, RevokeFoundUpdateCredentialResponses, RevokeUpdateCredentialData, RevokeUpdateCredentialErrors, RevokeUpdateCredentialResponses, RotateWebhookSecretData, RotateWebhookSecretErrors, RotateWebhookSecretResponses, SetAppGroupsData, SetAppGroupsErrors, SetAppGroupsResponses, SetCurrentArtifactData, SetCurrentArtifactErrors, SetCurrentArtifactResponses, SignInEmailData, SignInEmailErrors, SignInEmailResponses, SignInWithMagicLinkData, SignInWithMagicLinkErrors, SignInWithMagicLinkResponses, SignOutData, SignOutErrors, SignOutResponses, SubmitDeviceEnrollmentResponseData, SubmitDeviceEnrollmentResponseErrors, SubmitDeviceEnrollmentResponseResponses, TestWebhookEndpointData, TestWebhookEndpointErrors, TestWebhookEndpointResponses, UpdateGroupData, UpdateGroupErrors, UpdateGroupResponses, UpdateMeData, UpdateMeErrors, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateMeResponses, UpdateMyDeviceData, UpdateMyDeviceErrors, UpdateMyDeviceResponses, UpdateWebhookEndpointData, UpdateWebhookEndpointErrors, UpdateWebhookEndpointResponses, VerifyMagicLinkData, VerifyMagicLinkErrors, VerifyMagicLinkResponses, WithdrawArtifactData, WithdrawArtifactErrors, WithdrawArtifactResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -48,7 +48,7 @@ export const getMe = <ThrowOnError extends boolean = false>(options?: Options<Ge
 });
 
 /**
- * Change the signed-in member's name.
+ * Change the signed-in member's name or device-enrollment choice.
  *
  * Problem codes: member.name-required (422).
  */
@@ -225,178 +225,6 @@ export const putMember = <ThrowOnError extends boolean = false>(options: Options
 });
 
 /**
- * List the server's groups, one page at a time: All members first, then custom groups by name.
- *
- * Problem codes: pagination.invalid-cursor (400), auth.forbidden (403).
- */
-export const listGroups = <ThrowOnError extends boolean = false>(options?: Options<ListGroupsData, ThrowOnError>): RequestResult<ListGroupsResponses, ListGroupsErrors, ThrowOnError> => (options?.client ?? client).get<ListGroupsResponses, ListGroupsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: '__Secure-pkg-server.session_token',
-            type: 'apiKey'
-        }, {
-            key: 'bearer',
-            scheme: 'bearer',
-            type: 'http'
-        }],
-    url: '/groups',
-    ...options
-});
-
-/**
- * Create a custom group.
- *
- * The group starts with no members and no apps.
- *
- * Problem codes: auth.forbidden (403), request.invalid (422), group.name-taken (409).
- */
-export const createGroup = <ThrowOnError extends boolean = false>(options: Options<CreateGroupData, ThrowOnError>): RequestResult<CreateGroupResponses, CreateGroupErrors, ThrowOnError> => (options.client ?? client).post<CreateGroupResponses, CreateGroupErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: '__Secure-pkg-server.session_token',
-            type: 'apiKey'
-        }, {
-            key: 'bearer',
-            scheme: 'bearer',
-            type: 'http'
-        }],
-    url: '/groups',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Delete a custom group.
- *
- * In one write, the group loses its members and every app stops naming it. An app it was the only group of is left with none, so only administrators can see and download it; the app never falls back to All members. All members cannot be deleted.
- *
- * Problem codes: auth.forbidden (403), group.not-found (404), group.built-in (409).
- */
-export const deleteGroup = <ThrowOnError extends boolean = false>(options: Options<DeleteGroupData, ThrowOnError>): RequestResult<DeleteGroupResponses, DeleteGroupErrors, ThrowOnError> => (options.client ?? client).delete<DeleteGroupResponses, DeleteGroupErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: '__Secure-pkg-server.session_token',
-            type: 'apiKey'
-        }, {
-            key: 'bearer',
-            scheme: 'bearer',
-            type: 'http'
-        }],
-    url: '/groups/{groupId}',
-    ...options
-});
-
-/**
- * Read a group and the apps it may download.
- *
- * Problem codes: auth.forbidden (403), group.not-found (404).
- */
-export const getGroup = <ThrowOnError extends boolean = false>(options: Options<GetGroupData, ThrowOnError>): RequestResult<GetGroupResponses, GetGroupErrors, ThrowOnError> => (options.client ?? client).get<GetGroupResponses, GetGroupErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: '__Secure-pkg-server.session_token',
-            type: 'apiKey'
-        }, {
-            key: 'bearer',
-            scheme: 'bearer',
-            type: 'http'
-        }],
-    url: '/groups/{groupId}',
-    ...options
-});
-
-/**
- * Rename a custom group or change its description.
- *
- * All members cannot be changed.
- *
- * Problem codes: auth.forbidden (403), group.not-found (404), group.built-in (409), group.name-taken (409), request.invalid (422).
- */
-export const updateGroup = <ThrowOnError extends boolean = false>(options: Options<UpdateGroupData, ThrowOnError>): RequestResult<UpdateGroupResponses, UpdateGroupErrors, ThrowOnError> => (options.client ?? client).patch<UpdateGroupResponses, UpdateGroupErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: '__Secure-pkg-server.session_token',
-            type: 'apiKey'
-        }, {
-            key: 'bearer',
-            scheme: 'bearer',
-            type: 'http'
-        }],
-    url: '/groups/{groupId}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/merge-patch+json',
-        ...options.headers
-    }
-});
-
-/**
- * List a group's addresses, one page at a time, in address order.
- *
- * All members lists every invited or active address on the allow list.
- *
- * Problem codes: pagination.invalid-cursor (400), auth.forbidden (403), group.not-found (404).
- */
-export const listGroupMembers = <ThrowOnError extends boolean = false>(options: Options<ListGroupMembersData, ThrowOnError>): RequestResult<ListGroupMembersResponses, ListGroupMembersErrors, ThrowOnError> => (options.client ?? client).get<ListGroupMembersResponses, ListGroupMembersErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: '__Secure-pkg-server.session_token',
-            type: 'apiKey'
-        }, {
-            key: 'bearer',
-            scheme: 'bearer',
-            type: 'http'
-        }],
-    url: '/groups/{groupId}/members',
-    ...options
-});
-
-/**
- * Take an address out of a custom group.
- *
- * Idempotent: removing an address the group does not list changes nothing. The address loses access at once to every app it could download only through this group, including through download links it already holds. All members cannot be edited.
- *
- * Problem codes: auth.forbidden (403), group.not-found (404), member.not-found (404), member.invalid-email (422), group.built-in (409).
- */
-export const removeGroupMember = <ThrowOnError extends boolean = false>(options: Options<RemoveGroupMemberData, ThrowOnError>): RequestResult<RemoveGroupMemberResponses, RemoveGroupMemberErrors, ThrowOnError> => (options.client ?? client).delete<RemoveGroupMemberResponses, RemoveGroupMemberErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: '__Secure-pkg-server.session_token',
-            type: 'apiKey'
-        }, {
-            key: 'bearer',
-            scheme: 'bearer',
-            type: 'http'
-        }],
-    url: '/groups/{groupId}/members/{email}',
-    ...options
-});
-
-/**
- * Add an invited or active address to a custom group.
- *
- * Idempotent: adding an address the group already lists changes nothing. An invited address can be added before it joins. A disabled or unlisted address cannot, and All members cannot be edited.
- *
- * Problem codes: auth.forbidden (403), group.not-found (404), member.not-found (404), member.invalid-email (422), group.built-in (409), member.disabled (409).
- */
-export const addGroupMember = <ThrowOnError extends boolean = false>(options: Options<AddGroupMemberData, ThrowOnError>): RequestResult<AddGroupMemberResponses, AddGroupMemberErrors, ThrowOnError> => (options.client ?? client).put<AddGroupMemberResponses, AddGroupMemberErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: '__Secure-pkg-server.session_token',
-            type: 'apiKey'
-        }, {
-            key: 'bearer',
-            scheme: 'bearer',
-            type: 'http'
-        }],
-    url: '/groups/{groupId}/members/{email}',
-    ...options
-});
-
-/**
  * List the catalog's apps, one page at a time, by name.
  *
  * Members see only the apps they may access: those assigned to All members or to a custom group that lists their address. Administrators see every app, with its groups. The filter applies before paging, so pages and cursors reveal nothing about other apps.
@@ -498,31 +326,6 @@ export const setCurrentArtifact = <ThrowOnError extends boolean = false>(options
             type: 'http'
         }],
     url: '/apps/{appId}/current',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Choose the groups that may download an app.
- *
- * Replaces the app's groups. Members outside every chosen group stop seeing the app, and lose its builds, download links, notifications and updates, at once; an empty list leaves the app to administrators only. The server's pkg app, the app with PKG_SERVER_PKG_TEAM_ID and PKG_SERVER_PKG_BUNDLE_ID, must keep All members, because members install every other app through it. All members already holds every address a custom group can hold, so it is chosen alone or not at all: a list with both is refused.
- *
- * Problem codes: auth.forbidden (403), app.not-found (404), group.unknown (422), app.all-members-required (409), app.all-members-combined (422).
- */
-export const setAppGroups = <ThrowOnError extends boolean = false>(options: Options<SetAppGroupsData, ThrowOnError>): RequestResult<SetAppGroupsResponses, SetAppGroupsErrors, ThrowOnError> => (options.client ?? client).put<SetAppGroupsResponses, SetAppGroupsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: '__Secure-pkg-server.session_token',
-            type: 'apiKey'
-        }, {
-            key: 'bearer',
-            scheme: 'bearer',
-            type: 'http'
-        }],
-    url: '/apps/{appId}/groups',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -1123,6 +926,497 @@ export const reportLaunch = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
+ * List the signed-in member's enrolled devices.
+ */
+export const listMyDevices = <ThrowOnError extends boolean = false>(options?: Options<ListMyDevicesData, ThrowOnError>): RequestResult<ListMyDevicesResponses, ListMyDevicesErrors, ThrowOnError> => (options?.client ?? client).get<ListMyDevicesResponses, ListMyDevicesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/me/devices',
+    ...options
+});
+
+/**
+ * Remove one of the signed-in member's devices.
+ *
+ * The device stops being included in pkg-managed provisioning profiles the server generates from now on. It stays registered, and enabled, in the operator's Apple developer account: Apple never gives a device slot back, and the operator may still use the device in Xcode. Builds that already cover it keep working until their profiles expire.
+ *
+ * Problem codes: device.not-found (404).
+ */
+export const removeMyDevice = <ThrowOnError extends boolean = false>(options: Options<RemoveMyDeviceData, ThrowOnError>): RequestResult<RemoveMyDeviceResponses, RemoveMyDeviceErrors, ThrowOnError> => (options.client ?? client).delete<RemoveMyDeviceResponses, RemoveMyDeviceErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/me/devices/{deviceId}',
+    ...options
+});
+
+/**
+ * Rename one of the signed-in member's devices.
+ *
+ * Problem codes: device.not-found (404), device.label-required (422).
+ */
+export const updateMyDevice = <ThrowOnError extends boolean = false>(options: Options<UpdateMyDeviceData, ThrowOnError>): RequestResult<UpdateMyDeviceResponses, UpdateMyDeviceErrors, ThrowOnError> => (options.client ?? client).patch<UpdateMyDeviceResponses, UpdateMyDeviceErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/me/devices/{deviceId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/merge-patch+json',
+        ...options.headers
+    }
+});
+
+/**
+ * Start enrolling a device for the signed-in member.
+ *
+ * Creates an enrollment that expires after 15 minutes and completes once. Its profile, opened in Safari on the device and installed in Settings, makes iOS send the device's identifier, model, OS build and name to POST /api/device-enrollments/responses, then return the member to the website. Installing it leaves no configuration profile on the device. A new enrollment does not end earlier ones.
+ *
+ * Problem codes: device.limit-reached (409).
+ */
+export const createDeviceEnrollment = <ThrowOnError extends boolean = false>(options?: Options<CreateDeviceEnrollmentData, ThrowOnError>): RequestResult<CreateDeviceEnrollmentResponses, CreateDeviceEnrollmentErrors, ThrowOnError> => (options?.client ?? client).post<CreateDeviceEnrollmentResponses, CreateDeviceEnrollmentErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/me/device-enrollments',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * Download an enrollment's profile.
+ *
+ * A Profile Service configuration profile (application/x-apple-aspen-config) asking the device for its UDID, PRODUCT, VERSION and DEVICE_NAME, with the enrollment's single-use challenge. It is signed when the server has a profile-signing certificate, so iOS shows it as verified, and unsigned otherwise. Cache-Control: private, no-store.
+ *
+ * Problem codes: enrollment.not-found (404), enrollment.used (409), enrollment.expired (410).
+ */
+export const getDeviceEnrollmentProfile = <ThrowOnError extends boolean = false>(options: Options<GetDeviceEnrollmentProfileData, ThrowOnError>): RequestResult<GetDeviceEnrollmentProfileResponses, GetDeviceEnrollmentProfileErrors, ThrowOnError> => (options.client ?? client).get<GetDeviceEnrollmentProfileResponses, GetDeviceEnrollmentProfileErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/me/device-enrollments/{enrollmentId}/profile',
+    ...options
+});
+
+/**
+ * Receive a device's answer to an enrollment profile.
+ *
+ * iOS Settings sends this, not a browser: the body is the CMS signed data (application/pkcs7-signature) whose content is the property list of the device's attributes and the challenge. It carries no session; the challenge alone binds it to the enrollment and its member, and works once. The server does not verify the device's signing certificate. A request whose content is a well-formed property list is always answered 301, which ends the installation without leaving a profile and opens Location in Safari: the page the enrollment named, with enrollment=received when the device was recorded, or enrollment= and the reason it was not: unknown, expired, used, taken (enrolled to another active member), limit-reached or unsupported (not an iPhone, iPad or iPod touch). Enrolling a device already enrolled to the same member refreshes its details.
+ *
+ * Problem codes: enrollment.malformed (400), request.too-large (413).
+ */
+export const submitDeviceEnrollmentResponse = <ThrowOnError extends boolean = false>(options: Options<SubmitDeviceEnrollmentResponseData, ThrowOnError>): RequestResult<SubmitDeviceEnrollmentResponseResponses, SubmitDeviceEnrollmentResponseErrors, ThrowOnError> => (options.client ?? client).post<SubmitDeviceEnrollmentResponseResponses, SubmitDeviceEnrollmentResponseErrors, ThrowOnError>({
+    bodySerializer: null,
+    url: '/device-enrollments/responses',
+    ...options,
+    headers: {
+        'Content-Type': 'application/pkcs7-signature',
+        ...options.headers
+    }
+});
+
+/**
+ * List every member's enrolled devices.
+ *
+ * Newest enrollment first. pending=true lists only enabled devices missing from at least one current build their member may download.
+ *
+ * Problem codes: auth.forbidden (403), pagination.invalid-cursor (400).
+ */
+export const listDevices = <ThrowOnError extends boolean = false>(options?: Options<ListDevicesData, ThrowOnError>): RequestResult<ListDevicesResponses, ListDevicesErrors, ThrowOnError> => (options?.client ?? client).get<ListDevicesResponses, ListDevicesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/devices',
+    ...options
+});
+
+/**
+ * Record a device for an active member.
+ *
+ * For a device that cannot open the enrollment profile, such as one whose UDID the operator already has. The member's device limit does not apply. With App Store Connect credentials, the device is then registered like an enrolled one.
+ *
+ * Problem codes: auth.forbidden (403), member.not-found (404), member.inactive (403), device.invalid-identifier (422), device.taken (409).
+ */
+export const recordDevice = <ThrowOnError extends boolean = false>(options: Options<RecordDeviceData, ThrowOnError>): RequestResult<RecordDeviceResponses, RecordDeviceErrors, ThrowOnError> => (options.client ?? client).post<RecordDeviceResponses, RecordDeviceErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/devices',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Register a device with Apple again after a permanent failure.
+ *
+ * Returns the device to pending, so the next registration run tries again, for example after the operator freed a device slot or replaced the App Store Connect key.
+ *
+ * Problem codes: auth.forbidden (403), device.not-found (404), device.registration-not-failed (409).
+ */
+export const retryDeviceRegistration = <ThrowOnError extends boolean = false>(options: Options<RetryDeviceRegistrationData, ThrowOnError>): RequestResult<RetryDeviceRegistrationResponses, RetryDeviceRegistrationErrors, ThrowOnError> => (options.client ?? client).post<RetryDeviceRegistrationResponses, RetryDeviceRegistrationErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/devices/{deviceId}/registration-retry',
+    ...options
+});
+
+/**
+ * List current builds that miss enabled devices.
+ *
+ * An automation credential restricted to some apps sees only those apps. Only apps signed by the server's pkg team (PKG_SERVER_PKG_TEAM_ID), whose devices the App Store Connect key manages, are listed.
+ *
+ * Problem codes: auth.forbidden (403).
+ */
+export const listPendingReprovisions = <ThrowOnError extends boolean = false>(options?: Options<ListPendingReprovisionsData, ThrowOnError>): RequestResult<ListPendingReprovisionsResponses, ListPendingReprovisionsErrors, ThrowOnError> => (options?.client ?? client).get<ListPendingReprovisionsResponses, ListPendingReprovisionsErrors, ThrowOnError>({
+    security: [
+        {
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        },
+        {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        },
+        {
+            key: 'automation',
+            scheme: 'bearer',
+            type: 'http'
+        }
+    ],
+    url: '/provisioning/pending',
+    ...options
+});
+
+/**
+ * Read an app's current build and the enabled devices it misses.
+ *
+ * Problem codes: auth.forbidden (403), app.not-found (404), artifact.not-found (404) when the app has no available current build, publication.app-not-in-scope (403).
+ */
+export const getAppProvisioning = <ThrowOnError extends boolean = false>(options: Options<GetAppProvisioningData, ThrowOnError>): RequestResult<GetAppProvisioningResponses, GetAppProvisioningErrors, ThrowOnError> => (options.client ?? client).get<GetAppProvisioningResponses, GetAppProvisioningErrors, ThrowOnError>({
+    security: [
+        {
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        },
+        {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        },
+        {
+            key: 'automation',
+            scheme: 'bearer',
+            type: 'http'
+        }
+    ],
+    url: '/apps/{appId}/provisioning',
+    ...options
+});
+
+/**
+ * Download a build's IPA for re-signing.
+ *
+ * Streams the artifact's current IPA. Cache-Control: private, no-store.
+ *
+ * Problem codes: auth.forbidden (403), artifact.not-found (404), publication.app-not-in-scope (403).
+ */
+export const downloadArtifactIpa = <ThrowOnError extends boolean = false>(options: Options<DownloadArtifactIpaData, ThrowOnError>): RequestResult<DownloadArtifactIpaResponses, DownloadArtifactIpaErrors, ThrowOnError> => (options.client ?? client).get<DownloadArtifactIpaResponses, DownloadArtifactIpaErrors, ThrowOnError>({
+    security: [
+        {
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        },
+        {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        },
+        {
+            key: 'automation',
+            scheme: 'bearer',
+            type: 'http'
+        }
+    ],
+    url: '/artifacts/{artifactId}/ipa',
+    ...options
+});
+
+/**
+ * Generate fresh pkg-managed provisioning profiles for re-signing a build.
+ *
+ * For the app's current, available artifact only. For each bundle identifier, the server creates a profile through App Store Connect named pkg-managed with the signing mode and the identifier, replacing earlier profiles of exactly that name and never touching Xcode-managed or other profiles. Each profile has the build's signing mode (development or ad hoc) and the certificates its current profile allows, and lists the same devices: every enabled device of a member who may download the app, and every device the current build already covers that Apple lists as enabled and no member removed. Nothing is signed on the server.
+ *
+ * Problem codes: auth.forbidden (403), artifact.not-found (404), artifact.not-current (409), publication.app-not-in-scope (403), provisioning.unconfigured (409), provisioning.team-mismatch (409), provisioning.bundle-id-invalid (422), provisioning.bundle-id-unregistered (422), provisioning.certificate-unavailable (422), provisioning.apple-refused (422), provisioning.apple-unavailable (503).
+ */
+export const createProvisioningProfiles = <ThrowOnError extends boolean = false>(options: Options<CreateProvisioningProfilesData, ThrowOnError>): RequestResult<CreateProvisioningProfilesResponses, CreateProvisioningProfilesErrors, ThrowOnError> => (options.client ?? client).post<CreateProvisioningProfilesResponses, CreateProvisioningProfilesErrors, ThrowOnError>({
+    security: [
+        {
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        },
+        {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        },
+        {
+            key: 'automation',
+            scheme: 'bearer',
+            type: 'http'
+        }
+    ],
+    url: '/artifacts/{artifactId}/provisioning-profiles',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Replace a current build's IPA in place with a re-signed copy.
+ *
+ * The upload must be the same build signed again: the same team, bundle identifier, version, build, signing mode, compatibility entitlements and embedded app extensions, with an unexpired profile, and the profiles of the app and every extension must list the same devices. The artifact keeps its ID, version and build; its IPA, sha256, size, provisioned devices and profile expiry change in one transaction. Download links issued before keep serving the IPA they were issued for until they expire. No new-build notification is queued; members whose device pkg's current build now covers for the first time are emailed once. Idempotent: repeating it returns outcome existing.
+ *
+ * Problem codes: upload.not-found (404), upload.parts-missing (409), upload.closed (409), upload.expired (410), upload.length-mismatch (422), upload.digest-mismatch (422), ipa.* (422), artifact.not-found (404), artifact.not-current (409), publication.app-not-in-scope (403), reprovision.mismatch (422), reprovision.compatibility-change (422), reprovision.devices-inconsistent (422).
+ */
+export const reprovisionArtifact = <ThrowOnError extends boolean = false>(options: Options<ReprovisionArtifactData, ThrowOnError>): RequestResult<ReprovisionArtifactResponses, ReprovisionArtifactErrors, ThrowOnError> => (options.client ?? client).post<ReprovisionArtifactResponses, ReprovisionArtifactErrors, ThrowOnError>({
+    security: [
+        {
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        },
+        {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        },
+        {
+            key: 'automation',
+            scheme: 'bearer',
+            type: 'http'
+        }
+    ],
+    url: '/uploads/{uploadId}/reprovisioning',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List outbound webhook endpoints.
+ *
+ * Problem codes: auth.forbidden (403), pagination.invalid-cursor (400).
+ */
+export const listWebhookEndpoints = <ThrowOnError extends boolean = false>(options?: Options<ListWebhookEndpointsData, ThrowOnError>): RequestResult<ListWebhookEndpointsResponses, ListWebhookEndpointsErrors, ThrowOnError> => (options?.client ?? client).get<ListWebhookEndpointsResponses, ListWebhookEndpointsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/webhooks',
+    ...options
+});
+
+/**
+ * Add an outbound webhook endpoint.
+ *
+ * At most 20 endpoints. The response holds the signing secret, shown only now.
+ *
+ * Problem codes: auth.forbidden (403), webhook.invalid-url (422), webhook.invalid-events (422), webhook.limit-reached (409).
+ */
+export const createWebhookEndpoint = <ThrowOnError extends boolean = false>(options: Options<CreateWebhookEndpointData, ThrowOnError>): RequestResult<CreateWebhookEndpointResponses, CreateWebhookEndpointErrors, ThrowOnError> => (options.client ?? client).post<CreateWebhookEndpointResponses, CreateWebhookEndpointErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/webhooks',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List webhook deliveries that failed permanently.
+ *
+ * Problem codes: auth.forbidden (403), pagination.invalid-cursor (400).
+ */
+export const listWebhookFailures = <ThrowOnError extends boolean = false>(options?: Options<ListWebhookFailuresData, ThrowOnError>): RequestResult<ListWebhookFailuresResponses, ListWebhookFailuresErrors, ThrowOnError> => (options?.client ?? client).get<ListWebhookFailuresResponses, ListWebhookFailuresErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/webhooks/failures',
+    ...options
+});
+
+/**
+ * Delete an outbound webhook endpoint and its queued deliveries.
+ *
+ * Problem codes: auth.forbidden (403), webhook.not-found (404).
+ */
+export const deleteWebhookEndpoint = <ThrowOnError extends boolean = false>(options: Options<DeleteWebhookEndpointData, ThrowOnError>): RequestResult<DeleteWebhookEndpointResponses, DeleteWebhookEndpointErrors, ThrowOnError> => (options.client ?? client).delete<DeleteWebhookEndpointResponses, DeleteWebhookEndpointErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/webhooks/{webhookId}',
+    ...options
+});
+
+/**
+ * Change an outbound webhook endpoint, or enable or disable it.
+ *
+ * Disabling an endpoint cancels its queued deliveries.
+ *
+ * Problem codes: auth.forbidden (403), webhook.not-found (404), webhook.invalid-url (422), webhook.invalid-events (422).
+ */
+export const updateWebhookEndpoint = <ThrowOnError extends boolean = false>(options: Options<UpdateWebhookEndpointData, ThrowOnError>): RequestResult<UpdateWebhookEndpointResponses, UpdateWebhookEndpointErrors, ThrowOnError> => (options.client ?? client).patch<UpdateWebhookEndpointResponses, UpdateWebhookEndpointErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/webhooks/{webhookId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/merge-patch+json',
+        ...options.headers
+    }
+});
+
+/**
+ * Replace an endpoint's signing secret.
+ *
+ * Deliveries from now on, retries of queued ones included, are signed with the new secret only.
+ *
+ * Problem codes: auth.forbidden (403), webhook.not-found (404).
+ */
+export const rotateWebhookSecret = <ThrowOnError extends boolean = false>(options: Options<RotateWebhookSecretData, ThrowOnError>): RequestResult<RotateWebhookSecretResponses, RotateWebhookSecretErrors, ThrowOnError> => (options.client ?? client).post<RotateWebhookSecretResponses, RotateWebhookSecretErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/webhooks/{webhookId}/secret',
+    ...options
+});
+
+/**
+ * Send a test delivery to an endpoint now.
+ *
+ * Sends one webhook.test event, signed like every delivery, waits at most 10 seconds for the answer, and never retries. Works for a disabled endpoint too.
+ *
+ * Problem codes: auth.forbidden (403), webhook.not-found (404).
+ */
+export const testWebhookEndpoint = <ThrowOnError extends boolean = false>(options: Options<TestWebhookEndpointData, ThrowOnError>): RequestResult<TestWebhookEndpointResponses, TestWebhookEndpointErrors, ThrowOnError> => (options.client ?? client).post<TestWebhookEndpointResponses, TestWebhookEndpointErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/webhooks/{webhookId}/test',
+    ...options
+});
+
+/**
  * Read the installation manifest iOS fetches for a grant.
  *
  * No other credential is needed or used, and the answer is never a redirect to sign-in. The capability is validated on every request, HEAD and conditional requests included: membership, the member's access to the app, artifact availability and expiry. A member who lost access to the app gets 403 download.revoked. Responses are Cache-Control: private, no-store, and the URL is never logged.
@@ -1149,6 +1443,203 @@ export const getDownloadArtifact = <ThrowOnError extends boolean = false>(option
  * No other credential is needed or used, and the answer is never a redirect to sign-in. The capability is validated on every request, HEAD and conditional requests included: membership, artifact availability and expiry. Responses are Cache-Control: private, no-store, and the URL is never logged.
  */
 export const headDownloadArtifact = <ThrowOnError extends boolean = false>(options: Options<HeadDownloadArtifactData, ThrowOnError>): RequestResult<HeadDownloadArtifactResponses, HeadDownloadArtifactErrors, ThrowOnError> => (options.client ?? client).head<HeadDownloadArtifactResponses, HeadDownloadArtifactErrors, ThrowOnError>({ url: '/dl/{token}/app.ipa', ...options });
+
+/**
+ * List the server's groups, one page at a time: All members first, then custom groups by name.
+ *
+ * Problem codes: pagination.invalid-cursor (400), auth.forbidden (403).
+ */
+export const listGroups = <ThrowOnError extends boolean = false>(options?: Options<ListGroupsData, ThrowOnError>): RequestResult<ListGroupsResponses, ListGroupsErrors, ThrowOnError> => (options?.client ?? client).get<ListGroupsResponses, ListGroupsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/groups',
+    ...options
+});
+
+/**
+ * Create a custom group.
+ *
+ * The group starts with no members and no apps.
+ *
+ * Problem codes: auth.forbidden (403), request.invalid (422), group.name-taken (409).
+ */
+export const createGroup = <ThrowOnError extends boolean = false>(options: Options<CreateGroupData, ThrowOnError>): RequestResult<CreateGroupResponses, CreateGroupErrors, ThrowOnError> => (options.client ?? client).post<CreateGroupResponses, CreateGroupErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/groups',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a custom group.
+ *
+ * In one write, the group loses its members and every app stops naming it. An app it was the only group of is left with none, so only administrators can see and download it; the app never falls back to All members. All members cannot be deleted.
+ *
+ * Problem codes: auth.forbidden (403), group.not-found (404), group.built-in (409).
+ */
+export const deleteGroup = <ThrowOnError extends boolean = false>(options: Options<DeleteGroupData, ThrowOnError>): RequestResult<DeleteGroupResponses, DeleteGroupErrors, ThrowOnError> => (options.client ?? client).delete<DeleteGroupResponses, DeleteGroupErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/groups/{groupId}',
+    ...options
+});
+
+/**
+ * Read a group and the apps it may download.
+ *
+ * Problem codes: auth.forbidden (403), group.not-found (404).
+ */
+export const getGroup = <ThrowOnError extends boolean = false>(options: Options<GetGroupData, ThrowOnError>): RequestResult<GetGroupResponses, GetGroupErrors, ThrowOnError> => (options.client ?? client).get<GetGroupResponses, GetGroupErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/groups/{groupId}',
+    ...options
+});
+
+/**
+ * Rename a custom group or change its description.
+ *
+ * All members cannot be changed.
+ *
+ * Problem codes: auth.forbidden (403), group.not-found (404), group.built-in (409), group.name-taken (409), request.invalid (422).
+ */
+export const updateGroup = <ThrowOnError extends boolean = false>(options: Options<UpdateGroupData, ThrowOnError>): RequestResult<UpdateGroupResponses, UpdateGroupErrors, ThrowOnError> => (options.client ?? client).patch<UpdateGroupResponses, UpdateGroupErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/groups/{groupId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/merge-patch+json',
+        ...options.headers
+    }
+});
+
+/**
+ * List a group's addresses, one page at a time, in address order.
+ *
+ * All members lists every invited or active address on the allow list.
+ *
+ * Problem codes: pagination.invalid-cursor (400), auth.forbidden (403), group.not-found (404).
+ */
+export const listGroupMembers = <ThrowOnError extends boolean = false>(options: Options<ListGroupMembersData, ThrowOnError>): RequestResult<ListGroupMembersResponses, ListGroupMembersErrors, ThrowOnError> => (options.client ?? client).get<ListGroupMembersResponses, ListGroupMembersErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/groups/{groupId}/members',
+    ...options
+});
+
+/**
+ * Take an address out of a custom group.
+ *
+ * Idempotent: removing an address the group does not list changes nothing. The address loses access at once to every app it could download only through this group, including through download links it already holds. All members cannot be edited.
+ *
+ * Problem codes: auth.forbidden (403), group.not-found (404), member.not-found (404), member.invalid-email (422), group.built-in (409).
+ */
+export const removeGroupMember = <ThrowOnError extends boolean = false>(options: Options<RemoveGroupMemberData, ThrowOnError>): RequestResult<RemoveGroupMemberResponses, RemoveGroupMemberErrors, ThrowOnError> => (options.client ?? client).delete<RemoveGroupMemberResponses, RemoveGroupMemberErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/groups/{groupId}/members/{email}',
+    ...options
+});
+
+/**
+ * Add an invited or active address to a custom group.
+ *
+ * Idempotent: adding an address the group already lists changes nothing. An invited address can be added before it joins. A disabled or unlisted address cannot, and All members cannot be edited.
+ *
+ * Problem codes: auth.forbidden (403), group.not-found (404), member.not-found (404), member.invalid-email (422), group.built-in (409), member.disabled (409).
+ */
+export const addGroupMember = <ThrowOnError extends boolean = false>(options: Options<AddGroupMemberData, ThrowOnError>): RequestResult<AddGroupMemberResponses, AddGroupMemberErrors, ThrowOnError> => (options.client ?? client).put<AddGroupMemberResponses, AddGroupMemberErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/groups/{groupId}/members/{email}',
+    ...options
+});
+
+/**
+ * Choose the groups that may download an app.
+ *
+ * Replaces the app's groups. Members outside every chosen group stop seeing the app, and lose its builds, download links, notifications and updates, at once; an empty list leaves the app to administrators only. The server's pkg app, the app with PKG_SERVER_PKG_TEAM_ID and PKG_SERVER_PKG_BUNDLE_ID, must keep All members, because members install every other app through it. All members already holds every address a custom group can hold, so it is chosen alone or not at all: a list with both is refused.
+ *
+ * Problem codes: auth.forbidden (403), app.not-found (404), group.unknown (422), app.all-members-required (409), app.all-members-combined (422).
+ */
+export const setAppGroups = <ThrowOnError extends boolean = false>(options: Options<SetAppGroupsData, ThrowOnError>): RequestResult<SetAppGroupsResponses, SetAppGroupsErrors, ThrowOnError> => (options.client ?? client).put<SetAppGroupsResponses, SetAppGroupsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Secure-pkg-server.session_token',
+            type: 'apiKey'
+        }, {
+            key: 'bearer',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/apps/{appId}/groups',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Get the current session

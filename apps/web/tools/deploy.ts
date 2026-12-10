@@ -18,6 +18,7 @@ import { parseArgs } from "node:util";
 import {
     deployConfig,
     type DeployEnvironment,
+    OPTIONAL_SECRETS,
     resourceNames,
     SECRETS,
     targetFromEnvironment,
@@ -105,7 +106,7 @@ export async function deploy(options: DeployOptions): Promise<void> {
         "d1 migrations apply",
     );
     const secrets = Object.fromEntries(
-        SECRETS.flatMap(name => (env[name] ? [[name, env[name]]] : [])),
+        [...SECRETS, ...OPTIONAL_SECRETS].flatMap(name => (env[name] ? [[name, env[name]]] : [])),
     );
     const file = options.writeSecrets(secrets);
     try {

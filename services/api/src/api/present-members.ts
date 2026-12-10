@@ -51,6 +51,7 @@ function presentMe(origin: string, profile: MemberProfile): Me {
         imageUrl: memberImageUrl(origin, profile.memberId, profile.image),
         role: profile.role,
         createdAt: profile.createdAt.toISOString(),
+        deviceEnrollmentSkipped: profile.deviceEnrollmentSkipped,
     };
 }
 

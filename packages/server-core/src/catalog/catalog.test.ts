@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { testContext } from "../../test/context";
 import { seedMember } from "../../test/members";
 import { asPublisher, publishFixture } from "../../test/publishing";
+import { reprovisionFixture } from "../../test/reprovisioning";
 import { installationRequests, launchReports } from "../db/delivery";
 import { setCurrentArtifact, withdrawArtifact } from "./administration";
 import { getApp, getArtifact, listApps, listReleases } from "./apps";
@@ -60,6 +61,20 @@ describe("catalog", () => {
         expect(
             (await getArtifact(context, member, second.artifact.id)).provisionedDevices,
         ).toBeNull();
+    });
+
+    it("says when re-provisioning last replaced a build's IPA", async () => {
+        const { context, member, publisher, second } = await catalog();
+        expect((await getArtifact(context, member, second.artifact.id)).reprovisionedAt).toBeNull();
+        context.clock.advance(60_000);
+        const { sha256 } = await reprovisionFixture(context, publisher, second.artifact.id, {
+            build: "2",
+            devices: ["00008110-000B1B2C3D4E5F6B"],
+        });
+        expect(await getArtifact(context, member, second.artifact.id)).toMatchObject({
+            sha256,
+            reprovisionedAt: context.clock.now(),
+        });
     });
 
     it("reports an update only when a launch report shows an older build", async () => {

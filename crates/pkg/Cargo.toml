@@ -37,6 +37,8 @@ serde_json = { version = "1.0", features = ["preserve_order"] }
 base64 = "0.23"
 crc32fast = "1.5"
 flate2 = "1.1"
+# Signs the webhook deliveries the tests send to `pkg server resign --listen`.
+hmac = "0.13"
 # The in-memory terminal the display's tests draw on.
 indicatif = { version = "0.18", features = ["in_memory"] }
 jsonschema = { version = "0.61", default-features = false }

@@ -2,9 +2,11 @@
 // D1 database and R2 bucket are wiped before each fresh server.
 import { parseServerConfig } from "@gotpkg/server-core";
 import {
+    FakeAppleDeveloper,
     ManualClock,
     RecordingEmailSender,
     ScriptedNotificationDelivery,
+    ScriptedWebhookTransport,
 } from "@gotpkg/server-core/testing";
 import { env } from "cloudflare:workers";
 
@@ -20,6 +22,8 @@ export function workersFactory(r2: R2Bucket = env.R2): HarnessFactory {
         const clock = new ManualClock(setup.now);
         const email = new RecordingEmailSender();
         const notifications = new ScriptedNotificationDelivery();
+        const apple = new FakeAppleDeveloper();
+        const webhooks = new ScriptedWebhookTransport();
         const context = {
             ...workersServerContext({
                 config: parseServerConfig(setup.variables, "workers", setup.limits),
@@ -27,6 +31,8 @@ export function workersFactory(r2: R2Bucket = env.R2): HarnessFactory {
                 r2,
                 email,
                 notifications,
+                apple: setup.appleConfigured ? apple : null,
+                webhooks,
             }),
             clock,
         };
@@ -39,6 +45,8 @@ export function workersFactory(r2: R2Bucket = env.R2): HarnessFactory {
             clock,
             email,
             notifications,
+            apple,
+            webhooks,
             async fetch(request) {
                 const headers = new Headers(request.headers);
                 headers.set(

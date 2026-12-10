@@ -6,7 +6,7 @@ use std::cmp::Ordering;
 use serde_json::{Value, json};
 
 use super::http::{Request, Response};
-use super::{ALL_MEMBERS, App, Artifact, DEVICE, Member, PROFILE_EXPIRES_AT, PUBLISHED_AT, State};
+use super::{ALL_MEMBERS, App, Artifact, Member, PROFILE_EXPIRES_AT, PUBLISHED_AT, State};
 
 const INVITATION_EXPIRES_AT: &str = "2026-12-15T10:00:00Z";
 
@@ -242,7 +242,7 @@ pub(super) fn address(email: &str) -> Result<String, Response> {
     }
 }
 
-fn member_id(email: &str) -> String {
+pub(super) fn member_id(email: &str) -> String {
     format!("member-{}", email.split('@').next().unwrap_or(email))
 }
 
@@ -308,7 +308,7 @@ fn artifact_json(app: &App, artifact: &Artifact, administrator: bool) -> Value {
         "minimumOS": "17.0",
         "notes": artifact.notes,
         "profileExpiresAt": PROFILE_EXPIRES_AT,
-        "provisionedDevices": administrator.then(|| vec![DEVICE]),
+        "provisionedDevices": administrator.then_some(&artifact.provisioned),
         "publishedAt": PUBLISHED_AT,
         "sha256": artifact.sha256,
         "signingMode": "development",

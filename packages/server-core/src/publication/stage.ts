@@ -19,10 +19,13 @@ export async function inspectUpload(
     await assembleUpload(context, upload);
     const now = context.clock.now();
     const inspection = upload.inspection ?? (await inspectStoredIpa(context, upload, now));
-    if (new Date(inspection.profileExpiresAt) <= now) {
+    const profiles = [inspection, ...(inspection.extensions ?? [])];
+    const expired = profiles.find(profile => new Date(profile.profileExpiresAt) <= now);
+    if (expired) {
         throw new ServerError(
             "ipa.profile-expired",
-            `The provisioning profile expired on ${inspection.profileExpiresAt}.`,
+            `A provisioning profile in the IPA expired on ${expired.profileExpiresAt}.`,
+            { facts: { profileExpiresAt: expired.profileExpiresAt } },
         );
     }
     return inspection;
@@ -43,9 +46,16 @@ async function inspectStoredIpa(
         },
     };
     const inspected = await inspectIpa(source, context.config.limits, now);
+    const { signingCertificates, ...rest } = inspected;
+    // A stored inspection without certificates means none could be read; the artifact gets null.
     const inspection: StoredInspection = {
-        ...inspected,
+        ...rest,
+        ...(signingCertificates === null ? {} : { signingCertificates }),
         profileExpiresAt: inspected.profileExpiresAt.toISOString(),
+        extensions: inspected.extensions.map(extension => ({
+            ...extension,
+            profileExpiresAt: extension.profileExpiresAt.toISOString(),
+        })),
     };
     await context.persistence.db
         .update(uploads)

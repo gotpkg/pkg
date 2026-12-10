@@ -9,6 +9,7 @@ mod catalog;
 mod groups;
 mod http;
 mod oauth;
+pub(crate) mod provisioning;
 mod publishing;
 
 use std::collections::{BTreeMap, HashMap};
@@ -19,6 +20,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use serde_json::{Value, json};
 
 pub(crate) use self::http::{Request, Response};
+pub(crate) use self::provisioning::Device;
 
 /// The size of every upload part but the last: small, so a fixture IPA takes several parts.
 pub(crate) const PART_SIZE: u64 = 1024;
@@ -65,6 +67,12 @@ pub(crate) struct Artifact {
     pub(crate) compatibility: Value,
     /// How its compatibility differs from the build it replaced as current.
     pub(crate) changes: Value,
+    /// The UDIDs its profiles list.
+    pub(crate) provisioned: Vec<String>,
+    /// The bundle identifiers of the app extensions in it.
+    pub(crate) extensions: Vec<String>,
+    /// Its IPA, for builds a test gave one; the others cannot be downloaded.
+    pub(crate) ipa: Option<Vec<u8>>,
 }
 
 #[derive(Clone, Debug)]
@@ -140,6 +148,12 @@ pub(crate) struct Faults {
     pub(crate) release_after_preflight: Option<(String, String)>,
     /// Why invitation emails cannot be sent.
     pub(crate) email_failure: Option<String>,
+    /// Refuse to generate provisioning profiles, as a server without App Store Connect
+    /// credentials does.
+    pub(crate) provisioning_unconfigured: bool,
+    /// Refuse the next re-provisioning with 409 `artifact.not-current`, as if the app's current
+    /// build changed while pkg re-signed it.
+    pub(crate) reprovision_conflict: bool,
     /// List All members as if it were a custom group, so that only the server's own refusal stops
     /// a client from naming it together with a custom group.
     pub(crate) all_members_listed_as_custom: bool,
@@ -167,6 +181,11 @@ pub(crate) struct State {
     /// The team and bundle identifier of the server's pkg app, which must keep All members.
     pub(crate) pkg_app: Option<(String, String)>,
     pub(crate) uploads: Vec<Upload>,
+    pub(crate) devices: Vec<Device>,
+    /// The UDIDs the profiles last generated for each artifact list, by artifact ID.
+    pub(crate) profiles: HashMap<String, Vec<String>>,
+    /// The certificates (DER) every generated profile lets sign.
+    pub(crate) profile_certificates: Vec<Vec<u8>>,
     pub(crate) faults: Faults,
     /// Every request but `/_fixture/` ones, in arrival order.
     pub(crate) requests: Vec<Request>,
@@ -203,6 +222,9 @@ impl FakeServer {
             groups: Vec::new(),
             pkg_app: None,
             uploads: Vec::new(),
+            devices: Vec::new(),
+            profiles: HashMap::new(),
+            profile_certificates: Vec::new(),
             faults: Faults::default(),
             requests: Vec::new(),
             sign_in_as: String::new(),
@@ -368,7 +390,8 @@ impl State {
         self.apps.iter_mut().find(|app| app.id == id)
     }
 
-    /// Publishes a release of bytes nobody has, without entitlements, and makes it current.
+    /// Publishes a release of bytes nobody has, without entitlements, covering [`DEVICE`], and
+    /// makes it current.
     pub(crate) fn add_release(&mut self, app: &str, version: &str, build: &str) -> String {
         let id = self.id("artifact");
         let sha256 = format!("{:0>64}", format!("{:x}", self.next));
@@ -381,6 +404,9 @@ impl State {
             notes: format!("Release {version} ({build})"),
             compatibility: no_entitlements(),
             changes: json!([]),
+            provisioned: vec![DEVICE.into()],
+            extensions: Vec::new(),
+            ipa: None,
         };
         let app = self.app_mut(app).expect("a known app");
         app.artifacts.push(artifact);
@@ -406,8 +432,18 @@ impl State {
             ("POST", ["auth", "oauth2", "token"]) => Some(self.token(&request)),
             ("POST", ["auth", "oauth2", "revoke"]) => Some(self.revoke(&request)),
             ("POST", ["publishing", "preflight"]) => Some(self.preflight(&request)),
+            ("POST", ["uploads", _, "reprovisioning"]) => {
+                Some(self.reprovision(&request, words[1]))
+            }
             ("POST", ["uploads", ..]) | ("GET" | "PUT", ["uploads", _, ..]) => {
                 self.uploads(&request, &words[1..])
+            }
+            ("GET", ["devices"])
+            | ("GET", ["provisioning", "pending"])
+            | ("GET", ["apps", _, "provisioning"])
+            | ("GET", ["artifacts", _, "ipa"])
+            | ("POST", ["artifacts", _, "provisioning-profiles"]) => {
+                Some(self.provisioning(&request, &words))
             }
             _ => Some(self.catalog(&request, &words)),
         }

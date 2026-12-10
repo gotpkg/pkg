@@ -25,13 +25,13 @@ Discover a command with `pkg cli search "<task>"`, inspect it with `pkg schema <
 | --- | --- | --- | --- |
 | `INVALID_ARGUMENT` | 2 | no | Input is missing or malformed; `details` names the argument and what it accepts. |
 | `NOT_FOUND` | 3 | no | A named package, tap, command, document, or app or member on a pkg server does not exist, or is not declared. |
-| `PRECONDITION_FAILED` | 3 | no | The machine or the config is not ready: mise is missing, the package is declared in a config file pkg does not edit, or removing it would also uninstall packages no config declares. For `pkg server` commands: no server is chosen, the credential store cannot be used, Xcode is missing, or the server would refuse the release. |
-| `UNAVAILABLE` | 5 | yes | The Homebrew or App Store catalog, or the pkg server, could not be reached; retry the same command. |
+| `PRECONDITION_FAILED` | 3 | no | The machine or the config is not ready: mise is missing, the package is declared in a config file pkg does not edit, or removing it would also uninstall packages no config declares. For `pkg server` commands: no server is chosen, the credential store cannot be used, Xcode is missing, the server would refuse the release, or re-signing lacks macOS, a matching signing identity, the server's App Store Connect credentials, or PKG_SERVER_WEBHOOK_SECRET. |
+| `UNAVAILABLE` | 5 | yes | The Homebrew or App Store catalog, or the pkg server, could not be reached, or `--listen` could not open its address; retry the same command. |
 | `MISE_FAILED` | 6 | no | mise reported a failure; `details.output` holds the end of its output, and anything pkg declared for the failed install was taken back out of the config. |
 | `UNAUTHENTICATED` | 4 | no | The pkg server needs a login: pkg has none for it, or the server no longer accepts it. Log in again, or set PKG_SERVER_TOKEN. |
 | `PERMISSION_DENIED` | 4 | no | The pkg server refused: the account or automation credential may not do this, such as a member managing the allow list. |
 | `CONFLICT` | 3 | no | The pkg server's state contradicts the request: the app's current build changed, a version and build were published with other bytes, or the last administrator would be removed; `details.reason` says which. |
-| `BUILD_FAILED` | 6 | no | A tool pkg ran to build or verify an app (the project's prepare command, xcodebuild, codesign, or security) failed; its output went to stderr and `details.output` holds the end of it. |
+| `BUILD_FAILED` | 6 | no | A tool pkg ran to build, sign, or verify an app (the project's prepare command, xcodebuild, codesign, or security) failed; its output went to stderr and `details.output` holds the end of it. |
 | `INTERNAL` | 70 | no | A defect in pkg itself, or a stdout that cannot take the result; `message` says which. |
 
 Every failure writes this document to stderr:
@@ -4499,6 +4499,197 @@ Result schema:
 }
 ```
 
+#### `pkg server devices`
+
+List members' enrolled devices and the builds that miss them.
+
+Lists one page of every member's enrolled devices, newest first: the label, the UDID, the member, the device's registration with Apple (`manual`, `pending`, `processing`, `enabled`, or `failed`, with Apple's explanation of a failure), whether pkg's current build covers it (`pkgStatus`), and the apps whose current build does not cover it yet. --pending lists only enabled devices that some current build misses, which is what `pkg server resign` fixes. Administrators only; others get PERMISSION_DENIED. Never changes anything.
+
+- **Effect:** reads only
+- **Requires:** `server`
+- **Dry run:** no
+- **Idempotent:** yes
+- **Errors:** `INVALID_ARGUMENT`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--pending` | boolean | no | — | Only enabled devices that some current build does not cover yet |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--limit <integer>` | integer, 1–100 | no | `50` | The most entries on the page |
+| `--cursor <string>` | string | no | — | Resume after a previous page: the nextCursor it returned |
+
+Examples:
+
+```sh
+# List enrolled devices
+pkg server devices
+# List the devices a current build still misses
+pkg server devices --pending
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "server": {
+      "type": "string"
+    },
+    "pending": {
+      "type": "boolean",
+      "description": "Whether the page holds only devices that some current build misses."
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ServerDevice"
+      }
+    },
+    "hasMore": {
+      "type": "boolean"
+    },
+    "nextCursor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pass as `--cursor` for the next page; null on the last one."
+    }
+  },
+  "required": [
+    "server",
+    "pending",
+    "items",
+    "hasMore"
+  ],
+  "description": "One page of every member's enrolled devices, newest first.",
+  "title": "ServerDevices",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ServerDevice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The server's stable device ID."
+        },
+        "udid": {
+          "type": "string",
+          "description": "The device's unique identifier, as provisioning profiles list it."
+        },
+        "label": {
+          "type": "string",
+          "description": "The member's name for the device."
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The hardware model the device reported, such as `iPhone17,1`; null when unknown."
+        },
+        "member": {
+          "$ref": "#/$defs/DeviceMember"
+        },
+        "registration": {
+          "$ref": "#/$defs/DeviceRegistration"
+        },
+        "pkgStatus": {
+          "type": "string",
+          "description": "The device compared with pkg's current build: `ready`, `waiting-for-build`, `registering`,\n`processing`, or `action-needed`; other values may appear."
+        },
+        "missingApps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MissingApp"
+          },
+          "description": "The apps its member may download whose current build does not cover it yet; empty for a\ndevice that is not enabled."
+        },
+        "enrolledAt": {
+          "type": "string",
+          "description": "RFC 3339."
+        }
+      },
+      "required": [
+        "id",
+        "udid",
+        "label",
+        "member",
+        "registration",
+        "pkgStatus",
+        "missingApps",
+        "enrolledAt"
+      ]
+    },
+    "DeviceMember": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "email",
+        "name"
+      ],
+      "description": "The member a device belongs to."
+    },
+    "DeviceRegistration": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "description": "`manual`, `pending`, `processing`, `enabled`, or `failed`; other values may appear."
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Apple's explanation of a failure, or of the last transient error while pending."
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "description": "A device's registration with the operator's Apple developer team."
+    },
+    "MissingApp": {
+      "type": "object",
+      "properties": {
+        "appId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "bundleId": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "build": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "appId",
+        "name",
+        "bundleId",
+        "version",
+        "build"
+      ],
+      "description": "An app whose current build does not cover a device."
+    }
+  }
+}
+```
+
 #### `pkg server publish`
 
 Build an app with Xcode, or take an IPA, and publish it to the server.
@@ -4920,6 +5111,281 @@ Result schema:
 }
 ```
 
+#### `pkg server resign`
+
+Re-sign current builds for the enabled devices they miss.
+
+On a Mac, for each app the server lists as missing an enabled device, or only --app (re-signed even when no device is missing), downloads the current build's IPA and checks its SHA-256, unpacks it under pkg's cache directory, picks the signing identity (--identity, else the Keychain identity whose certificate signed the build; without one, PRECONDITION_FAILED), asks the server for fresh `pkg-managed` provisioning profiles for the app and its extensions (PRECONDITION_FAILED, before anything is signed, when one does not allow the identity's certificate), signs each extension and then the app with `codesign`, keeping the entitlements each was signed with, verifies the result, uploads it, and has the server replace the build in place: same version and build, no new-build notification. One app at a time, under a lock in the cache directory; the first app that fails stops the run, and the error lists the apps finished before it. A build that changed on the server meanwhile is CONFLICT. Off macOS, or on a server without App Store Connect credentials, PRECONDITION_FAILED. --dry-run downloads and unpacks each build and reads its identity, and generates no profile, signs nothing, and uploads nothing. --listen accepts the server's signed webhooks (with the secret in PKG_SERVER_WEBHOOK_SECRET) and --poll checks the server every interval; with either, pkg runs once at startup, then after each delivery or interval, printing each run's receipt (one JSON line with --output json) and each failed run's error on stderr, until it is stopped. Neither can be combined with --app or --dry-run.
+
+- **Effect:** modifies the server's current builds, whose IPAs are replaced by copies signed for more devices
+- **Requires:** `server`, `signing`
+- **Dry run:** yes
+- **Idempotent:** no
+- **Errors:** `INVALID_ARGUMENT`, `NOT_FOUND`, `PRECONDITION_FAILED`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `CONFLICT`, `BUILD_FAILED`, `UNAVAILABLE`, `INTERNAL`
+
+| Argument | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--app <string>` | string | no | — | Re-sign only this app: its app ID, or a bundle identifier such as `com.example.boxie` |
+| `--identity <string>` | string | no | — | Sign with this identity in the Keychain, named by its SHA-1 hash, its name, or part of its name, instead of the one whose certificate signed each build |
+| `--listen <string>` | string | no | — | Keep running and accept the server's webhook deliveries on this address, such as `127.0.0.1:8787`, checked with PKG_SERVER_WEBHOOK_SECRET |
+| `--poll <string>` | string | no | — | Keep running and check the server every interval: a whole number and s, m, or h, such as `15m`; at least 1m |
+| `--server <string>` | string | no | — | The server to use for this command only, such as `https://pkg.example.com`; otherwise `PKG_SERVER_URL`, then the server `pkg server login` saved |
+| `--dry-run` | boolean | no | — | Show what would change without installing, removing, or writing anything |
+
+Examples:
+
+```sh
+# Preview re-signing the builds that miss a device
+pkg server resign --dry-run
+# Re-sign every build that misses an enabled device
+pkg server resign
+# Re-sign one app's current build
+pkg server resign --app com.example.boxie
+```
+
+Result schema:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "$ref": "#/$defs/ReceiptStatus"
+    },
+    "server": {
+      "type": "string"
+    },
+    "trigger": {
+      "$ref": "#/$defs/ResignTrigger"
+    },
+    "identity": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The identity the request named; null when each build is signed with the Keychain identity\nwhose certificate signed it."
+    },
+    "apps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ResignedApp"
+      },
+      "description": "Each app, in the order it was handled; empty when every current build covers every enabled\ndevice."
+    }
+  },
+  "required": [
+    "status",
+    "server",
+    "trigger",
+    "apps"
+  ],
+  "description": "What one run re-signed, or would.",
+  "title": "ResignReceipt",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ReceiptStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "completed",
+          "description": "The change is made."
+        },
+        {
+          "type": "string",
+          "const": "dry-run",
+          "description": "Nothing changed; the receipt shows what running without --dry-run would do."
+        }
+      ],
+      "description": "Whether a modifying command made its change."
+    },
+    "ResignTrigger": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "command",
+          "description": "The command itself, run once."
+        },
+        {
+          "type": "string",
+          "const": "startup",
+          "description": "A watch starting."
+        },
+        {
+          "type": "string",
+          "const": "webhook",
+          "description": "A verified webhook delivery."
+        },
+        {
+          "type": "string",
+          "const": "poll",
+          "description": "A watch's poll interval."
+        }
+      ],
+      "description": "What started a run."
+    },
+    "ResignedApp": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "$ref": "#/$defs/ResignApp"
+        },
+        "artifact": {
+          "$ref": "#/$defs/ResignArtifact",
+          "description": "The current build, whose version and build stay the same."
+        },
+        "outcome": {
+          "type": "string",
+          "description": "`reprovisioned` (the server replaced the build's IPA), `existing` (it already had this\nIPA), or `would-reprovision` in a dry run; other values may appear."
+        },
+        "identity": {
+          "$ref": "#/$defs/SigningIdentity"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The bundle identifiers of the app extensions re-signed with the app."
+        },
+        "missingDevices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MissingDevice"
+          },
+          "description": "The enabled devices the current build did not cover."
+        },
+        "devicesAdded": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "The UDIDs the new profiles list that the replaced ones did not; null in a dry run."
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The re-signed IPA's SHA-256; null in a dry run."
+        },
+        "membersEmailed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Members told by email that pkg now installs on one of their devices; null in a dry run."
+        }
+      },
+      "required": [
+        "app",
+        "artifact",
+        "outcome",
+        "identity",
+        "extensions",
+        "missingDevices"
+      ]
+    },
+    "ResignApp": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "bundleId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "bundleId"
+      ]
+    },
+    "ResignArtifact": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "build": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "build"
+      ]
+    },
+    "SigningIdentity": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "What `codesign --sign` is given: the SHA-1 hash of the identity's certificate."
+        },
+        "name": {
+          "type": "string",
+          "description": "The Keychain's name for it, such as `Apple Development: Alex Doe (ABCDE12345)`."
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "description": "The identity a build is signed with."
+    },
+    "MissingDevice": {
+      "type": "object",
+      "properties": {
+        "udid": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "member": {
+          "$ref": "#/$defs/DeviceMember"
+        }
+      },
+      "required": [
+        "udid",
+        "label",
+        "member"
+      ],
+      "description": "An enabled device a current build does not cover."
+    },
+    "DeviceMember": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "email",
+        "name"
+      ],
+      "description": "The member a device belongs to."
+    }
+  }
+}
+```
+
 ### `cli`
 
 Find the command for a task.
@@ -5143,7 +5609,7 @@ Result schema:
           "items": {
             "type": "string"
           },
-          "description": "What the command needs besides pkg: `mise` (the executable, run in your home directory),\n`network` (the Homebrew or App Store catalog), `server` (a pkg server with a login or an\nautomation credential), or `xcode` (Xcode on a Mac)."
+          "description": "What the command needs besides pkg: `mise` (the executable, run in your home directory),\n`network` (the Homebrew or App Store catalog), `server` (a pkg server with a login or an\nautomation credential), `xcode` (Xcode on a Mac), or `signing` (macOS's `codesign` and\n`security`, with the signing identity in the Keychain)."
         },
         "dryRun": {
           "type": "boolean",

@@ -1,8 +1,10 @@
 import type { ServerContext, ServerLimits } from "@gotpkg/server-core";
 import type {
+    FakeAppleDeveloper,
     ManualClock,
     RecordingEmailSender,
     ScriptedNotificationDelivery,
+    ScriptedWebhookTransport,
 } from "@gotpkg/server-core/testing";
 
 /** What the suite hands a harness factory for each fresh server. */
@@ -15,11 +17,14 @@ export interface ContractSetup {
     readonly now: Date;
     /** Pass to `createServerApp`'s `updateRateLimit`. */
     readonly updateRateLimit: { readonly windowMs: number; readonly max: number };
+    /** Whether the server has an App Store Connect key, which `apple` then stands in for. */
+    readonly appleConfigured: boolean;
 }
 
 /**
  * One empty server on a runtime's own adapters: D1 and R2 in workerd, SQLite and a directory or an
- * S3 bucket on Node. `clock`, `email` and `notifications` are the instances inside `context`.
+ * S3 bucket on Node. `clock`, `email`, `notifications`, `apple` and `webhooks` are the instances
+ * inside `context`; `context.apple` is null unless the setup configured App Store Connect.
  */
 export interface ContractHarness {
     readonly context: ServerContext;
@@ -31,6 +36,8 @@ export interface ContractHarness {
     readonly clock: ManualClock;
     readonly email: RecordingEmailSender;
     readonly notifications: ScriptedNotificationDelivery;
+    readonly apple: FakeAppleDeveloper;
+    readonly webhooks: ScriptedWebhookTransport;
     dispose(): Promise<void>;
 }
 

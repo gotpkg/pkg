@@ -2,13 +2,20 @@ import { describe, expect, it } from "vitest";
 
 import { testContext } from "../test/context";
 import { seedMember } from "../test/members";
-import { asPublisher, boxie, publishFixture, stageIpa } from "../test/publishing";
+import { asPublisher, boxie, bodyOf, publishFixture, stageIpa } from "../test/publishing";
+import { reprovisionFixture } from "../test/reprovisioning";
+import { readAppArtwork } from "./catalog/apps";
 import { createInstallationGrant } from "./downloads/grants";
 import { runMaintenance } from "./maintenance";
+import { publishUpload } from "./publication/publish";
+import { fixturePng } from "./testing/fixtures/images";
 import { buildFixtureIpa } from "./testing/fixtures/ipa";
+import { putUploadArtwork } from "./uploads/artwork";
 import { assembleUpload } from "./uploads/assemble";
 import { findUpload } from "./uploads/records";
 import { getUpload } from "./uploads/uploads";
+
+const resigned = { devices: ["00008110-000B1B2C3D4E5F6B"] };
 
 describe("runMaintenance", () => {
     it("expires abandoned uploads and their bytes but never a published artifact's", async () => {
@@ -97,5 +104,51 @@ describe("runMaintenance", () => {
             discardFailures: 0,
         });
         expect([...context.storage.objects.keys()]).toEqual(artifactKeys);
+    });
+
+    it("keeps an IPA re-provisioning replaced until the last grant issued for it expires", async () => {
+        const context = await testContext({ uploadPartBytes: 4096 });
+        const admin = await seedMember(context, "admin@example.com", "administrator");
+        const publisher = asPublisher(admin);
+        const published = await publishFixture(context, publisher);
+        const [replaced] = [...context.storage.objects.keys()];
+        await createInstallationGrant(context, admin, published.artifact.id);
+        context.clock.advance(10 * 60 * 1000);
+        const { uploadId } = await reprovisionFixture(
+            context,
+            publisher,
+            published.artifact.id,
+            resigned,
+        );
+        expect(await runMaintenance(context)).toMatchObject({ discardedUploads: 0 });
+        expect(context.storage.objects.has(replaced ?? "")).toBe(true);
+        context.clock.advance(5 * 60 * 1000);
+        expect(await runMaintenance(context)).toMatchObject({
+            discardedUploads: 1,
+            expiredGrants: 1,
+        });
+        expect([...context.storage.objects.keys()]).toEqual([`artifacts/${uploadId}.ipa`]);
+    });
+
+    it("keeps the app's artwork when it deletes the IPA it was published with", async () => {
+        const context = await testContext({ uploadPartBytes: 4096 });
+        const admin = await seedMember(context, "admin@example.com", "administrator");
+        const publisher = asPublisher(admin);
+        const uploadId = await stageIpa(context, publisher, buildFixtureIpa(boxie));
+        const png = fixturePng();
+        await putUploadArtwork(context, publisher, uploadId, {
+            length: png.length,
+            body: bodyOf(png),
+        });
+        const published = await publishUpload(context, publisher, uploadId, {
+            notes: "",
+            expectedCurrentArtifactId: null,
+            allowCompatibilityChanges: false,
+        });
+        await reprovisionFixture(context, publisher, published.artifact.id, resigned);
+        expect(await runMaintenance(context)).toMatchObject({ discardedUploads: 1 });
+        expect(context.storage.objects.has(`artifacts/${uploadId}.ipa`)).toBe(false);
+        const artwork = await readAppArtwork(context, admin, published.app.id);
+        expect(artwork.body).not.toBeNull();
     });
 });

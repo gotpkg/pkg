@@ -44,7 +44,15 @@ function readTrailer(bytes: Uint8Array, view: DataView): Trailer {
     return trailer;
 }
 
+/**
+ * Reads objects by reference. Objects may be shared, so a small plist could refer to its objects
+ * exponentially often: visits are capped at the plist's length, more than any plist Apple writes
+ * needs, and scalars are decoded once however often they are referred to.
+ */
 class BinaryReader {
+    private visits = 0;
+    private readonly scalars = new Map<number, PlistValue>();
+
     constructor(
         private readonly bytes: Uint8Array,
         private readonly view: DataView,
@@ -55,6 +63,9 @@ class BinaryReader {
         if (index >= this.trailer.objectCount) throw new PlistError("Dangling object reference.");
         if (depth > maxPlistDepth || ancestors.has(index)) {
             throw new PlistError("The binary plist is cyclic or nested too deeply.");
+        }
+        if (++this.visits > this.bytes.length) {
+            throw new PlistError("The binary plist refers to its objects too often.");
         }
         const offset = this.unsigned(
             this.trailer.offsetTableOffset + index * this.trailer.offsetSize,
@@ -68,7 +79,11 @@ class BinaryReader {
         if (kind === 0xa || kind === 0xc || kind === 0xd) {
             return this.container(offset, marker, depth, new Set(ancestors).add(index));
         }
-        return this.scalar(offset, marker);
+        const known = this.scalars.get(index);
+        if (known !== undefined) return known;
+        const scalar = this.scalar(offset, marker);
+        this.scalars.set(index, scalar);
+        return scalar;
     }
 
     private scalar(offset: number, marker: number): PlistValue {

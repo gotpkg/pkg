@@ -115,6 +115,15 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
+/// The DER certificates a provisioning profile lets sign, from its `DeveloperCertificates`; `None`
+/// when the bytes are not a profile.
+pub(crate) fn profile_certificates(profile: &[u8]) -> Option<Vec<Vec<u8>>> {
+    let content = cms::signed_content(profile)?;
+    let profile = Value::from_reader(io::Cursor::new(content)).ok()?.into_dictionary()?;
+    let certificates = profile.get("DeveloperCertificates")?.as_array()?;
+    certificates.iter().map(|certificate| certificate.as_data().map(<[u8]>::to_vec)).collect()
+}
+
 /// Whether an app bundle on disk, such as the one in an Xcode archive, is signed with iCloud
 /// container entitlements.
 pub(crate) fn bundle_uses_icloud(app: &Path) -> Result<bool, Error> {
