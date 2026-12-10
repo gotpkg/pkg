@@ -69,6 +69,16 @@ command = "git switch -c release"
 [[workflows.steps]]
 type = "PrepareRelease"
 
+# Knope rewrites package.json with two-space indentation and no final newline, which the gate
+# refuses; the repository's formatter restores its style before the release commit.
+[[workflows.steps]]
+type = "Command"
+command = "mise run fmt -- services/api/package.json"
+
+[[workflows.steps]]
+type = "Command"
+command = "git add services/api/package.json"
+
 [[workflows.steps]]
 type = "Command"
 command = "git commit -m \"release: prepare $version\""
