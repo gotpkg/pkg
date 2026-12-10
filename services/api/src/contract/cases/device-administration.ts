@@ -1,3 +1,4 @@
+import { drainDeviceRegistrations, drainWebhookDeliveries } from "@gotpkg/server-core";
 import { appleDevices } from "@gotpkg/server-core/db";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -6,7 +7,7 @@ import type { OpenServer } from "../index";
 import type { TestServer } from "../server";
 
 import { type DeviceBody, enroll, myDevices, nextUdid } from "../devices";
-import { PKG_TEAM_ID } from "../harness";
+import { ADMIN_EMAIL, PKG_TEAM_ID } from "../harness";
 import { publish } from "../publishing";
 import { json } from "../server";
 
@@ -133,6 +134,47 @@ export function deviceAdministrationCases(open: OpenServer): void {
             expect(await again.json()).toMatchObject({ code: "device.registration-not-failed" });
             const unknown = await admin.browser.post("/api/devices/dev_unknown/registration-retry");
             expect(unknown.status).toBe(404);
+        });
+
+        it("announces a device Apple already enabled when an administrator records it again", async () => {
+            const server = await open();
+            const admin = await server.bootstrapAdministrator();
+            const sam = await server.member(admin, "sam@example.test");
+            const udid = nextUdid();
+            await publish(admin.browser, { teamId: PKG_TEAM_ID, devices: [nextUdid()] });
+            const hooked = await admin.browser.post("/api/webhooks", {
+                url: "https://hooks.example.test/pkg",
+                events: ["device.enabled", "reprovision.needed"],
+            });
+            expect(hooked.status).toBe(201);
+            await enroll(server, sam, { udid });
+            await drainDeviceRegistrations(server.harness.context);
+            const [enrolled] = (await myDevices(sam)).items;
+            expect((await sam.browser.delete(`/api/me/devices/${enrolled?.id}`)).status).toBe(204);
+            const emailed = server.emailsTo(ADMIN_EMAIL).length;
+
+            const recorded = await admin.browser.post("/api/devices", {
+                email: sam.email,
+                udid,
+                label: "Sam's iPhone",
+            });
+
+            expect(recorded.status).toBe(201);
+            const { id } = await json<DeviceBody>(recorded);
+            await drainWebhookDeliveries(server.harness.context);
+            const announced = server.harness.webhooks.requests
+                .map(
+                    request =>
+                        JSON.parse(request.body) as {
+                            type: string;
+                            data: { device: { id: string } };
+                        },
+                )
+                .filter(event => event.data.device.id === id)
+                .map(event => event.type);
+            expect(announced.sort()).toEqual(["device.enabled", "reprovision.needed"]);
+            expect(server.emailsTo(ADMIN_EMAIL)).toHaveLength(emailed + 1);
+            expect(server.lastEmailTo(ADMIN_EMAIL).text).toContain("Sam's iPhone");
         });
 
         it("keeps device administration to administrators", async () => {

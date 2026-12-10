@@ -7,7 +7,7 @@ import { ServerError } from "../errors";
 import { enqueuePublication, queuedRecipients } from "../notifications/enqueue";
 import { commit, guard } from "../persistence/atomic";
 import { type Publisher, publisherActor } from "../publishing/publisher";
-import { emailPkgReady } from "../reprovisioning/pkg-ready";
+import { emailPkgReady, type ReplacedBuild } from "../reprovisioning/pkg-ready";
 import { newId } from "../tokens";
 import type { UploadRow } from "../uploads/records";
 import { discardUploadBytes } from "../uploads/uploads";
@@ -58,6 +58,8 @@ export async function publishExisting(
 /** What publication decided for a new artifact. */
 export interface NewPublication {
     readonly app: AppRow | null;
+    /** The app's current build, which the new one replaces. */
+    readonly replaced: ReplacedBuild | null;
     readonly assessment: PublicationAssessment;
     readonly version: { readonly key: string };
     readonly build: { readonly key: string };
@@ -129,10 +131,8 @@ export async function publishNew(
     if (upload.artworkKey && decision.app?.artworkKey)
         await context.storage.delete(decision.app.artworkKey);
     const recipients = await queuedRecipients(context, artifactId);
-    await emailPkgReady(context, {
-        ...inspection,
-        extensions: inspection.extensions ?? null,
-    });
+    const build = { ...inspection, extensions: inspection.extensions ?? null };
+    await emailPkgReady(context, build, decision.replaced);
     return receiptFor(context, artifactId, { published: true, recipients });
 }
 

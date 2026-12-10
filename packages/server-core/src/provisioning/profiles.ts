@@ -57,7 +57,7 @@ export async function createProvisioningProfiles(
             `${build.name} is signed by team ${build.teamId}; the App Store Connect key manages ${managedTeam}.`,
         );
     }
-    for (const bundleId of request.bundleIds) requireAppBundleId(build.bundleId, bundleId);
+    for (const bundleId of request.bundleIds) requireBuildBundleId(build, bundleId);
     try {
         const bundleIdIds = await registeredBundleIds(apple, request.bundleIds);
         const certificateIds = await signingCertificateIds(context, apple, release);
@@ -73,11 +73,20 @@ export async function createProvisioningProfiles(
     }
 }
 
-function requireAppBundleId(appBundleId: string, bundleId: string): void {
-    if (bundleId === appBundleId || bundleId.startsWith(`${appBundleId}.`)) return;
+/**
+ * The app's own identifier, or one of the build's extensions'. For a build published before the
+ * server read its extensions, any identifier under the app's.
+ */
+function requireBuildBundleId(build: CurrentBuild, bundleId: string): void {
+    const known =
+        bundleId === build.bundleId ||
+        (build.extensions === null
+            ? bundleId.startsWith(`${build.bundleId}.`)
+            : build.extensions.some(extension => extension.bundleId === bundleId));
+    if (known) return;
     throw new ServerError(
         "provisioning.bundle-id-invalid",
-        `${bundleId} is neither ${appBundleId} nor one of its extensions' identifiers.`,
+        `${bundleId} is neither ${build.bundleId} nor one of its extensions' identifiers.`,
         { facts: { bundleId } },
     );
 }

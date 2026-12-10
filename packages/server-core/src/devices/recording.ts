@@ -9,6 +9,7 @@ import { ServerError } from "../errors";
 import { memberActor } from "../membership/authorization";
 import { parseMemberEmail } from "../membership/members";
 import type { AtomicStatement } from "../ports";
+import { type Enablement, knownEnablement } from "../provisioning/enablement";
 import { newId } from "../tokens";
 import {
     activeDeviceGuard,
@@ -48,16 +49,23 @@ export async function recordableMember(
     return { memberId: entry.memberId, name: entry.name, email };
 }
 
+export interface RecordingPlan {
+    readonly deviceId: string;
+    readonly statements: AtomicStatement[];
+    /** What a new device whose UDID Apple already enabled causes; announced once it is written. */
+    readonly enabled: Enablement | null;
+}
+
 /**
  * The writes that record a device: a new one, after ending an inactive member's hold on the
  * UDID, or the member's own device with the new label and model.
  */
-export function recordStatements(
+export async function planRecording(
     context: ServerContext,
     actor: ActiveMember,
     recording: Recording,
     holder: UdidHolder | null,
-): { deviceId: string; statements: AtomicStatement[] } {
+): Promise<RecordingPlan> {
     const now = context.clock.now();
     const own = holder?.memberId === recording.member.memberId ? holder : null;
     const deviceId = own?.deviceId ?? newId(context.random, "dev");
@@ -72,32 +80,52 @@ export function recordStatements(
         }),
     ];
     if (own) {
-        return { deviceId, statements: [...updateOwn(context, recording, own, now), ...shared] };
+        const statements = [...updateOwn(context, recording, own, now), ...shared];
+        return { deviceId, statements, enabled: null };
     }
-    return {
-        deviceId,
-        statements: [
-            ...(holder ? [releaseStatement(context, holder, now)] : []),
-            context.persistence.db.insert(devices).values({
-                id: deviceId,
-                memberId: recording.member.memberId,
-                udid: recording.udid,
-                label: recording.label,
-                name: null,
-                model: recording.model ?? null,
-                osBuild: null,
-                enrolledAt: now,
-                updatedAt: now,
-            }),
-            deviceEnrolledEvent(context, deviceId, {
-                id: deviceId,
-                label: recording.label,
-                model: recording.model ?? null,
-                member: recording.member,
-            }),
-            ...shared,
-        ],
+    const device = {
+        id: deviceId,
+        udid: recording.udid,
+        label: recording.label,
+        model: recording.model ?? null,
+        member: recording.member,
     };
+    const enabled = await knownEnablement(context, device);
+    const statements = [
+        ...(holder ? [releaseStatement(context, holder, now)] : []),
+        ...insertDevice(context, device, now),
+        ...shared,
+        ...(enabled?.statements ?? []),
+    ];
+    return { deviceId, statements, enabled };
+}
+
+function insertDevice(
+    context: ServerContext,
+    device: {
+        readonly id: string;
+        readonly udid: string;
+        readonly label: string;
+        readonly model: string | null;
+        readonly member: MemberReference;
+    },
+    now: Date,
+): AtomicStatement[] {
+    const { id, label, model, member } = device;
+    return [
+        context.persistence.db.insert(devices).values({
+            id,
+            memberId: member.memberId,
+            udid: device.udid,
+            label,
+            name: null,
+            model,
+            osBuild: null,
+            enrolledAt: now,
+            updatedAt: now,
+        }),
+        deviceEnrolledEvent(context, id, { id, label, model, member }),
+    ];
 }
 
 function updateOwn(

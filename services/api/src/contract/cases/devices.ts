@@ -1,5 +1,6 @@
 import {
     buildDeviceResponse,
+    expandingBinaryPlist,
     profileSigningCa,
     profileSigningEcCertificate,
     profileSigningEcKey,
@@ -239,6 +240,7 @@ export function deviceCases(open: OpenServer): void {
             const server = await open({ limits: { deviceResponseMaxBytes: 2048 } });
             for (const body of [
                 new TextEncoder().encode("not a property list"),
+                expandingBinaryPlist(),
                 xmlPlist({ UDID: nextUdid(), PRODUCT: "iPhone17,1" }),
                 buildDeviceResponse({ udid: "not-a-udid", challenge: "abc" }),
             ]) {

@@ -1,11 +1,17 @@
+import { and, eq } from "drizzle-orm";
+
 import type { ServerContext } from "../context";
+import { allowList } from "../db/membership";
+import { appleDevices } from "../db/provisioning";
 import type { AtomicStatement } from "../ports";
 import { webhookEventStatement } from "../webhooks/events";
+import { emailAdministrators } from "./admin-email";
 import { type CurrentBuild, currentBuilds, type MissingApp, missingApps } from "./coverage";
 import { type AppEligibility, loadAppEligibility } from "./eligibility";
-import type { HeldDevice } from "./held-devices";
+import type { HeldDevice, MemberReference } from "./held-devices";
 
 export interface Enablement {
+    readonly device: HeldDevice;
     /** The events to record with the device's change to enabled. */
     readonly statements: AtomicStatement[];
     /** The apps whose current build misses the device; administrators hear about them. */
@@ -67,5 +73,44 @@ export async function enablement(
             }),
         );
     }
-    return { statements, missing };
+    return { device, statements, missing };
+}
+
+/** After the write that recorded an enablement: administrators hear about the apps it misses. */
+export async function announceEnablement(
+    context: ServerContext,
+    enabled: Enablement,
+): Promise<void> {
+    if (enabled.missing.length > 0) {
+        await emailAdministrators(context, enabled.device, enabled.missing);
+    }
+}
+
+/**
+ * What enrolling or recording a new device causes when the server already has its UDID enabled
+ * at Apple, so no registration run will enable it: the same as that run's change to enabled.
+ * Null when the UDID is not enabled, or the server has no App Store Connect key.
+ */
+export async function knownEnablement(
+    context: ServerContext,
+    device: {
+        readonly id: string;
+        readonly udid: string;
+        readonly label: string;
+        readonly model: string | null;
+        readonly member: MemberReference;
+    },
+): Promise<Enablement | null> {
+    if (!context.apple) return null;
+    const [enabled] = await context.persistence.db
+        .select({ role: allowList.role })
+        .from(appleDevices)
+        .innerJoin(
+            allowList,
+            and(eq(allowList.memberId, device.member.memberId), eq(allowList.state, "active")),
+        )
+        .where(and(eq(appleDevices.udid, device.udid), eq(appleDevices.state, "enabled")));
+    if (!enabled) return null;
+    const held = { ...device, member: { ...device.member, role: enabled.role } };
+    return enablement(context, held, context.clock.now(), coverageLoader(context));
 }

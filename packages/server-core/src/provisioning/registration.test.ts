@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { testContext, type TestContext } from "../../test/context";
 import { seedDevice } from "../../test/enrolled-devices";
@@ -216,18 +216,44 @@ describe("drainDeviceRegistrations", () => {
         expect(await drainDeviceRegistrations(context)).toMatchObject({ claimed: 1, enabled: 1 });
     });
 
-    it("skips a UDID no active device holds and tries it again later", async () => {
-        const { context, member } = await registering({ registrationRetryBaseMs: minute });
+    it("leaves registrations no active device holds alone, and takes one up when its UDID is enrolled again", async () => {
+        const { context, member } = await registering();
         await seedDevice(context, member, { udid: DEVICE, removed: true });
+        await seedDevice(context, member, { udid: SECOND, state: "processing", removed: true });
+        await context.persistence.db
+            .update(appleDevices)
+            .set({ appleId: "DEV_SECOND", attempts: 3, detail: "Busy." })
+            .where(eq(appleDevices.udid, SECOND));
 
-        expect(await drainDeviceRegistrations(context)).toMatchObject({ claimed: 1, skipped: 1 });
-        expect(await registration(context)).toMatchObject({
-            state: "pending",
-            attempts: 0,
-            nextAttemptAt: new Date(context.clock.now().getTime() + minute),
-            leaseOwner: null,
-        });
+        expect(await drainDeviceRegistrations(context)).toMatchObject({ claimed: 0 });
         expect(context.apple.calls).toEqual([]);
+        expect(await registration(context, SECOND)).toMatchObject({
+            state: "processing",
+            appleId: "DEV_SECOND",
+            attempts: 3,
+        });
+
+        await seedDevice(context, member, { udid: DEVICE, label: "Back again" });
+        expect(await drainDeviceRegistrations(context)).toMatchObject({ claimed: 1, enabled: 1 });
+        expect([...context.apple.devices.values()][0]?.name).toBe("Sam Example – Back again");
+    });
+
+    it("adopts the device when another run registered the UDID first", async () => {
+        const { context, member } = await registering();
+        await seedDevice(context, member, { udid: DEVICE });
+        const { apple } = context;
+        // Another run registers the UDID between this run's lookup and its registration.
+        vi.spyOn(apple, "findDevice").mockImplementationOnce(async udid => {
+            apple.addDevice(udid, "ENABLED");
+            return null;
+        });
+
+        expect(await drainDeviceRegistrations(context)).toMatchObject({ enabled: 1, failed: 0 });
+        expect(await registration(context)).toMatchObject({
+            state: "enabled",
+            appleId: [...apple.devices.values()][0]?.id,
+        });
+        expect(apple.devices.size).toBe(1);
     });
 });
 

@@ -758,7 +758,7 @@ pub(crate) struct ProvisioningProfile {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct ProvisioningProfileRequest {
-    /// The app's bundle identifier and those of the app extensions embedded in the IPA being re-signed. Each must be the app's identifier or begin with it followed by a period.
+    /// The app's bundle identifier and those of the app extensions embedded in the IPA being re-signed. Each must be the app's identifier or one of the current build's app extensions'; for a build published before the server read its extensions, any identifier that begins with the app's followed by a period.
     #[serde(rename = "bundleIds")]
     pub(crate) bundle_ids: Vec<String>,
 }

@@ -17,7 +17,19 @@ export function refuseDifferences(target: ReprovisionTarget, inspection: StoredI
             { facts: { differences } },
         );
     }
-    const changes = compatibilityChanges(target.artifact.compatibility, inspection.compatibility);
+    refuseCompatibilityChanges(target, inspection);
+    refuseInconsistentDevices(inspection);
+}
+
+/**
+ * The app's and each extension's compatibility entitlements must stay the same. An extension is
+ * compared only when the build kept its entitlements, which builds stored before then did not.
+ */
+function refuseCompatibilityChanges(
+    { artifact }: ReprovisionTarget,
+    inspection: StoredInspection,
+): void {
+    const changes = compatibilityChanges(artifact.compatibility, inspection.compatibility);
     if (changes.length > 0) {
         throw new ServerError(
             "reprovision.compatibility-change",
@@ -25,6 +37,28 @@ export function refuseDifferences(target: ReprovisionTarget, inspection: StoredI
             { facts: { compatibilityChanges: changes } },
         );
     }
+    const extensions = (inspection.extensions ?? []).flatMap(extension => {
+        const before = artifact.extensions?.find(stored => stored.bundleId === extension.bundleId);
+        if (!before?.compatibility || !extension.compatibility) return [];
+        const changed = compatibilityChanges(before.compatibility, extension.compatibility);
+        return changed.length > 0
+            ? [{ bundleId: extension.bundleId, compatibilityChanges: changed }]
+            : [];
+    });
+    if (extensions.length > 0) {
+        const named = extensions.map(
+            ({ bundleId, compatibilityChanges: changed }) =>
+                `${bundleId} (${changed.map(change => change.kind).join(", ")})`,
+        );
+        throw new ServerError(
+            "reprovision.compatibility-change",
+            `The IPA changes the entitlements of the app extension ${named.join(", ")}, which can affect installed copies. Publish it as a new build instead.`,
+            { facts: { extensions } },
+        );
+    }
+}
+
+function refuseInconsistentDevices(inspection: StoredInspection): void {
     const upper = (udids: readonly string[]) => udids.map(udid => udid.toUpperCase());
     const appDevices = upper(inspection.provisionedDevices);
     const inconsistent = (inspection.extensions ?? [])

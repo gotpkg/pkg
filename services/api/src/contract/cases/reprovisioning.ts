@@ -138,6 +138,25 @@ export function reprovisioningCases(open: OpenServer): void {
                     extensions: [{ ...service, devices: [udid] }],
                 }),
             ).toEqual([422, "reprovision.devices-inconsistent"]);
+            expect(
+                await refused({
+                    devices: [udid],
+                    extensions: [
+                        {
+                            ...service,
+                            entitlements: {
+                                "com.apple.security.application-groups": ["group.boxie"],
+                            },
+                        },
+                    ],
+                }),
+            ).toEqual([422, "reprovision.compatibility-change"]);
+            expect(
+                await refused({
+                    devices: [udid],
+                    extensions: [{ ...service, profileExpiresAt: new Date(Date.now() - 60_000) }],
+                }),
+            ).toEqual([422, "ipa.profile-expired"]);
             expect(await refused({ devices: [udid] }, "art_unknown")).toEqual([
                 404,
                 "artifact.not-found",
@@ -196,29 +215,36 @@ export function reprovisioningCases(open: OpenServer): void {
             const server = await open();
             const admin = await server.bootstrapAdministrator();
             const sam = await server.member(admin, "sam@example.test");
-            const udid = nextUdid();
+            const kim = await server.member(admin, "kim@example.test");
+            const [udid, ready] = [nextUdid(), nextUdid()];
             await enroll(server, sam, { udid });
             const pkg = { teamId: PKG_TEAM_ID, bundleId: PKG_BUNDLE_ID, name: "pkg" };
-            const published = await publish(admin.browser, { ...pkg, devices: [nextUdid()] });
-            const before = server.emailsTo("sam@example.test").length;
+            const published = await publish(admin.browser, { ...pkg, devices: [ready] });
+            // Kim's device was ready as soon as it was enrolled: the current build already had it.
+            await enroll(server, kim, { udid: ready });
+            const before = {
+                sam: server.emailsTo("sam@example.test").length,
+                kim: server.emailsTo("kim@example.test").length,
+            };
 
             const covered = await reprovision(admin.browser, published.artifact.id, {
                 ...pkg,
-                devices: [udid],
+                devices: [udid, ready],
             });
             expectStatus(covered.response, 200);
             expect((await json<ReprovisionReceipt>(covered.response)).membersEmailed).toBe(1);
-            expect(server.emailsTo("sam@example.test")).toHaveLength(before + 1);
-            const ready = server.lastEmailTo("sam@example.test");
-            expect(ready.subject).toMatch(/^pkg is ready to install on /);
-            expect(ready.text).toContain("https://server.test");
+            expect(server.emailsTo("sam@example.test")).toHaveLength(before.sam + 1);
+            expect(server.emailsTo("kim@example.test")).toHaveLength(before.kim);
+            const message = server.lastEmailTo("sam@example.test");
+            expect(message.subject).toMatch(/^pkg is ready to install on /);
+            expect(message.text).toContain("https://server.test");
 
             const again = await reprovision(admin.browser, published.artifact.id, {
                 ...pkg,
-                devices: [udid, nextUdid()],
+                devices: [udid, ready, nextUdid()],
             });
             expect((await json<ReprovisionReceipt>(again.response)).membersEmailed).toBe(0);
-            expect(server.emailsTo("sam@example.test")).toHaveLength(before + 1);
+            expect(server.emailsTo("sam@example.test")).toHaveLength(before.sam + 1);
         });
     });
 }

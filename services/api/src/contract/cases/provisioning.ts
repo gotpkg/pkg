@@ -25,14 +25,18 @@ interface AppProvisioning {
 
 /**
  * A server with a member, Sam, whose iPhone an administrator recorded, and two apps of the pkg
- * team: Boxie, whose build covers only the operator's own Xcode device, and Covered, whose build
- * covers Sam's iPhone.
+ * team: Boxie, with a widget extension, whose build covers only the operator's own Xcode device,
+ * and Covered, whose build covers Sam's iPhone.
  */
 async function provisioningServer(open: OpenServer, appleConfigured = true) {
     const server = await open({ appleConfigured });
     const admin = await server.bootstrapAdministrator();
     const sam = await server.member(admin, "sam@example.test", "member", "Sam");
-    const boxie = await publish(admin.browser, { teamId: PKG_TEAM_ID, devices: [XCODE_PHONE] });
+    const boxie = await publish(admin.browser, {
+        teamId: PKG_TEAM_ID,
+        devices: [XCODE_PHONE],
+        extensions: [{ bundleId: WIDGET, devices: [XCODE_PHONE] }],
+    });
     const covered = await publish(admin.browser, {
         teamId: PKG_TEAM_ID,
         bundleId: "com.example.covered",
@@ -228,6 +232,7 @@ export function provisioningCases(open: OpenServer): void {
                 teamId: PKG_TEAM_ID,
                 build: "2",
                 devices: [XCODE_PHONE],
+                extensions: [{ bundleId: WIDGET, devices: [XCODE_PHONE] }],
             });
             const elsewhere = await publish(admin.browser, { bundleId: "com.example.elsewhere" });
             const generate = async (
@@ -253,10 +258,12 @@ export function provisioningCases(open: OpenServer): void {
                 status: 409,
                 code: "provisioning.team-mismatch",
             });
-            expect(await generate(newer.artifact.id, [APP, "com.example.boxiex"])).toMatchObject({
-                status: 422,
-                code: "provisioning.bundle-id-invalid",
-            });
+            for (const foreign of ["com.example.boxiex", `${APP}.pro`]) {
+                expect(await generate(newer.artifact.id, [APP, foreign])).toMatchObject({
+                    status: 422,
+                    code: "provisioning.bundle-id-invalid",
+                });
+            }
             expect(await generate(newer.artifact.id, [APP, WIDGET])).toMatchObject({
                 status: 422,
                 code: "provisioning.bundle-id-unregistered",

@@ -61,12 +61,13 @@ async function replaceOnce(
     }
     const replacement = await replaceArtifactIpa(context, publisher, upload, target, inspection);
     if (!replacement) return null;
-    const membersEmailed = await emailPkgReady(context, {
+    const build = {
         teamId: target.app.teamId,
         bundleId: target.app.bundleId,
         provisionedDevices: inspection.provisionedDevices,
         extensions: inspection.extensions ?? null,
-    });
+    };
+    const membersEmailed = await emailPkgReady(context, build, target.artifact);
     return receiptOf(target, replacement, {
         kind: "reprovisioned",
         at: context.clock.now(),

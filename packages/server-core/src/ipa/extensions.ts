@@ -1,5 +1,8 @@
+import type { ServerLimits } from "../config/limits";
 import { ServerError } from "../errors";
 import { isDict, stringAt } from "../plist/plist";
+import { compatibilityOf } from "./compatibility";
+import { signedEntitlements } from "./entitlements";
 import type { InspectedExtension } from "./inspection";
 import { parseOrRefuse, readProfileEntry, refuseExpired } from "./metadata";
 import { profileCovers } from "./profile";
@@ -10,22 +13,25 @@ interface ExtensionReader {
     readonly source: RangeSource;
     readonly entries: readonly ZipEntry[];
     readonly teamId: string;
-    readonly maxBytes: number;
+    readonly limits: ExtensionLimits;
     readonly now: Date;
 }
+
+type ExtensionLimits = Pick<ServerLimits, "ipaMetadataMaxBytes" | "ipaExecutableMaxBytes">;
 
 const extensionFolder = /^(PlugIns|Extensions)\/([^/]+)\.appex\//;
 
 /**
  * The app extensions directly inside the app, in `PlugIns` and `Extensions`, by bundle
  * identifier. Each must carry an unexpired development or ad hoc profile of the app's team for
- * its own bundle identifier.
+ * its own bundle identifier, and a signed executable whose compatibility entitlements are read
+ * as the app's are.
  */
 export async function readExtensions(
     source: RangeSource,
     entries: readonly ZipEntry[],
     app: { readonly directory: string; readonly teamId: string },
-    limits: { readonly ipaMetadataMaxBytes: number },
+    limits: ExtensionLimits,
     now: Date,
 ): Promise<InspectedExtension[]> {
     const folders = new Map<string, string>();
@@ -38,7 +44,7 @@ export async function readExtensions(
         source,
         entries,
         teamId: app.teamId,
-        maxBytes: limits.ipaMetadataMaxBytes,
+        limits,
         now,
     };
     const extensions: InspectedExtension[] = [];
@@ -56,7 +62,7 @@ async function readExtension(
 ): Promise<InspectedExtension> {
     const entry = (file: string) =>
         reader.entries.find(candidate => candidate.name === `${folder}${file}`);
-    const bundleId = await extensionBundleId(reader, entry("Info.plist"), name);
+    const { bundleId, executable } = await extensionInfo(reader, entry("Info.plist"), name);
     const profileEntry = entry("embedded.mobileprovision");
     if (!profileEntry) {
         throw new ServerError(
@@ -64,7 +70,8 @@ async function readExtension(
             `The app extension ${bundleId} has no embedded provisioning profile.`,
         );
     }
-    const profile = await readProfileEntry(reader.source, profileEntry, reader.maxBytes);
+    const maxBytes = reader.limits.ipaMetadataMaxBytes;
+    const profile = await readProfileEntry(reader.source, profileEntry, maxBytes);
     refuseExpired(profile, reader.now, `The app extension ${bundleId}'s`);
     const expected = `${profile.applicationIdentifierPrefix}.${bundleId}`;
     if (
@@ -76,24 +83,51 @@ async function readExtension(
             `The app extension ${bundleId} is not signed with a profile of team ${reader.teamId} for it.`,
         );
     }
-    return { bundleId, provisionedDevices: profile.devices, profileExpiresAt: profile.expiresAt };
+    const executableEntry = entry(executable);
+    if (!executableEntry) {
+        throw new ServerError(
+            "ipa.metadata-invalid",
+            `The app extension ${bundleId}'s executable is missing.`,
+        );
+    }
+    const owner = `The app extension ${bundleId}'s`;
+    const entitlements = await signedEntitlements(
+        reader.source,
+        executableEntry,
+        reader.limits,
+        owner,
+    );
+    return {
+        bundleId,
+        provisionedDevices: profile.devices,
+        profileExpiresAt: profile.expiresAt,
+        compatibility: compatibilityOf(entitlements, profile.signingMode),
+    };
 }
 
-async function extensionBundleId(
+async function extensionInfo(
     reader: ExtensionReader,
     entry: ZipEntry | undefined,
     name: string,
-): Promise<string> {
+): Promise<{ bundleId: string; executable: string }> {
     const label = `The app extension ${name}`;
     if (!entry) throw new ServerError("ipa.metadata-invalid", `${label} has no Info.plist.`);
-    const bytes = await readEntry(reader.source, entry, reader.maxBytes);
+    const bytes = await readEntry(reader.source, entry, reader.limits.ipaMetadataMaxBytes);
     const info = parseOrRefuse(bytes, `${label}'s Info.plist`);
-    const bundleId = isDict(info) ? stringAt(info, "CFBundleIdentifier")?.trim() : undefined;
+    const text = (key: string) => (isDict(info) ? stringAt(info, key)?.trim() : undefined);
+    const bundleId = text("CFBundleIdentifier");
+    const executable = text("CFBundleExecutable");
     if (!bundleId || !/^[A-Za-z0-9.-]+$/.test(bundleId)) {
         throw new ServerError(
             "ipa.metadata-invalid",
             `${label}'s Info.plist has no valid CFBundleIdentifier.`,
         );
     }
-    return bundleId;
+    if (!executable || executable.includes("/")) {
+        throw new ServerError(
+            "ipa.metadata-invalid",
+            `${label}'s Info.plist has no valid CFBundleExecutable.`,
+        );
+    }
+    return { bundleId, executable };
 }

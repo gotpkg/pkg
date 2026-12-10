@@ -8,7 +8,8 @@ import {
     fixtureIpaEntries,
     fixtureProfile,
 } from "../testing/fixtures/ipa";
-import { binaryPlist, type FixtureValue } from "../testing/fixtures/plist";
+import { fixtureExecutable } from "../testing/fixtures/macho";
+import { binaryPlist, type FixtureValue, xmlPlist } from "../testing/fixtures/plist";
 import { buildZip, type FixtureEntry, memorySource } from "../testing/fixtures/zip";
 import { inspectIpa } from "./inspect";
 
@@ -24,6 +25,14 @@ const options: FixtureIpaOptions = {
     devices: ["00008110-0001", "00008110-0002"],
 };
 const notificationService = "Payload/Boxie.app/PlugIns/NotificationService.appex/";
+const noCompatibility = {
+    icloudContainers: [],
+    icloudEnvironment: null,
+    apsEnvironment: null,
+    appGroups: [],
+    keychainAccessGroups: [],
+    associatedDomains: [],
+};
 
 function inspect(fixture: Partial<FixtureIpaOptions>) {
     return inspectIpa(
@@ -72,13 +81,49 @@ describe("inspectIpa with app extensions", () => {
                 bundleId: "com.example.boxie.NotificationService",
                 provisionedDevices: ["00008110-0001", "00008110-0002"],
                 profileExpiresAt: expiresAt,
+                compatibility: noCompatibility,
             },
             {
                 bundleId: "com.example.boxie.Widgets",
                 provisionedDevices: ["00008110-0001"],
                 profileExpiresAt: new Date("2027-03-01T00:00:00Z"),
+                compatibility: noCompatibility,
             },
         ]);
+    });
+
+    it("reads each extension's compatibility entitlements from its own signed executable", async () => {
+        const inspected = await inspect({
+            extensions: [
+                {
+                    bundleId: "com.example.boxie.NotificationService",
+                    entitlements: {
+                        "com.apple.security.application-groups": ["group.boxie"],
+                        "keychain-access-groups": ["ABCDE12345.com.example.boxie"],
+                    },
+                },
+            ],
+        });
+        expect(inspected.extensions[0]?.compatibility).toEqual({
+            ...noCompatibility,
+            appGroups: ["group.boxie"],
+            keychainAccessGroups: ["ABCDE12345.com.example.boxie"],
+        });
+        expect(inspected.compatibility).toEqual(noCompatibility);
+    });
+
+    it("refuses an extension whose executable is missing, unsigned or built for the simulator", async () => {
+        expect(await refusal(withExtensionEntry("NotificationService", null))).toBe(
+            "ipa.metadata-invalid",
+        );
+        const unsigned = fixtureExecutable({ entitlements: xmlPlist({}), signed: false });
+        expect(await refusal(withExtensionEntry("NotificationService", { data: unsigned }))).toBe(
+            "ipa.unsigned",
+        );
+        const simulator = fixtureExecutable({ entitlements: xmlPlist({}), platform: 7 });
+        expect(await refusal(withExtensionEntry("NotificationService", { data: simulator }))).toBe(
+            "ipa.simulator",
+        );
     });
 
     it("reads the serial numbers of the certificates the app's profile allows", async () => {

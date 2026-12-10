@@ -9,6 +9,7 @@ import { withdrawArtifact } from "../catalog/administration";
 import { apps, artifacts } from "../db/catalog";
 import { notificationOutbox, pushSubscriptions } from "../db/delivery";
 import { auditReceipts } from "../db/membership";
+import { publishUpload } from "../publication/publish";
 import { buildFixtureIpa, type FixtureIpaOptions } from "../testing/fixtures/ipa";
 import { getUpload } from "../uploads/uploads";
 import { reprovisionArtifact } from "./reprovision";
@@ -16,6 +17,7 @@ import { reprovisionArtifact } from "./reprovision";
 const udidA = "00008110-000A1B2C3D4E5F6A";
 const udidB = "00008110-000B1B2C3D4E5F6B";
 const service = { bundleId: "com.example.boxie.NotificationService" };
+const appGroups = "com.apple.security.application-groups";
 const published: Partial<FixtureIpaOptions> = { devices: [udidA], extensions: [service] };
 const resigned: Partial<FixtureIpaOptions> = {
     devices: [udidA, udidB],
@@ -236,6 +238,94 @@ describe("reprovisionArtifact", () => {
                 ],
             },
         });
+    });
+
+    it("refuses a re-signed extension whose compatibility entitlements changed, naming it", async () => {
+        const context = await testContext({ uploadPartBytes: 4096 });
+        const publisher = asPublisher(
+            await seedMember(context, "admin@example.com", "administrator"),
+        );
+        const grouped = { ...service, entitlements: { [appGroups]: ["group.boxie"] } };
+        const receipt = await publishFixture(context, publisher, {
+            ...published,
+            extensions: [grouped],
+        });
+        await expect(
+            reprovisionFixture(context, publisher, receipt.artifact.id, resigned),
+        ).rejects.toMatchObject({
+            code: "reprovision.compatibility-change",
+            message: expect.stringContaining(service.bundleId),
+            facts: {
+                extensions: [
+                    {
+                        bundleId: service.bundleId,
+                        compatibilityChanges: [
+                            { kind: "app-groups", previous: ["group.boxie"], current: [] },
+                        ],
+                    },
+                ],
+            },
+        });
+        const { receipt: kept } = await reprovisionFixture(
+            context,
+            publisher,
+            receipt.artifact.id,
+            { ...resigned, extensions: [grouped] },
+        );
+        expect(kept.outcome).toBe("reprovisioned");
+    });
+
+    it("skips the extensions' compatibility for a build stored before it was read", async () => {
+        const { context, publisher, artifactId, artifact } = await server();
+        const stored = await artifact();
+        await context.persistence.db
+            .update(artifacts)
+            .set({
+                extensions: (stored?.extensions ?? []).map(extension => ({
+                    bundleId: extension.bundleId,
+                    provisionedDevices: extension.provisionedDevices,
+                    profileExpiresAt: extension.profileExpiresAt,
+                })),
+            })
+            .where(eq(artifacts.id, artifactId));
+        const { receipt } = await reprovisionFixture(context, publisher, artifactId, {
+            ...resigned,
+            extensions: [{ ...service, entitlements: { [appGroups]: ["group.boxie"] } }],
+        });
+        expect(receipt.outcome).toBe("reprovisioned");
+    });
+
+    it("refuses an IPA whose extension's profile has expired, even one inspected before", async () => {
+        const { context, publisher, artifactId } = await server();
+        const expired = { ...service, profileExpiresAt: new Date("2026-12-01T00:00:00Z") };
+        await expect(
+            reprovisionFixture(context, publisher, artifactId, {
+                ...resigned,
+                extensions: [expired],
+            }),
+        ).rejects.toMatchObject({ code: "ipa.profile-expired" });
+        const soon = new Date(context.clock.now().getTime() + 60 * 60 * 1000);
+        const uploadId = await stageIpa(
+            context,
+            publisher,
+            buildFixtureIpa({
+                ...boxie,
+                ...resigned,
+                extensions: [{ ...service, profileExpiresAt: soon }],
+            }),
+        );
+        // A refused publication of the same build inspects the upload and keeps the inspection.
+        await expect(
+            publishUpload(context, publisher, uploadId, {
+                notes: "",
+                expectedCurrentArtifactId: artifactId,
+                allowCompatibilityChanges: false,
+            }),
+        ).rejects.toMatchObject({ code: "publication.version-build-reused" });
+        context.clock.advance(2 * 60 * 60 * 1000);
+        expect(
+            await refusal(reprovisionArtifact(context, publisher, uploadId, { artifactId })),
+        ).toBe("ipa.profile-expired");
     });
 
     it("refuses an app and extensions provisioned for different devices, compared without case", async () => {

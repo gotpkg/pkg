@@ -37,6 +37,8 @@ export interface FixtureExtension {
     readonly teamId?: string;
     readonly devices?: string[];
     readonly profileExpiresAt?: Date;
+    /** Its executable's signed entitlements besides its identity. Default none. */
+    readonly entitlements?: Record<string, FixtureValue>;
 }
 
 export const fixtureCertificateSerial = "9A1B2C3D4E5F6071";
@@ -93,7 +95,7 @@ function extensionEntries(
         teamId: extension.teamId ?? options.teamId,
         devices: extension.devices ?? options.devices,
         profileExpiresAt: extension.profileExpiresAt ?? options.profileExpiresAt,
-        entitlements: {},
+        entitlements: extension.entitlements ?? {},
     };
     const info = binaryPlist({
         CFBundleIdentifier: extension.bundleId,

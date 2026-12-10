@@ -5,9 +5,11 @@ import { type TestContext, testContext } from "../../test/context";
 import { seedMember } from "../../test/members";
 import { asPublisher, publishFixture } from "../../test/publishing";
 import { reprovisionFixture } from "../../test/reprovisioning";
+import { withdrawArtifact } from "../catalog/administration";
 import { allowList } from "../db/membership";
 import { devices } from "../db/provisioning";
 import type { FixtureIpaOptions } from "../testing/fixtures/ipa";
+import { emailPkgReady } from "./pkg-ready";
 
 const udidA = "00008110-000A1B2C3D4E5F6A";
 const udidB = "00008110-000B1B2C3D4E5F6B";
@@ -45,7 +47,7 @@ async function server() {
     const context = await testContext({ uploadPartBytes: 4096 });
     const admin = await seedMember(context, "admin@example.com", "administrator");
     const member = await seedMember(context, "member@example.com");
-    return { context, publisher: asPublisher(admin), member };
+    return { context, admin, publisher: asPublisher(admin), member };
 }
 
 describe("pkg ready emails", () => {
@@ -103,21 +105,81 @@ describe("pkg ready emails", () => {
         expect(context.email.sent).toEqual([]);
     });
 
-    it("tells the member with a later build when the email could not be sent", async () => {
+    it("tells only members whose device the build covers and the build it replaces did not", async () => {
+        const { context, publisher } = await server();
+        const [early, late, third] = await Promise.all(
+            ["early@example.com", "late@example.com", "third@example.com"].map(email =>
+                seedMember(context, email),
+            ),
+        );
+        const published = await publishFixture(context, publisher, { ...pkg, devices: [udidA] });
+        await enroll(context, early?.memberId ?? "", udidA);
+        await enroll(context, late?.memberId ?? "", udidB);
+        const { receipt } = await reprovisionFixture(context, publisher, published.artifact.id, {
+            ...pkg,
+            devices: [udidA, udidB],
+        });
+        expect(receipt.membersEmailed).toBe(1);
+        await enroll(context, third?.memberId ?? "", udidC);
+        await publishFixture(
+            context,
+            publisher,
+            { ...pkg, build: "101", devices: [udidA, udidB, udidC] },
+            { expectedCurrentArtifactId: published.artifact.id },
+        );
+        expect(context.email.sent.map(email => email.to)).toEqual([
+            "late@example.com",
+            "third@example.com",
+        ]);
+    });
+
+    it("tells members when the build it replaces had expired", async () => {
         const { context, publisher, member } = await server();
+        const published = await publishFixture(context, publisher, { ...pkg, devices: [udidA] });
         await enroll(context, member.memberId, udidA);
+        context.clock.set(new Date("2028-01-01T00:00:00Z"));
+        const { receipt } = await reprovisionFixture(context, publisher, published.artifact.id, {
+            ...pkg,
+            devices: [udidA],
+            profileExpiresAt: new Date("2029-01-01T00:00:00Z"),
+        });
+        expect(receipt.membersEmailed).toBe(1);
+    });
+
+    it("tells a member once when two builds become current at the same time", async () => {
+        const { context, member } = await server();
+        await enroll(context, member.memberId, udidA);
+        const build = {
+            teamId: "PKGTEAM123",
+            bundleId: "dev.gotpkg.pkg",
+            provisionedDevices: [udidA],
+            extensions: null,
+        };
+        const emailed = await Promise.all([
+            emailPkgReady(context, build, null),
+            emailPkgReady(context, build, null),
+        ]);
+        expect(emailed.reduce((sum, count) => sum + count, 0)).toBe(1);
+        expect(context.email.sent).toHaveLength(1);
+    });
+
+    it("leaves a device untold when its email could not be sent, for a later build to tell", async () => {
+        const { context, admin, publisher, member } = await server();
+        const device = await enroll(context, member.memberId, udidA);
         const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
         context.email.failing = true;
         const published = await publishFixture(context, publisher, { ...pkg, devices: [udidA] });
         expect(published.outcome).toBe("published");
         expect(logged).toHaveBeenCalledWith(expect.not.stringContaining("https://"));
         logged.mockRestore();
+        const [stored] = await context.persistence.db
+            .select()
+            .from(devices)
+            .where(eq(devices.id, device));
+        expect(stored?.pkgReadyEmailedAt).toBeNull();
         context.email.failing = false;
-        const { receipt } = await reprovisionFixture(context, publisher, published.artifact.id, {
-            ...pkg,
-            devices: [udidA, udidB],
-        });
-        expect(receipt.membersEmailed).toBe(1);
-        expect(context.email.sent).toHaveLength(1);
+        await withdrawArtifact(context, admin, published.artifact.id);
+        await publishFixture(context, publisher, { ...pkg, build: "101", devices: [udidA] });
+        expect(context.email.sent.map(email => email.to)).toEqual(["member@example.com"]);
     });
 });

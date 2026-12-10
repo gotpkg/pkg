@@ -85,6 +85,32 @@ export function binaryPlist(value: FixtureValue): Uint8Array {
     return concat([header, ...objects, offsetTable, trailer]);
 }
 
+/**
+ * A bplist00 of a few hundred bytes whose top array holds 4 references to the next array, 40
+ * levels deep: read naively, its references expand to 4^40 objects.
+ */
+export function expandingBinaryPlist(levels = 40): Uint8Array {
+    const objects = Array.from({ length: levels }, (_, level) =>
+        Uint8Array.of(0xa4, level + 1, level + 1, level + 1, level + 1),
+    );
+    objects.push(Uint8Array.of(0x10, 0x01));
+    const header = new TextEncoder().encode("bplist00");
+    const offsets: number[] = [];
+    let position = header.length;
+    for (const object of objects) {
+        offsets.push(position);
+        position += object.length;
+    }
+    const offsetTable = Uint8Array.from(offsets.flatMap(offset => [offset >> 8, offset & 0xff]));
+    const trailer = new Uint8Array(32);
+    trailer[6] = 2;
+    trailer[7] = 1;
+    trailer[15] = objects.length;
+    trailer[30] = position >> 8;
+    trailer[31] = position & 0xff;
+    return concat([header, ...objects, offsetTable, trailer]);
+}
+
 function container(marker: number, count: number, refs: number[]): Uint8Array {
     const refBytes = new Uint8Array(refs.length * 2);
     const view = new DataView(refBytes.buffer);

@@ -164,4 +164,6 @@ export interface ExtensionProfile {
     readonly bundleId: string;
     readonly provisionedDevices: string[];
     readonly profileExpiresAt: string;
+    /** Its executable's compatibility entitlements; absent for builds stored before they were read. */
+    readonly compatibility?: Compatibility;
 }

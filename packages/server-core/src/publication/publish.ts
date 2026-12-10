@@ -109,6 +109,7 @@ async function publishInspected(
         throw currentChanged(currentArtifactId);
     return publishNew(context, publisher, upload, inspection, input, {
         app: app ?? null,
+        replaced: baseline,
         assessment,
         version,
         build,

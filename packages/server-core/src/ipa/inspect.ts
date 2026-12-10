@@ -1,15 +1,15 @@
 import type { ServerLimits } from "../config/limits";
 import { ServerError } from "../errors";
-import { isDict, type PlistDict, stringAt } from "../plist/plist";
+import { type PlistDict, stringAt } from "../plist/plist";
 import { compatibilityOf } from "./compatibility";
+import { signedEntitlements, simulatorBuild } from "./entitlements";
 import { readExtensions } from "./extensions";
 import { readAppInfo } from "./info-plist";
 import type { InspectedIpa } from "./inspection";
-import { iosSimulatorPlatform, readCodeSignature } from "./macho";
 import { parseOrRefuse, readProfileEntry, refuseExpired } from "./metadata";
 import { profileCovers, type ProvisioningProfile } from "./profile";
 import { type RangeSource, readCentralDirectory, type ZipEntry } from "./zip";
-import { asArchiveError, openEntry, readEntry } from "./zip-entry";
+import { readEntry } from "./zip-entry";
 
 export type InspectionLimits = Pick<
     ServerLimits,
@@ -45,7 +45,7 @@ export async function inspectIpa(
             "The app's Info.plist",
         ),
     );
-    if (info.builtForSimulator) throw simulator();
+    if (info.builtForSimulator) throw simulatorBuild();
     const profileEntry = entry("embedded.mobileprovision");
     if (!profileEntry) {
         throw new ServerError(
@@ -57,7 +57,7 @@ export async function inspectIpa(
     const executableEntry = entry(info.executable);
     if (!executableEntry)
         throw new ServerError("ipa.metadata-invalid", "The app's executable is missing.");
-    const entitlements = await signedEntitlements(source, executableEntry, limits);
+    const entitlements = await signedEntitlements(source, executableEntry, limits, "The app's");
     refuseExpired(profile, now, "The app's");
     checkIdentity(info.bundleId, profile, entitlements);
     const app = { directory: appDirectory, teamId: profile.teamId };
@@ -96,37 +96,6 @@ function singleApp(entries: readonly ZipEntry[]): string {
     return [...apps][0] ?? "";
 }
 
-async function signedEntitlements(
-    source: RangeSource,
-    entry: ZipEntry,
-    limits: InspectionLimits,
-): Promise<PlistDict> {
-    let signature;
-    try {
-        const stream = await openEntry(source, entry, limits.ipaExecutableMaxBytes);
-        signature = await readCodeSignature(stream, limits.ipaMetadataMaxBytes);
-    } catch (error) {
-        if (error instanceof RangeError) {
-            throw new ServerError(
-                "ipa.metadata-invalid",
-                "The app's executable ends inside its headers or signature.",
-            );
-        }
-        throw asArchiveError(error, entry);
-    }
-    if (signature.platforms.includes(iosSimulatorPlatform)) throw simulator();
-    if (!signature.signed)
-        throw new ServerError("ipa.unsigned", "The app's executable is not code signed.");
-    if (!signature.entitlements) return new Map();
-    const entitlements = parseOrRefuse(signature.entitlements, "The app's signed entitlements");
-    if (!isDict(entitlements))
-        throw new ServerError(
-            "ipa.metadata-invalid",
-            "The app's signed entitlements are not a dictionary.",
-        );
-    return entitlements;
-}
-
 /** The profile and the signature must both be for this team and this bundle identifier. */
 function checkIdentity(
     bundleId: string,
@@ -146,11 +115,4 @@ function checkIdentity(
             `The app is not signed as ${expected} with a profile for team ${profile.teamId}.`,
         );
     }
-}
-
-function simulator(): ServerError {
-    return new ServerError(
-        "ipa.simulator",
-        "The app is built for the iOS simulator, not for devices.",
-    );
 }

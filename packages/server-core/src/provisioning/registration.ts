@@ -1,14 +1,13 @@
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 
 import type { ServerContext } from "../context";
-import { appleDevices } from "../db/provisioning";
+import { appleDevices, devices } from "../db/provisioning";
 import { retryDelayMs } from "../notifications/backoff";
 import { commit, guard } from "../persistence/atomic";
 import type { AppleDeveloper } from "../ports";
 import { newId } from "../tokens";
-import { emailAdministrators } from "./admin-email";
 import { appleDeviceName, type RegistrationOutcome, registrationStep } from "./apple-step";
-import { type CoverageLoader, coverageLoader, enablement } from "./enablement";
+import { announceEnablement, type CoverageLoader, coverageLoader, enablement } from "./enablement";
 import { type HeldDevice, heldDevicesByUdid } from "./held-devices";
 
 export interface RegistrationSummary {
@@ -74,9 +73,7 @@ async function handle(
         recordOutcome(context, owner, row, outcome, now),
         ...(enabled?.statements ?? []),
     ]);
-    if (committed && device && enabled && enabled.missing.length > 0) {
-        await emailAdministrators(context, device, enabled.missing);
-    }
+    if (committed && enabled) await announceEnablement(context, enabled);
     return outcome;
 }
 
@@ -84,10 +81,13 @@ async function claimDue(context: ServerContext, owner: string): Promise<Due[]> {
     const { db } = context.persistence;
     const { limits } = context.config;
     const now = context.clock.now();
+    // A UDID no active device holds waits, with its history, until one is enrolled again.
     const due = and(
         inArray(appleDevices.state, ["pending", "processing"]),
         lte(appleDevices.nextAttemptAt, now),
         or(isNull(appleDevices.leaseUntil), lte(appleDevices.leaseUntil, now)),
+        sql`exists (select 1 from ${devices} where ${devices.udid} = ${appleDevices.udid}
+            and ${devices.removedAt} is null)`,
     );
     const candidates = db
         .select({ udid: appleDevices.udid })

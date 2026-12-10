@@ -4,6 +4,7 @@ import type { ServerContext } from "../context";
 import { deviceEnrollments, devices } from "../db/provisioning";
 import { commit, guard } from "../persistence/atomic";
 import type { AtomicStatement } from "../ports";
+import { announceEnablement, type Enablement, knownEnablement } from "../provisioning/enablement";
 import { hashSecret, newId } from "../tokens";
 import { activeDeviceCount, type EnrollmentReturn } from "./enrollments";
 import { labelMaxLength } from "./label";
@@ -39,6 +40,12 @@ export interface EnrollmentResult {
 type Enrollment = typeof deviceEnrollments.$inferSelect;
 type Refusal = Exclude<EnrollmentOutcome, "received" | "unknown">;
 
+interface Plan {
+    readonly statements: AtomicStatement[];
+    /** What a new device whose UDID Apple already enabled causes; announced once it is written. */
+    readonly enabled: Enablement | null;
+}
+
 interface Enrolling {
     readonly enrollment: Enrollment;
     readonly response: DeviceResponse & { readonly product: string };
@@ -68,7 +75,8 @@ export async function submitDeviceEnrollmentResponse(
         if (!enrollment) return { outcome: "unknown", returnTo: "home" };
         const plan = await planEnrollment(context, enrollment, response);
         if (typeof plan === "string") return { outcome: plan, returnTo: enrollment.returnTo };
-        if (await commit(context.persistence, plan)) {
+        if (await commit(context.persistence, plan.statements)) {
+            if (plan.enabled) await announceEnablement(context, plan.enabled);
             return { outcome: "received", returnTo: enrollment.returnTo };
         }
     }
@@ -79,7 +87,7 @@ async function planEnrollment(
     context: ServerContext,
     enrollment: Enrollment,
     response: DeviceResponse,
-): Promise<Refusal | AtomicStatement[]> {
+): Promise<Refusal | Plan> {
     const now = context.clock.now();
     if (enrollment.completedAt !== null) return "used";
     if (enrollment.expiresAt <= now) return "expired";
@@ -90,24 +98,28 @@ async function planEnrollment(
     if (!member) return "expired";
     const enrolling = { enrollment, response: { ...response, product }, member, now };
     const holder = await udidHolder(context, response.udid);
-    if (holder?.memberId === member.memberId) return refreshStatements(context, enrolling, holder);
+    if (holder?.memberId === member.memberId) {
+        return { statements: refreshStatements(context, enrolling, holder), enabled: null };
+    }
     if (holder?.memberActive) return "taken";
     const limit = context.config.public.deviceLimit;
     if ((await activeDeviceCount(context, member.memberId)) >= limit) return "limit-reached";
-    return newDeviceStatements(context, enrolling, holder);
+    return newDevicePlan(context, enrolling, holder);
 }
 
-function newDeviceStatements(
+async function newDevicePlan(
     context: ServerContext,
     enrolling: Enrolling,
     formerHolder: UdidHolder | null,
-): AtomicStatement[] {
+): Promise<Plan> {
     const { response, member, now } = enrolling;
     const id = newId(context.random, "dev");
     const label = Array.from(response.deviceName?.trim() || response.product)
         .slice(0, labelMaxLength)
         .join("");
-    return [
+    const device = { id, udid: response.udid, label, model: response.product, member };
+    const enabled = await knownEnablement(context, device);
+    const statements = [
         deviceLimitGuard(context, member.memberId, context.config.public.deviceLimit),
         ...(formerHolder ? [releaseStatement(context, formerHolder, now)] : []),
         context.persistence.db.insert(devices).values({
@@ -122,7 +134,9 @@ function newDeviceStatements(
             updatedAt: now,
         }),
         ...completionStatements(context, enrolling, { id, label }),
+        ...(enabled?.statements ?? []),
     ];
+    return { statements, enabled };
 }
 
 /** The member enrolled their own device again: it reports its current name, model and build. */

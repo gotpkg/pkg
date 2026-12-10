@@ -57,7 +57,17 @@ async function locate(apple: AppleDeveloper, step: RegistrationStep): Promise<Ap
     const existing = await apple.findDevice(step.udid);
     if (existing) return existing;
     if (step.name === null) throw new Error(`No name to register ${step.udid} under`);
-    return apple.registerDevice({ udid: step.udid, name: step.name });
+    try {
+        return await apple.registerDevice({ udid: step.udid, name: step.name });
+    } catch (error) {
+        // A run that outlived its lease may have registered the UDID meanwhile: adopt that device.
+        const registered =
+            error instanceof AppleDeveloperError && error.status === 409
+                ? await apple.findDevice(step.udid)
+                : null;
+        if (registered) return registered;
+        throw error;
+    }
 }
 
 /** Statuses other than ENABLED, including ones Apple adds later, keep the server checking. */

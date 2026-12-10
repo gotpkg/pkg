@@ -7,9 +7,10 @@ import { ServerError } from "../errors";
 import { memberActor, requireAdministrator } from "../membership/authorization";
 import { cursorKey, type Page, type PageRequest, pageLimit, pageOf } from "../pagination";
 import { commit, guard } from "../persistence/atomic";
+import { announceEnablement } from "../provisioning/enablement";
 import { normalizeUdid } from "../provisioning/udid";
 import { validLabel } from "./label";
-import { recordableMember, recordStatements } from "./recording";
+import { planRecording, recordableMember } from "./recording";
 import { udidHolder } from "./statements";
 import { deviceRows, type EnrolledDevice, loadDevice, presentDevices } from "./views";
 
@@ -94,13 +95,14 @@ export async function recordDevice(
         if (holder && holder.memberId !== member.memberId && holder.memberActive) {
             throw new ServerError("device.taken", "This device is enrolled to another member.");
         }
-        const record = recordStatements(
+        const record = await planRecording(
             context,
             actor,
             { udid, label, model: input.model, member },
             holder,
         );
         if (await commit(context.persistence, record.statements)) {
+            if (record.enabled) await announceEnablement(context, record.enabled);
             return loadDevice(context, actor, eq(devices.id, record.deviceId));
         }
     }

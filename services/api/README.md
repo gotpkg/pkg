@@ -87,7 +87,7 @@ An upload is `staged` until it becomes `published`, or ends `expired` (24 hours 
 Publication (`POST /api/uploads/{uploadId}/publication`):
 
 1. Requires every part, the exact size and the declared digest.
-2. Inspects the IPA's real `Info.plist`, embedded provisioning profile and code signature, within bounds on ZIP entries and metadata size, without extracting anything. Unsigned, simulator, enterprise and App Store builds, expired profiles and unsafe paths are refused. These checks do not replace Apple's own signature and entitlement validation.
+2. Inspects the IPA's real `Info.plist`, embedded provisioning profile and code signature, and those of each app extension in its `PlugIns` and `Extensions` folders, within bounds on ZIP entries and metadata size, without extracting anything. Unsigned, simulator, enterprise and App Store builds, expired profiles and unsafe paths are refused. These checks do not replace Apple's own signature and entitlement validation.
 3. Refuses different bytes for a version/build already published (withdrawn artifacts included), and a version/build that is not newer than the app's newest.
 4. Refuses a change of iCloud containers or environment, push environment, app groups, keychain access groups or associated domains from the current artifact unless `allowCompatibilityChanges` is set and the notes explain the change.
 5. Selects the new artifact as current only if `expectedCurrentArtifactId` still names the current artifact. Otherwise it answers 409 and the upload stays staged; nothing is published until the publisher retries against the new state.
@@ -159,7 +159,7 @@ A registration run, every minute on both runtimes, leases the devices that are d
 - `processing`: Apple holds new devices beyond a platform's first 10 for 24 to 72 hours on new and renewed memberships. The server checks the device again every 30 minutes until Apple enables it.
 - Network errors, timeouts, 429 and 5xx answers keep the device `pending` or `processing` and retry with backoff from 30 seconds up to an hour; `registration.detail` shows the last error. Any other refusal, such as the yearly device limit or a key that is invalid or lacks access, makes the device `failed` with Apple's explanation. An administrator retries it (`POST /api/devices/{deviceId}/registration-retry`) once the cause is fixed.
 
-When a device becomes `enabled`, the server queues a `device.enabled` webhook event and finds the apps its member may download whose current, available build does not cover it. If there are any, it emails every active administrator once, naming the member, the device and the apps, and queues a `reprovision.needed` event.
+When a device becomes `enabled`, the server queues a `device.enabled` webhook event and finds the apps its member may download whose current, available build does not cover it. If there are any, it emails every active administrator once, naming the member, the device and the apps, and queues a `reprovision.needed` event. A device enrolled or recorded with a UDID the team already has enabled, such as one enrolled again after its removal, becomes `enabled` at once, with the same consequences. A registration whose UDID no enrolled device holds any more waits, keeping its state, until the UDID is enrolled again.
 
 ## Coverage and re-provisioning
 
@@ -167,7 +167,7 @@ A build covers a device when the embedded provisioning profiles of the app and o
 
 `GET /api/provisioning/pending` lists each app signed by `PKG_SERVER_PKG_TEAM_ID` whose current, available build misses an enabled device of a member who may download it, with those devices; `GET /api/apps/{appId}/provisioning` reads one app, missing devices or not. An automation credential restricted to some apps sees only those.
 
-`POST /api/artifacts/{artifactId}/provisioning-profiles`, for the app's current, available artifact only, has App Store Connect generate one profile for each bundle identifier requested: the app's own, and those of its app extensions, each the app's identifier followed by a period and more. Each must be registered on the team as an explicit App ID.
+`POST /api/artifacts/{artifactId}/provisioning-profiles`, for the app's current, available artifact only, has App Store Connect generate one profile for each bundle identifier requested: the app's own, and those of the app extensions in that build. For a build published before the server read extensions, any identifier that is the app's followed by a period and more is accepted in their place. Each must be registered on the team as an explicit App ID.
 
 - The profile type follows the build's signing mode: development builds get development profiles and ad hoc builds ad hoc profiles. Its certificates are those the build's current profile allows that the team still has; when none is left, the request fails with `provisioning.certificate-unavailable`.
 - Every profile lists the same devices: each enabled device of a member who may download the app, and each device the current build covers that Apple lists as enabled and that no member removed. Devices the operator registered and used from Xcode without enrolling them here therefore stay.
@@ -177,13 +177,13 @@ A build covers a device when the embedded provisioning profiles of the app and o
 Re-provisioning (`POST /api/uploads/{uploadId}/reprovisioning`) replaces the IPA of the app's current artifact with an upload of the same build signed again on the operator's Mac. After publication's checks of the parts, the digest and the IPA's structure, it refuses:
 
 - 422 `reprovision.mismatch`: a different team, bundle identifier, version, build or signing mode, or a different set of app extensions;
-- 422 `reprovision.compatibility-change`: any change of the compatibility entitlements publication compares;
+- 422 `reprovision.compatibility-change`: any change of the compatibility entitlements publication compares, in the app or in any of its app extensions (an extension of a build published before the server read extensions' entitlements is not compared);
 - 422 `reprovision.devices-inconsistent`: profiles of the app and its extensions that do not list the same devices;
 - 409 `artifact.not-current`: an artifact that is no longer the app's current one, or was withdrawn.
 
 Then, in one atomic write, it points the artifact at the new IPA, its SHA-256, size, provisioned devices, extensions and profile expiry, marks the upload as used, and records an audit receipt. Download links issued earlier keep serving the replaced IPA until they expire; maintenance deletes it after that. No new-build notification is queued, since the app's code and version did not change. Repeating the request returns `outcome: "existing"`.
 
-When a publication or a re-provisioning makes pkg's current build cover a member's enrolled device for the first time, the server emails that member once that pkg is ready to install on it.
+When a publication or a re-provisioning makes pkg's current build cover a member's enrolled device for the first time, the server emails that member once that pkg is ready to install on it. A device the replaced build already covered, while it was available, was ready already and gets no email.
 
 ## Webhooks
 

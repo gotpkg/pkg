@@ -59,10 +59,12 @@ async function generating(signingMode: "development" | "ad-hoc" = "development")
         },
     );
     const publisher = asPublisher(admin);
+    const covered = [KIM_PHONE, XCODE_PHONE.toLowerCase(), REMOVED_PHONE, DISABLED_PHONE];
     const boxie = await publishFixture(context, publisher, {
         teamId: "PKGTEAM123",
         signingMode,
-        devices: [KIM_PHONE, XCODE_PHONE.toLowerCase(), REMOVED_PHONE, DISABLED_PHONE],
+        devices: covered,
+        extensions: [{ bundleId: WIDGET, devices: covered }],
     });
     await context.persistence.db
         .update(artifacts)
@@ -230,22 +232,37 @@ describe("createProvisioningProfiles", () => {
         ).rejects.toMatchObject({ code: "provisioning.team-mismatch" });
     });
 
-    it("refuses bundle IDs that are not the app's or its extensions', and unregistered ones, before changing anything", async () => {
+    it("refuses bundle IDs that are neither the app's nor its build's extensions', and unregistered ones, before changing anything", async () => {
         const { context, publisher, boxie } = await generating();
         const attempt = (bundleIds: string[]) =>
             createProvisioningProfiles(context, publisher, boxie.artifact.id, { bundleIds });
 
-        await expect(attempt([APP, "com.example.boxiewidget"])).rejects.toMatchObject({
-            code: "provisioning.bundle-id-invalid",
-        });
-        await expect(attempt(["com.example"])).rejects.toMatchObject({
-            code: "provisioning.bundle-id-invalid",
-        });
-        await expect(attempt([APP, `${APP}.unregistered`])).rejects.toMatchObject({
+        for (const foreign of ["com.example.boxiewidget", "com.example", `${APP}.pro`]) {
+            await expect(attempt([APP, foreign])).rejects.toMatchObject({
+                code: "provisioning.bundle-id-invalid",
+            });
+        }
+        context.apple.bundleIds.delete(WIDGET);
+        await expect(attempt([APP, WIDGET])).rejects.toMatchObject({
             code: "provisioning.bundle-id-unregistered",
         });
         expect(context.apple.calls).not.toContain("listProfiles");
         expect(context.apple.calls).not.toContain("createProfile");
+    });
+
+    it("accepts any identifier under the app's for a build published before its extensions were read", async () => {
+        const { context, publisher, boxie } = await generating();
+        await context.persistence.db
+            .update(artifacts)
+            .set({ extensions: null })
+            .where(eq(artifacts.id, boxie.artifact.id));
+        context.apple.bundleIds.set(`${APP}.pro`, "BND_PRO");
+
+        const generated = await createProvisioningProfiles(context, publisher, boxie.artifact.id, {
+            bundleIds: [APP, `${APP}.pro`],
+        });
+
+        expect(generated.profiles.map(profile => profile.bundleId)).toEqual([APP, `${APP}.pro`]);
     });
 
     it("answers a transient Apple failure as unavailable and a refusal with Apple's explanation", async () => {

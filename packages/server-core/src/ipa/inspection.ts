@@ -25,9 +25,11 @@ export interface InspectedIpa {
     readonly signingCertificates: string[] | null;
 }
 
-/** An embedded app extension and what its own provisioning profile says. */
+/** An embedded app extension, what its own provisioning profile says and how it is signed. */
 export interface InspectedExtension {
     readonly bundleId: string;
     readonly provisionedDevices: string[];
     readonly profileExpiresAt: Date;
+    /** The compatibility entitlements of the extension's own executable. */
+    readonly compatibility: Compatibility;
 }
