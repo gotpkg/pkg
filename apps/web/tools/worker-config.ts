@@ -74,6 +74,7 @@ export interface WorkerDeployConfig {
     preview_urls: false;
     routes: Array<{ pattern: string; custom_domain: true }>;
     observability: { enabled: true; logs: { enabled: true; invocation_logs: false } };
+    limits: { cpu_ms: number };
     vars: PublicVariables & { PKG_SERVER_STORAGE: "r2" };
     secrets: { required: string[] };
     d1_databases: Array<{
@@ -114,6 +115,10 @@ const ASSETS_DIRECTORY = "../client";
 // Astro's Cloudflare runtime serves static files, and answers paths no page matches, through
 // `env.ASSETS`; without the binding every such request throws.
 const ASSETS_BINDING = "ASSETS";
+// The most CPU time Cloudflare allows one request; its default is 30 seconds. Publishing reads the
+// whole staged IPA back from R2 to check its SHA-256 in a single request, which costs 14 to 16
+// seconds of CPU a GiB: a 3.6 GB IPA took 57 seconds and failed with error 1102 under the default.
+const CPU_LIMIT_MS = 300_000;
 
 export function resourceNames(environment: DeployEnvironment, baseName: string) {
     const name = environment === "preview" ? `${baseName}-preview` : baseName;
@@ -229,6 +234,7 @@ export function deployConfig(generated: unknown, target: DeployTarget): WorkerDe
         preview_urls: false,
         routes: preview ? [] : [{ pattern: host, custom_domain: true }],
         observability: { enabled: true, logs: { enabled: true, invocation_logs: false } },
+        limits: { cpu_ms: CPU_LIMIT_MS },
         vars: { ...target.variables, PKG_SERVER_STORAGE: "r2" },
         secrets: { required: [...SECRETS] },
         d1_databases: [
