@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 
+import { defaultLimits } from "@gotpkg/server-core";
 import { describe, expect, test } from "vitest";
 
 import { deployConfig, resourceNames, type DeployTarget } from "./worker-config";
@@ -108,6 +109,18 @@ describe("deployConfig", () => {
             "PKG_SERVER_APNS_TEAM_ID",
             "PKG_SERVER_APNS_PRIVATE_KEY",
         ]);
+    });
+
+    test("gives a publication the CPU time to verify the largest IPA the server accepts", () => {
+        // Publishing hashes the whole staged IPA as it reads it back from R2. On Cloudflare that
+        // took 14 to 16 seconds of CPU a GiB, and a 3.6 GB IPA ran out of the default 30 seconds.
+        const verification = (defaultLimits.ipaMaxBytes / 2 ** 30) * 16_000;
+
+        for (const target of [production, preview]) {
+            expect(deployConfig(generated, target).limits.cpu_ms).toBeGreaterThanOrEqual(
+                2 * verification,
+            );
+        }
     });
 
     test("serves a preview only on its own workers.dev host, with its own resources", () => {
@@ -252,5 +265,6 @@ describe("wrangler.jsonc", () => {
         expect(Object.keys(localImages)).toEqual(Object.keys(deployedImages));
         expect(localImages.sender.build_vars).toEqual(deployedImages.sender.build_vars);
         expect(local.observability).toEqual(deployed.observability);
+        expect(local.limits).toEqual(deployed.limits);
     });
 });
