@@ -87,7 +87,7 @@ pub(crate) struct UpgradePlan {
 pub(crate) struct PlannedUpgrade {
     /// `brew` or `brew-cask`.
     pub manager: &'static str,
-    /// The formula's short name (`tg` for `alyraffauf/tap/tg`) or the cask's token.
+    /// The formula's short name (`smolvm` for `smol-machines/tap/smolvm`) or the cask's token.
     pub name: String,
     pub version: String,
 }
@@ -142,7 +142,7 @@ mkdir -p /opt/homebrew/Cellar
 pour ca-certificates/2026-11-05 (dependency)
 pour openssl@4/4.1.0 (dependency)
 pour wget/1.25.0_2 (requested)
-build tg/0.10.0 from source (requested, source-only formula, no bottles)
+build smolvm/1.41.4 from source (requested, source-only formula, no bottles)
 install cask claude/6.6395.0,d71a20056be3b25708751e98bef60759ea1f441b
 link app /Applications/Claude.app
 ";
@@ -157,7 +157,7 @@ link app /Applications/Claude.app
                 item("brew:ca-certificates", "2026-11-05", PlannedAction::InstallDependency),
                 item("brew:openssl@4", "4.1.0", PlannedAction::InstallDependency),
                 item("brew:wget", "1.25.0_2", PlannedAction::Install),
-                item("brew:tg", "0.10.0", PlannedAction::Install),
+                item("brew:smolvm", "1.41.4", PlannedAction::Install),
                 item("brew-cask:claude", "6.6395.0", PlannedAction::Install),
             ]
         );
@@ -182,7 +182,7 @@ link app /Applications/Claude.app
         let output = "\
 pour dolt/2.7.4 (dependency)
 pour imagemagick/7.1.2-36 (requested)
-build tg/0.10.0 from source (requested, source-only formula, no bottles)
+build smolvm/1.41.4 from source (requested, source-only formula, no bottles)
 mise brew-cask:1password: skipped: installed app is running and updates itself
 mise brew-cask:figma: already up to date
 install cask claude/6.6395.0,d71a20056be3b25708751e98bef60759ea1f441b
@@ -199,7 +199,7 @@ mas upgrade 1365531024 1569813296
             upgrades,
             [
                 ("brew", "imagemagick", "7.1.2-36"),
-                ("brew", "tg", "0.10.0"),
+                ("brew", "smolvm", "1.41.4"),
                 ("brew-cask", "claude", "6.6395.0"),
             ]
         );

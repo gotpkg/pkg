@@ -261,7 +261,7 @@ fn described(item: &PlannedItem) -> String {
 }
 
 /// Whether two names are one item: equal, or the same manager and the same last part, so a
-/// tap's `brew:owner/tap/tg` is the plan's `brew:tg`.
+/// tap's `brew:owner/tap/smolvm` is the plan's `brew:smolvm`.
 fn same_item(first: &str, second: &str) -> bool {
     let short = |name: &str| -> (String, String) {
         let (manager, rest) = name.split_once(':').unwrap_or(("", name));
