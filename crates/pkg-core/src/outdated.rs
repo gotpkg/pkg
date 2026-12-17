@@ -86,7 +86,7 @@ pub(crate) fn find(
 
     if let Some(output) = plan {
         let plan = upgrade_plan(&output.combined());
-        // mise names a tap's package by its short name: `tg` for `alyraffauf/tap/tg`.
+        // mise names a tap's package by its short name: `smolvm` for `smol-machines/tap/smolvm`.
         let declared = |manager: &str, name: &str| {
             let (short, tapped) = (format!("{manager}:{name}"), format!("/{name}"));
             states.iter().find(|state| {
