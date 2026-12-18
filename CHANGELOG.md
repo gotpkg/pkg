@@ -1,3 +1,23 @@
+## 0.1.5 (2026-12-18)
+
+### Fixes
+
+#### App rows in pkg on iPhone and iPad keep their icons apart
+
+In pkg's list of apps, a row for an app without a description was only as tall as its icon, so the icons of two such rows touched. Every row is now at least as tall as its icon plus the padding around its text.
+
+#### `pkg outdated` and `pkg update --dry-run` list apt and Flatpak packages
+
+On Linux, `pkg outdated` and `pkg update --dry-run` left out declared `apt:`, `flatpak:` and `flatpak-user:` packages, although `pkg update` upgrades them, so they looked current. They now list each one that has a newer version, with the installed and the newest version, and neither needs root. apt packages come from a simulation of the upgrade mise would run, which reads apt's package lists as they were last refreshed, and a warning says so: refreshing them needs root, and `pkg update` does it first. Flatpak apps and runtimes come from their remote; when its AppStream data names no newer version, as for a rebuild of the same version, the installed and the new commit are shown instead. Installed packages of a manager pkg cannot check yet, such as dnf, pacman or snap, are named in a warning, and so is a manager or Flatpak remote that could not answer.
+
+#### pkg search leaves out packages this machine cannot install
+
+On Linux, `pkg search` no longer offers App Store apps or casks other than fonts, which mise cannot install there, and no longer asks the App Store on every search. On Windows it searches mise's registry alone, since mise has no Homebrew managers there. macOS results are unchanged. Name a source with `--manager` to search all of it anyway, for example `pkg search <words> --manager mas` to find a Mac app to declare from a Linux machine. The first search after upgrading downloads Homebrew's catalog again.
+
+#### pkg servers on Cloudflare publish IPAs of several gigabytes
+
+Publishing an IPA of a few gigabytes to a pkg server on Cloudflare Workers stopped at "Publishing" with "A Worker script configured by the website owner exceeded its resource limits (CPU time or memory) and was terminated." Before it publishes, the server reads the whole IPA back to check its SHA-256, which takes about 16 seconds of CPU time per GiB there, so an IPA of about 2 GiB or more needed longer than the 30 seconds Cloudflare allows a request by default. The server's Worker now deploys with Cloudflare's maximum of 5 minutes, enough for the largest IPA a pkg server accepts (4 GiB). Deploy the server again to get it. An IPA that failed this way publishes when you run the same `pkg server publish` command again within a day, without uploading it again. Servers running the Docker image were not affected.
+
 ## 0.1.4 (2026-12-10)
 
 ### Fixes
