@@ -30,10 +30,10 @@ Homebrew keeps versions in its names (`brew:postgresql@17`), so there `@` is par
 
 ## Find a package
 
-`pkg search` looks through Homebrew's formulae and casks, mise's registry, and the App Store, and prints the exact package to pass to `pkg install`, its version, and whether your config already declares it.
+`pkg search` looks through Homebrew's formulae and casks, mise's registry, and the App Store, and prints the exact package to pass to `pkg install`, its version, and whether your config already declares it. It leaves out what mise cannot install on the machine you search from: on Linux, App Store apps and the casks that install more than fonts; on Windows, everything but mise's registry. Name a source with `--manager` to search all of it, for example to find a Mac app to declare from a Linux machine.
 
 ```sh
-pkg search ffmpeg                              # every source
+pkg search ffmpeg                              # every source this machine installs from
 pkg search video player --manager brew-cask    # casks only; several words need no quotes
 pkg info brew:wget                             # one formula: description, homepage, version, dependencies
 pkg info mas:937984704                         # one App Store app

@@ -5,9 +5,11 @@
 //! (about 7 MB compressed). pkg keeps the parts it searches in a cache file and refreshes it once
 //! a day.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -17,11 +19,32 @@ use crate::error::{Error as Failure, ErrorDetails};
 /// How long a downloaded index serves searches before pkg downloads it again.
 pub(crate) const INDEX_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 const INDEX_FILE: &str = "homebrew-index.json";
+/// The layout of the cached index; a cache in another layout lacks what search reads.
+const INDEX_FORMAT: u32 = 1;
+
+/// Cask artifacts mise neither installs nor runs while installing: its non-install artifacts
+/// without the `preflight` and `postflight` steps. A cask of fonts may carry them and still
+/// install on Linux.
+const INERT_ARTIFACTS: &[&str] = &[
+    "caveats",
+    "conflicts_with",
+    "depends_on",
+    "manpage",
+    "uninstall",
+    "uninstall_postflight",
+    "uninstall_postflight_steps",
+    "uninstall_preflight",
+    "uninstall_preflight_steps",
+    "zap",
+];
 
 /// Every formula and cask, reduced to what search reads.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Index {
+    /// [`INDEX_FORMAT`] when this release wrote it; absent from an earlier release's cache.
+    #[serde(default)]
+    pub format: u32,
     /// Seconds since the Unix epoch when pkg downloaded it.
     pub fetched_at: u64,
     pub formulae: Vec<IndexEntry>,
@@ -29,6 +52,7 @@ pub(crate) struct Index {
 }
 
 #[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct IndexEntry {
     /// The formula name or cask token: what goes after `brew:` or `brew-cask:`.
     pub name: String,
@@ -39,6 +63,10 @@ pub(crate) struct IndexEntry {
     pub version: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub aliases: Vec<String>,
+    /// Whether a cask installs nothing but fonts and has no preflight or postflight step: the
+    /// only casks mise installs on Linux. Always false for a formula.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fonts_only: bool,
 }
 
 /// One formula, as `api/formula/<name>.json` describes it.
@@ -138,6 +166,37 @@ struct CaskSummary {
     version: Option<String>,
     #[serde(default)]
     disabled: bool,
+    #[serde(default)]
+    artifacts: Vec<Artifact>,
+}
+
+/// One cask artifact as the keys it names: its kind, such as `app`, `font` or `zap`, and for
+/// some kinds a `target`.
+type Artifact = BTreeMap<String, IgnoredAny>;
+
+impl CaskSummary {
+    /// Whether the cask installs nothing but fonts and has no preflight or postflight step.
+    fn fonts_only(&self) -> bool {
+        let font = |artifact: &Artifact| artifact.contains_key("font");
+        let inert = |artifact: &Artifact| {
+            artifact.keys().all(|kind| INERT_ARTIFACTS.contains(&kind.as_str()))
+        };
+        self.artifacts.iter().any(font)
+            && self.artifacts.iter().all(|artifact| font(artifact) || inert(artifact))
+    }
+}
+
+impl From<CaskSummary> for IndexEntry {
+    fn from(cask: CaskSummary) -> IndexEntry {
+        IndexEntry {
+            fonts_only: cask.fonts_only(),
+            title: cask.name.into_iter().next(),
+            name: cask.token,
+            description: cask.desc.unwrap_or_default(),
+            version: cask.version.unwrap_or_default(),
+            aliases: Vec::new(),
+        }
+    }
 }
 
 /// The index and what search should say about its age.
@@ -162,10 +221,11 @@ impl<'a> Homebrew<'a> {
         self.cache_dir.join(INDEX_FILE)
     }
 
-    /// The cached index without downloading anything, when there is one.
+    /// The cached index without downloading anything, when there is one in this release's
+    /// format.
     pub(crate) fn cached_index(&self) -> Option<Index> {
         let text = std::fs::read_to_string(self.index_path()).ok()?;
-        serde_json::from_str(&text).ok()
+        serde_json::from_str(&text).ok().filter(|index: &Index| index.format == INDEX_FORMAT)
     }
 
     /// The search index: the cached one while it is younger than [`INDEX_MAX_AGE`], else a fresh
@@ -182,6 +242,7 @@ impl<'a> Homebrew<'a> {
             .filter(|index| now.saturating_sub(index.fetched_at) < INDEX_MAX_AGE.as_secs())
         {
             let index = Index {
+                format: index.format,
                 fetched_at: index.fetched_at,
                 formulae: index.formulae.clone(),
                 casks: index.casks.clone(),
@@ -211,6 +272,7 @@ impl<'a> Homebrew<'a> {
         let formulae: Vec<FormulaSummary> = self.document("formula.json")?;
         let casks: Vec<CaskSummary> = self.document("cask.json")?;
         Ok(Index {
+            format: INDEX_FORMAT,
             fetched_at: now,
             formulae: formulae
                 .into_iter()
@@ -225,19 +287,10 @@ impl<'a> Homebrew<'a> {
                     title: None,
                     description: formula.desc.unwrap_or_default(),
                     aliases: formula.aliases,
+                    fonts_only: false,
                 })
                 .collect(),
-            casks: casks
-                .into_iter()
-                .filter(|cask| !cask.disabled)
-                .map(|cask| IndexEntry {
-                    title: cask.name.into_iter().next(),
-                    name: cask.token,
-                    description: cask.desc.unwrap_or_default(),
-                    version: cask.version.unwrap_or_default(),
-                    aliases: Vec::new(),
-                })
-                .collect(),
+            casks: casks.into_iter().filter(|cask| !cask.disabled).map(IndexEntry::from).collect(),
         })
     }
 
@@ -302,5 +355,38 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(cask.apps(), ["Firefox.app"]);
+    }
+
+    fn indexed(cask: Value) -> IndexEntry {
+        IndexEntry::from(serde_json::from_value::<CaskSummary>(cask).unwrap())
+    }
+
+    #[test]
+    fn a_cask_of_fonts_installs_only_fonts() {
+        let entry = indexed(json!({
+            "token": "font-jetbrains-mono",
+            "artifacts": [
+                { "font": ["JetBrainsMono-Bold.ttf"], "target": "/$HOME/Library/Fonts/x.ttf" },
+                { "uninstall": [{ "delete": "/Library/Fonts/x.ttf" }] },
+                { "uninstall_postflight": null },
+                { "zap": [] }
+            ]
+        }));
+        assert!(entry.fonts_only);
+    }
+
+    #[test]
+    fn a_cask_that_installs_more_than_fonts_or_runs_a_step_does_not() {
+        for (token, artifacts) in [
+            ("firefox", json!([{ "app": ["Firefox.app"] }, { "zap": [] }])),
+            ("font-sf-mono", json!([{ "uninstall": [] }, { "pkg": ["SF Mono Fonts.pkg"] }])),
+            ("font-leland", json!([{ "font": ["Leland.otf"] }, { "artifact": ["Leland"] }])),
+            ("font-preflight", json!([{ "font": ["A.ttf"] }, { "preflight": null }])),
+            ("font-postflight", json!([{ "postflight": null }, { "font": ["A.ttf"] }])),
+            ("no-artifacts", json!([])),
+        ] {
+            let entry = indexed(json!({ "token": token, "artifacts": artifacts }));
+            assert!(!entry.fonts_only, "{token}");
+        }
     }
 }

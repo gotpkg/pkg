@@ -307,9 +307,17 @@ impl Fixture {
             { "name": "old", "desc": "Disabled", "versions": { "stable": "1" }, "disabled": true },
         ]));
         fixture.serve("/api/cask.json", &json!([
-            { "token": "firefox", "name": ["Mozilla Firefox"], "desc": "Web browser", "version": "160.0.1" },
-            { "token": "iina", "name": ["IINA"], "desc": "Free and open-source media player", "version": "1.4.1" },
-            { "token": "vlc", "name": ["VLC media player"], "desc": "Multimedia player", "version": "3.0.21" },
+            { "token": "firefox", "name": ["Mozilla Firefox"], "desc": "Web browser", "version": "160.0.1", "artifacts": [{ "app": ["Firefox.app"] }] },
+            { "token": "iina", "name": ["IINA"], "desc": "Free and open-source media player", "version": "1.4.1", "artifacts": [{ "app": ["IINA.app"] }] },
+            { "token": "vlc", "name": ["VLC media player"], "desc": "Multimedia player", "version": "3.0.21", "artifacts": [{ "app": ["VLC.app"] }, { "zap": [] }] },
+            { "token": "font-jetbrains-mono", "name": ["JetBrains Mono"], "desc": null, "version": "2.304", "artifacts": [
+                { "font": ["fonts/ttf/JetBrainsMono-Bold.ttf"], "target": "/$HOME/Library/Fonts/JetBrainsMono-Bold.ttf" },
+                { "zap": [] },
+            ] },
+            { "token": "font-sf-mono", "name": ["SF Mono"], "desc": null, "version": "latest", "artifacts": [
+                { "uninstall": [{ "pkgutil": "com.apple.pkg.SFMonoFonts" }] },
+                { "pkg": ["SF Mono Fonts.pkg"] },
+            ] },
         ]));
         fixture.serve("/api/formula/wget.json", &json!({
             "name": "wget", "desc": "Internet file retriever", "homepage": "https://www.gnu.org/software/wget/",

@@ -1,5 +1,7 @@
 //! The commands that only read: list, search, info, outdated, where, and tap list.
 
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use serde_json::{Value, json};
 
 use crate::support::{
@@ -143,21 +145,23 @@ fn list_filters_by_manager_and_pages() {
     assert_eq!(rest["items"][0]["package"], "brew:wget");
 }
 
+/// The packages a search found, best first.
+fn found(page: &Value) -> Vec<&str> {
+    page["items"].as_array().unwrap().iter().map(|item| item["package"].as_str().unwrap()).collect()
+}
+
+/// The casks a search found, best first.
+fn casks(page: &Value) -> Vec<&str> {
+    found(page).into_iter().filter(|package| package.starts_with("brew-cask:")).collect()
+}
+
 #[test]
-fn search_ranks_an_exact_name_first_across_every_catalog() {
+fn search_ranks_an_exact_name_first_across_the_catalogs() {
     let fixture = Fixture::seeded();
     let page = fixture.json(&["search", "ffmpeg"]).success();
-    let packages: Vec<&str> = page["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|item| item["package"].as_str().unwrap())
-        .collect();
+    let packages = found(&page);
     assert_eq!(packages[..2], ["brew:ffmpeg", "ffmpeg"]);
-    assert!(
-        packages.contains(&"brew:ffmpegthumbnailer") && packages.contains(&"mas:6444012595"),
-        "{packages:?}"
-    );
+    assert!(packages.contains(&"brew:ffmpegthumbnailer"), "{packages:?}");
     assert_matches_output_schema(&["search"], &page);
     assert!(fixture.path("cache/pkg/homebrew-index.json").exists(), "the index is cached");
 
@@ -182,10 +186,59 @@ fn search_reads_the_cached_index_and_survives_an_unreachable_homebrew() {
 }
 
 #[test]
-fn search_warns_and_answers_when_the_app_store_is_unreachable() {
+fn search_downloads_the_catalog_again_over_an_index_an_earlier_release_cached() {
+    let fixture = Fixture::seeded();
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+    let earlier = json!({ "fetchedAt": now, "formulae": [], "casks": [] });
+    std::fs::create_dir_all(fixture.path("cache/pkg")).unwrap();
+    std::fs::write(fixture.path("cache/pkg/homebrew-index.json"), earlier.to_string()).unwrap();
+    let page = fixture.json(&["search", "wget", "--manager", "brew"]).success();
+    assert_eq!(page["items"][0]["package"], "brew:wget");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn search_on_macos_finds_app_store_apps_and_every_cask() {
+    let fixture = Fixture::seeded();
+    let apps = found(&fixture.json(&["search", "ffmpeg"]).success()).contains(&"mas:6444012595");
+    assert!(apps, "the App Store answers");
+    let fonts = fixture.json(&["search", "mono"]).success();
+    assert_eq!(casks(&fonts), ["brew-cask:font-jetbrains-mono", "brew-cask:font-sf-mono"]);
+    let players = fixture.json(&["search", "media", "player"]).success();
+    assert_eq!(casks(&players), ["brew-cask:vlc", "brew-cask:iina"]);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn search_on_linux_leaves_out_what_mise_cannot_install_there() {
     let fixture = Fixture::seeded();
     fixture.fail("/search", 500);
     let outcome = fixture.json(&["search", "ffmpeg"]);
+    let page = outcome.success();
+    let packages = found(&page);
+    assert!(!packages.iter().any(|package| package.starts_with("mas:")), "{packages:?}");
+    assert!(outcome.stderr.is_empty(), "the App Store is not asked: {}", outcome.stderr);
+    let fonts = fixture.json(&["search", "mono"]).success();
+    assert_eq!(casks(&fonts), ["brew-cask:font-jetbrains-mono"], "only a cask of fonts installs");
+    let players = fixture.json(&["search", "media", "player"]).success();
+    assert_eq!(casks(&players), Vec::<&str>::new());
+    assert_eq!(found(&players), ["brew:ffmpeg"], "formulae still answer");
+}
+
+#[test]
+fn search_covers_each_source_it_names_in_full() {
+    let fixture = Fixture::seeded();
+    let fonts = fixture.json(&["search", "mono", "--manager", "brew-cask"]).success();
+    assert_eq!(found(&fonts), ["brew-cask:font-jetbrains-mono", "brew-cask:font-sf-mono"]);
+    let apps = fixture.json(&["search", "ffmpeg", "--manager", "mas"]).success();
+    assert_eq!(found(&apps), ["mas:6444012595"]);
+}
+
+#[test]
+fn search_warns_and_answers_when_the_app_store_is_unreachable() {
+    let fixture = Fixture::seeded();
+    fixture.fail("/search", 500);
+    let outcome = fixture.json(&["search", "ffmpeg", "--manager", "brew", "--manager", "mas"]);
     assert_eq!(outcome.success()["items"][0]["package"], "brew:ffmpeg");
     assert!(outcome.stderr.contains("warning: skipped the App Store"), "{}", outcome.stderr);
     fixture.json(&["search", "ffmpeg", "--manager", "mas"]).assert_failed(5, "UNAVAILABLE");
