@@ -41,9 +41,9 @@ postinstall = 'ln -sfn "$(mise where github:markmals/workbench)" "{{config_root}
 # The website's CLIs (astro, oxfmt, oxlint, eslint, tsrs, wrangler) by bare name, for tasks, hk
 # and `mise exec`.
 _.path = ["{{config_root}}/site/node_modules/.bin"]
-# The website's tsconfig.json reads `.astro` files through Astro's content mapper, which runs code
-# from node_modules. Oxlint's type-aware rules run through tsrs-lint, which loads that tsconfig
-# only with this opt-in; tsrs itself takes `--runExternalCode`.
+# The website's and the web app's tsconfig.json read `.astro` files through Astro's content
+# mapper, which runs code from node_modules. Oxlint's type-aware rules run through tsrs-lint, which
+# loads those tsconfigs only with this opt-in; tsrs itself takes `--runExternalCode`.
 TSRS_LINT_RUN_EXTERNAL_CODE = "1"
 ASTRO_TELEMETRY_DISABLED = "1"
 WRANGLER_SEND_METRICS = "false"
@@ -370,14 +370,15 @@ dir = "{{config_root}}/apps/server"
 run = "pnpm exec vitest run"
 
 [tasks."server:typecheck"]
-description = "Type-check the server's TypeScript packages with tsrs, and the website's .astro files with astro check"
+description = "Type-check the server's TypeScript packages, and the web app's .astro files, with tsrs"
 depends = ["deps"]
 run = [
     "cd packages/server-core && pnpm exec tsrs -p tsconfig.json && pnpm exec tsrs -p tsconfig.test.json",
     "cd services/api && pnpm exec tsrs -p tsconfig.json",
     "cd apps/server && pnpm exec tsrs -p tsconfig.json",
-    # `astro check` also generates apps/web/.astro/types.d.ts, which the tsconfigs include.
-    "cd apps/web && pnpm exec astro check --tsconfig tsconfig.astro.json && pnpm exec tsrs -p tsconfig.json && pnpm exec tsrs -p tsconfig.worker.json && pnpm exec tsrs -p tsconfig.node.json",
+    # `astro sync` generates apps/web/.astro/types.d.ts, which the tsconfigs include. Each tsconfig
+    # inherits tsconfig.json's `.astro` content mapper, which needs `--runExternalCode`.
+    "cd apps/web && pnpm exec astro sync && pnpm exec tsrs --runExternalCode -p tsconfig.json && pnpm exec tsrs --runExternalCode -p tsconfig.worker.json && pnpm exec tsrs --runExternalCode -p tsconfig.node.json",
 ]
 
 [tasks."server:test:web"]
