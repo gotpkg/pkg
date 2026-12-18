@@ -21,10 +21,8 @@
         "@types/node": "catalog:",
         "oxfmt": "catalog:",
         "oxlint": "catalog:",
-        "oxlint-tsgolint": "catalog:",
         "rolldown": "1.2.19",
         "tsrs": "catalog:",
-        "typescript": "catalog:",
         "vitest": "catalog:"
     }
 }

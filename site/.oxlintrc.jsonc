@@ -15,7 +15,7 @@
         "playwright-report/**"
     ],
     "options": {
-        // Type-aware rules run through oxlint-tsgolint. Type errors themselves are reported
+        // Type-aware rules run through tsrs-lint. Type errors themselves are reported
         // by tsrs and `astro check` (`mise run site:typecheck`), not here.
         "typeAware": true
     },

@@ -42,7 +42,6 @@
         "happy-dom": "^21.0.4",
         "oxfmt": "catalog:",
         "oxlint": "catalog:",
-        "oxlint-tsgolint": "catalog:",
         "tailwindcss": "^4.3.5",
         "tsrs": "catalog:",
         "typescript": "catalog:",

@@ -10,7 +10,7 @@
         ".wrangler/**"
     ],
     "options": {
-        // Type-aware rules run through oxlint-tsgolint. Type errors themselves are tsrs's job.
+        // Type-aware rules run through tsrs-lint. Type errors themselves are tsrs's job.
         "typeAware": true
     },
     "rules": {

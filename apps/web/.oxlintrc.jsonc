@@ -13,7 +13,7 @@
         "playwright-report/**"
     ],
     "options": {
-        // Type-aware rules run through oxlint-tsgolint; type errors themselves are tsrs's job.
+        // Type-aware rules run through tsrs-lint; type errors themselves are tsrs's job.
         "typeAware": true
     },
     "rules": {
