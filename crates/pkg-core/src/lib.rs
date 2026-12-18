@@ -229,6 +229,7 @@ mod info;
 mod install;
 mod list;
 mod locate;
+mod managers;
 pub mod matching;
 mod mise;
 mod onboarding;

@@ -74,6 +74,55 @@ fi
 exit "$(cat "$answer/status" 2>/dev/null || echo 0)"
 "#;
 
+/// A stand-in for a package manager's own command, such as `apt-get` or `flatpak`, written into
+/// the fixture's `tools/` as `@NAME@`.
+const FAKE_TOOL: &str = r#"#!/bin/sh
+# Logs each call to @TOOLS@/calls as `@NAME@ <arguments>` and answers from
+# @TOOLS@/answers/@NAME@/<key>, where <key> is the arguments with every byte but letters and
+# digits replaced by `_`. A call with no answer fails with status 97.
+printf '%s %s\n' '@NAME@' "$*" >> '@TOOLS@/calls'
+key=$(printf '%s' "$*" | LC_ALL=C tr -c 'A-Za-z0-9' '_')
+answer='@TOOLS@/answers/@NAME@'/$key
+if [ ! -d "$answer" ]; then
+  echo "fake @NAME@ has no answer for: $*" >&2
+  exit 97
+fi
+[ -f "$answer/stdout" ] && cat "$answer/stdout"
+[ -f "$answer/stderr" ] && cat "$answer/stderr" >&2
+exit "$(cat "$answer/status" 2>/dev/null || echo 0)"
+"#;
+
+/// `mise bootstrap packages upgrade --dry-run` for [`Fixture::seed_linux_packages`], as mise
+/// 2026.12.10 printed it on Ubuntu 24.04: the commands it would run, which name no versions.
+const LINUX_UPGRADE_PLAN: &str = "\
+sudo env DEBIAN_FRONTEND=noninteractive apt-get update
+sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade -- git=1:2.43.0-1ubuntu7.5 curl tree:arm64
+flatpak update --user --noninteractive com.github.tchx84.Flatseal
+flatpak update --system --noninteractive com.github.tchx84.Flatseal
+";
+
+/// What `apt-get --simulate` of that plan's upgrade printed, without root: it upgrades git, its
+/// dependency git-man, and tree, and leaves curl.
+const APT_SIMULATION: &str = "\
+NOTE: This is only a simulation!
+      apt-get needs root privileges for real execution.
+      Keep also in mind that locking is deactivated,
+      so don't depend on the relevance to the real current situation!
+Reading package lists...
+Building dependency tree...
+Reading state information...
+curl is already the newest version (8.5.0-2ubuntu10.17).
+The following packages will be upgraded:
+  git git-man tree
+3 upgraded, 0 newly installed, 0 to remove and 3 not upgraded.
+Inst git-man [1:2.43.0-1ubuntu7] (1:2.43.0-1ubuntu7.5 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [all])
+Inst git [1:2.43.0-1ubuntu7] (1:2.43.0-1ubuntu7.5 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [arm64])
+Inst tree [2.1.1-2ubuntu3] (2.1.1-2ubuntu3.24.04.2 Ubuntu:24.04/noble-updates [arm64])
+Conf git-man (1:2.43.0-1ubuntu7.5 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [all])
+Conf git (1:2.43.0-1ubuntu7.5 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [arm64])
+Conf tree (2.1.1-2ubuntu3.24.04.2 Ubuntu:24.04/noble-updates [arm64])
+";
+
 /// The shared config, which pkg must never edit.
 pub(crate) const SHARED_CONFIG: &str = r#"[tools]
 jq = "latest"
@@ -176,14 +225,7 @@ impl Fixture {
         for directory in ["home", "mise/answers", "bin", "cache", "tools"] {
             std::fs::create_dir_all(fixture.path(directory)).expect("a fixture directory");
         }
-        let script = fixture.path("bin/mise");
-        std::fs::write(&script, FAKE_MISE).expect("the fake mise");
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))
-                .expect("an executable fake mise");
-        }
+        write_executable(&fixture.path("bin/mise"), FAKE_MISE);
         fixture
     }
 
@@ -397,6 +439,78 @@ impl Fixture {
         answer
     }
 
+    /// The answer the fake package manager command `name`, first on `PATH`, gives to `args`.
+    pub(crate) fn tool(&self, name: &str, args: &[&str]) -> Answer {
+        let tools = self.path("tools");
+        let script = tools.join(name);
+        if !script.exists() {
+            let fake =
+                FAKE_TOOL.replace("@TOOLS@", &tools.display().to_string()).replace("@NAME@", name);
+            write_executable(&script, &fake);
+        }
+        let key: String = args
+            .join(" ")
+            .bytes()
+            .map(|byte| if byte.is_ascii_alphanumeric() { char::from(byte) } else { '_' })
+            .collect();
+        let directory = tools.join("answers").join(name).join(key);
+        std::fs::create_dir_all(&directory).expect("an answer directory");
+        Answer { directory, fixture_home: self.home() }
+    }
+
+    /// An Ubuntu machine's packages in place of the Mac's, as mise 2026.12.10, apt and Flatpak
+    /// 1.14.6 reported them: apt's git is pinned to a newer version than the one installed, its
+    /// tree is older than the package lists' and its curl current, and Flatseal is installed per
+    /// user and system-wide from Flathub, which has a newer commit. Only the per-user
+    /// installation has AppStream data, which names the commit's version.
+    pub(crate) fn seed_linux_packages(&self) {
+        let package = |name: &str, requested: &str, state: &str, installed: &str| {
+            json!({
+                "package": name, "requested_version": requested, "desired_state": "present",
+                "state": state, "installed_version": installed,
+            })
+        };
+        let flatseal = "com.github.tchx84.Flatseal";
+        self.mise(&["bootstrap", "packages", "status", "--json"]).json(&json!({
+            "apt": { "available": true, "packages": [
+                package("git", "1:2.43.0-1ubuntu7.5", "version_mismatch", "1:2.43.0-1ubuntu7"),
+                package("curl", "latest", "installed", "8.5.0-2ubuntu10.17"),
+                package("tree:arm64", "latest", "installed", "2.1.1-2ubuntu3"),
+            ]},
+            "flatpak": { "available": true, "packages": [
+                package(flatseal, "latest", "installed", "2.3.1"),
+            ]},
+            "flatpak-user": { "available": true, "packages": [
+                package(flatseal, "latest", "installed", "2.4.0"),
+            ]},
+        }));
+        self.mise(&["bootstrap", "packages", "upgrade", "--dry-run"]).stdout(LINUX_UPGRADE_PLAN);
+        self.tool(
+            "apt-get",
+            &[
+                "--simulate",
+                "install",
+                "--only-upgrade",
+                "--",
+                "git=1:2.43.0-1ubuntu7.5",
+                "curl",
+                "tree:arm64",
+            ],
+        )
+        .stdout(APT_SIMULATION);
+        for (installation, installed, commit, latest) in [
+            ("--user", "2.4.0", "a71ae63f10c2", "2.4.1"),
+            ("--system", "2.3.1", "e4bc52b0ce61", ""),
+        ] {
+            let columns = "--columns=application,branch,origin,version,active";
+            self.tool("flatpak", &["list", installation, columns])
+                .stdout(&format!("{flatseal}\tstable\tflathub\t{installed}\t{commit}\n"));
+            let columns = "--columns=application,branch,version,commit";
+            self.tool("flatpak", &["remote-ls", "--updates", installation, columns, "flathub"])
+                .stdout(&format!("{flatseal}\tstable\t{latest}\t317aa9e2a1eb\n"));
+        }
+    }
+
     /// The mise commands pkg ran, without the `-C <home>` every one starts with.
     pub(crate) fn calls(&self) -> Vec<String> {
         let prefix = format!("-C {} ", self.home().display());
@@ -550,7 +664,17 @@ impl Fixture {
     }
 }
 
-/// One fake mise answer, written as it is configured.
+fn write_executable(path: &Path, script: &str) {
+    std::fs::write(path, script).expect("a fake command");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
+            .expect("an executable fake command");
+    }
+}
+
+/// One fake mise or package manager answer, written as it is configured.
 pub(crate) struct Answer {
     directory: PathBuf,
     fixture_home: PathBuf,

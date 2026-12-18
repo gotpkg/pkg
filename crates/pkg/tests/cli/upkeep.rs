@@ -104,6 +104,49 @@ fn an_update_dry_run_lists_what_outdated_lists() {
 }
 
 #[test]
+fn an_update_dry_run_lists_the_apt_and_flatpak_packages_an_update_changes() {
+    let fixture = Fixture::seeded();
+    fixture.seed_linux_packages();
+    let before = fixture.snapshot();
+    let receipt = fixture.json(&["update", "--dry-run"]).success();
+    assert_eq!(receipt["status"], "dry-run");
+    assert_eq!(
+        receipt["updated"],
+        json!([
+            { "package": "apt:git", "from": "1:2.43.0-1ubuntu7", "to": "1:2.43.0-1ubuntu7.5" },
+            { "package": "apt:tree:arm64", "from": "2.1.1-2ubuntu3", "to": "2.1.1-2ubuntu3.24.04.2" },
+            { "package": "flatpak-user:com.github.tchx84.Flatseal", "from": "2.4.0", "to": "2.4.1" },
+            { "package": "flatpak:com.github.tchx84.Flatseal", "from": "e4bc52b0ce61", "to": "317aa9e2a1eb" },
+            { "package": "npm:prettier", "from": "3.6.1", "to": "3.6.2" },
+        ])
+    );
+    assert_eq!(fixture.snapshot(), before);
+    assert!(!fixture.calls().iter().any(|call| call.contains("--yes")));
+    assert!(fixture.tool_calls().iter().all(|call| call.starts_with("apt-get --simulate ")
+        || call.starts_with("flatpak list ")
+        || call.starts_with("flatpak remote-ls --updates ")));
+}
+
+#[test]
+fn an_update_dry_run_of_named_apt_packages_simulates_only_those() {
+    let fixture = Fixture::seeded();
+    fixture.seed_linux_packages();
+    let config = fixture.dotfile("config.macos.toml");
+    let declared =
+        format!("{}\"apt:tree:arm64\" = \"latest\"\n", fixture.read_dotfile("config.macos.toml"));
+    std::fs::write(&config, declared).unwrap();
+    fixture
+        .tool("apt-get", &["--simulate", "install", "--only-upgrade", "--", "tree:arm64"])
+        .stdout("Inst tree [2.1.1-2ubuntu3] (2.1.1-2ubuntu3.24.04.2 Ubuntu:24.04/noble-updates [arm64])\n");
+    let receipt = fixture.json(&["update", "--dry-run", "apt:tree:arm64"]).success();
+    assert_eq!(
+        receipt["updated"],
+        json!([{ "package": "apt:tree:arm64", "from": "2.1.1-2ubuntu3", "to": "2.1.1-2ubuntu3.24.04.2" }])
+    );
+    assert_eq!(fixture.tool_calls(), ["apt-get --simulate install --only-upgrade -- tree:arm64"]);
+}
+
+#[test]
 fn the_upgrade_command_is_gone() {
     Fixture::seeded().json(&["upgrade"]).assert_failed(2, "INVALID_ARGUMENT");
 }
