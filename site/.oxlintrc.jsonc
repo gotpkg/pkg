@@ -15,8 +15,9 @@
         "playwright-report/**"
     ],
     "options": {
-        // Type-aware rules run through oxlint-tsgolint. Type errors themselves are reported
-        // by tsrs and `astro check` (`mise run site:typecheck`), not here.
+        // Type-aware rules run through tsrs-lint, which reads tsconfig.json's content mapper only
+        // with TSRS_LINT_RUN_EXTERNAL_CODE (mise.toml's [env]). Type errors themselves are
+        // reported by tsrs (`mise run site:typecheck`), not here.
         "typeAware": true
     },
     // ESLint's `js.configs.recommended` and typescript-eslint's `recommended`.

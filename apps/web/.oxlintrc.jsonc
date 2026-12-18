@@ -13,7 +13,9 @@
         "playwright-report/**"
     ],
     "options": {
-        // Type-aware rules run through oxlint-tsgolint; type errors themselves are tsrs's job.
+        // Type-aware rules run through tsrs-lint, which reads tsconfig.json's content mapper only
+        // with TSRS_LINT_RUN_EXTERNAL_CODE (mise.toml's [env]); type errors themselves are tsrs's
+        // job.
         "typeAware": true
     },
     "rules": {

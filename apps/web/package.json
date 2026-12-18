@@ -28,8 +28,8 @@
         "zod": "catalog:"
     },
     "devDependencies": {
-        "@astrojs/check": "^0.9.12",
         "@astrojs/compiler-rs": "^0.5.3",
+        "@astrojs/ts-content-mapper": "^0.2.1",
         "@hey-api/openapi-ts": "catalog:",
         "@playwright/test": "1.65.1",
         "@tailwindcss/vite": "^4.3.5",
@@ -42,7 +42,6 @@
         "happy-dom": "^21.0.4",
         "oxfmt": "catalog:",
         "oxlint": "catalog:",
-        "oxlint-tsgolint": "catalog:",
         "tailwindcss": "^4.3.5",
         "tsrs": "catalog:",
         "typescript": "catalog:",
