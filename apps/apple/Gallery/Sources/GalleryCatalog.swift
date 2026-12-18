@@ -87,7 +87,7 @@ extension GalleryCatalog {
         func fixture(
             _ id: String,
             _ name: String,
-            _ description: String,
+            _ description: String?,
             bundle: String,
             artwork: Artwork?,
             size: Int,
@@ -284,7 +284,7 @@ extension GalleryCatalog {
             fixture(
                 "app_lantern",
                 "Lantern",
-                "A reading lamp for long PDFs",
+                nil,
                 bundle: "me.malstrom.lantern",
                 artwork: Artwork(symbol: "lightbulb.max.fill", colors: [0xFFD84D, 0xF29A1E]),
                 size: 38_700_000,
@@ -301,7 +301,7 @@ extension GalleryCatalog {
             fixture(
                 "app_harbor",
                 "Harbor",
-                "Watches the boats come in",
+                nil,
                 bundle: "me.malstrom.harbor",
                 artwork: Artwork(symbol: "sailboat.fill", colors: [0x8E9BB0, 0x4A5568]),
                 size: 15_000_000,

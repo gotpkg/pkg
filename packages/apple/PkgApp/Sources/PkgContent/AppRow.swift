@@ -28,9 +28,14 @@ public struct AppRow: View {
         self.perform = perform
     }
 
+    /// Around the icon as well as the text, so a row with little text is still taller than its
+    /// icon and neighboring icons never touch.
+    private static let verticalPadding: CGFloat = 12
+
     public var body: some View {
         HStack(spacing: 14) {
             AppIcon(artwork, side: 64)
+                .padding(.vertical, Self.verticalPadding)
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(app.name)
@@ -50,7 +55,7 @@ public struct AppRow: View {
                     ActionCapsule(action, style: .tinted, perform: perform)
                 }
             }
-            .padding(.vertical, 12)
+            .padding(.vertical, Self.verticalPadding)
             .frame(maxHeight: .infinity)
             .overlay(alignment: .bottom) {
                 if showsSeparator {
