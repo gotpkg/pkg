@@ -537,7 +537,7 @@ Find packages in Homebrew, mise's registry, and the App Store.
 
 Find packages in Homebrew, mise's registry, and the App Store.
 
-Searches Homebrew's formulae (`brew:`) and casks (`brew-cask:`), the tools in mise's registry, and Mac apps in the App Store (`mas:`) by name and description, and returns the best matches with the exact `package` to pass to `pkg install`, its version, and whether your config already declares it. Homebrew's catalog is downloaded once a day into pkg's cache (about 7 MB); when Homebrew cannot be reached an older copy answers with a warning. The App Store is asked on every search; if it cannot be reached the other sources still answer, with a warning. Pass --manager to search fewer sources. Changes nothing but the cache.
+Searches Homebrew's formulae (`brew:`) and casks (`brew-cask:`), the tools in mise's registry, and Mac apps in the App Store (`mas:`) by name and description, and returns the best matches with the exact `package` to pass to `pkg install`, its version, and whether your config already declares it. Without --manager, search leaves out what mise cannot install on this machine: on Linux it skips the App Store and finds only the casks that install fonts, and on Windows it searches mise's registry alone. --manager searches each source it names in full, such as Mac apps to declare for another machine. Homebrew's catalog is downloaded once a day into pkg's cache (about 7 MB); when Homebrew cannot be reached an older copy answers with a warning. The App Store is asked on every search that includes it; if it cannot be reached the other sources still answer, with a warning. Changes nothing but the cache.
 
 - **Effect:** reads only
 - **Requires:** `mise`, `network`
@@ -548,7 +548,7 @@ Searches Homebrew's formulae (`brew:`) and casks (`brew-cask:`), the tools in mi
 | Argument | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `<query>` | string, repeatable | yes | — | What to look for, such as `ffmpeg` or `video player`; several words need no quotes |
-| `--manager <choice>` | `brew`, `brew-cask`, `tool`, `mas` | no | — | Search only this source: `brew`, `brew-cask`, `tool` (mise's registry), or `mas`; repeat for several |
+| `--manager <choice>` | `brew`, `brew-cask`, `tool`, `mas` | no | — | Search only this source, in full, even where this machine cannot install it: `brew`, `brew-cask`, `tool` (mise's registry), or `mas`; repeat for several |
 | `--limit <integer>` | integer, 1–50 | no | `10` | The most matches to return |
 | `--cursor <string>` | string | no | — | Resume after a previous page: the nextCursor it returned |
 

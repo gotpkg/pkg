@@ -1,8 +1,11 @@
 //! Package search across Homebrew's formulae and casks, mise's registry, and the App Store.
 
+mod coverage;
+
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use self::coverage::{Coverage, System};
 use crate::catalog;
 use crate::catalog::app_store::AppStore;
 use crate::catalog::homebrew::{Homebrew, IndexEntry};
@@ -29,10 +32,14 @@ pub struct Found {
 
 impl Client {
     /// Ranks the chosen catalogs' packages against the query's words, best first; equal scores
-    /// keep the source order Homebrew formulae, casks, mise tools, then App Store apps. Empty
-    /// `managers` searches every source. Homebrew's index is cached for a day; a stale copy
-    /// answers with a warning when Homebrew cannot be reached. An unreachable App Store becomes
-    /// a warning unless it is the only source requested.
+    /// keep the source order Homebrew formulae, casks, mise tools, then App Store apps. Each
+    /// source in `managers` is searched in full. Empty `managers` searches what mise installs on
+    /// the system pkg runs on: every source on macOS; on Linux, formulae, tools, and the casks
+    /// that install nothing but fonts and have no preflight or postflight steps; elsewhere tools
+    /// alone, since mise has no Homebrew or App Store manager there. Homebrew's index is cached
+    /// for a day, and a copy an earlier release wrote is downloaded again; a stale copy answers
+    /// with a warning when Homebrew cannot be reached. An unreachable App Store becomes a
+    /// warning unless it is the only source requested.
     ///
     /// # Errors
     ///
@@ -46,7 +53,8 @@ impl Client {
     ) -> Result<Outcome<Page<Found>>, Error> {
         let terms = &request.terms;
         let chosen = &request.managers;
-        let wants = |source: SearchSource| chosen.is_empty() || chosen.contains(&source);
+        let covers = |source: SearchSource| Coverage::of(source, chosen, System::CURRENT);
+        let (formulae, casks) = (covers(SearchSource::Brew), covers(SearchSource::Cask));
         let machine = Machine::load(&self.settings)?;
         let environment = &machine.environment;
         let client = catalog::Client::new(&self.settings.child_env)?;
@@ -54,22 +62,20 @@ impl Client {
         let mut found: Vec<Found> = Vec::new();
         let mut warnings: Vec<String> = Vec::new();
 
-        if wants(SearchSource::Brew) || wants(SearchSource::Cask) {
+        if formulae != Coverage::Nothing || casks != Coverage::Nothing {
             let loaded =
                 Homebrew::new(&client, environment.homebrew_api, environment.cache_dir).index()?;
             warnings.extend(loaded.warning);
-            for (source, entries) in [
-                (SearchSource::Brew, &loaded.index.formulae),
-                (SearchSource::Cask, &loaded.index.casks),
+            for (source, coverage, entries) in [
+                (SearchSource::Brew, formulae, &loaded.index.formulae),
+                (SearchSource::Cask, casks, &loaded.index.casks),
             ] {
-                if wants(source) {
-                    found.extend(entries.iter().filter_map(|entry| {
-                        homebrew_match(&machine, source.as_str(), entry, terms, &phrase)
-                    }));
-                }
+                found.extend(entries.iter().filter(|entry| coverage.includes(entry)).filter_map(
+                    |entry| homebrew_match(&machine, source.as_str(), entry, terms, &phrase),
+                ));
             }
         }
-        if wants(SearchSource::Tool) {
+        if covers(SearchSource::Tool) != Coverage::Nothing {
             for tool in environment.mise.registry()? {
                 let others: Vec<&str> = tool.aliases.iter().map(String::as_str).collect();
                 let description = tool.description.clone().unwrap_or_default();
@@ -88,7 +94,7 @@ impl Client {
                 }
             }
         }
-        if wants(SearchSource::AppStore) {
+        if covers(SearchSource::AppStore) != Coverage::Nothing {
             match AppStore::new(&client, environment.app_store_api).search(&request.query) {
                 Ok(apps) => found.extend(apps.into_iter().filter_map(|app| {
                     let description = app.description.unwrap_or_default();

@@ -19,7 +19,7 @@ A prefix that names one of mise's tool backends (`mise backends ls`: `npm`, `car
 
 Homebrew keeps versions in its names (`brew:postgresql@17`), so `@` is part of a formula or cask name. For every other package, `@<version>` pins a version: `node@24`, `apt:curl@8.5.0-2`. A tool without a version is recorded as `latest`.
 
-Not sure of the name? `pkg search <words>` searches Homebrew, mise's registry and the App Store and prints the exact package to install.
+Not sure of the name? `pkg search <words>` searches Homebrew, mise's registry and the App Store and prints the exact package to install. It leaves out what mise cannot install on this machine: on Linux, App Store apps and the casks that install more than fonts; on Windows, everything but mise's registry. `--manager` searches each source it names in full, so `pkg search <words> --manager mas` on Linux still finds a Mac app to declare for your Mac.
 
 ## Where installs are recorded
 
