@@ -19,8 +19,8 @@
         "tailwindcss": "^4.3.5"
     },
     "devDependencies": {
-        "@astrojs/check": "^0.9.12",
         "@astrojs/compiler-rs": "^0.5.3",
+        "@astrojs/ts-content-mapper": "^0.2.1",
         "@playwright/test": "1.65.1",
         "@types/node": "^26.6.6",
         "@types/react": "^19.3.0",

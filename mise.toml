@@ -41,6 +41,10 @@ postinstall = 'ln -sfn "$(mise where github:markmals/workbench)" "{{config_root}
 # The website's CLIs (astro, oxfmt, oxlint, eslint, tsrs, wrangler) by bare name, for tasks, hk
 # and `mise exec`.
 _.path = ["{{config_root}}/site/node_modules/.bin"]
+# The website's tsconfig.json reads `.astro` files through Astro's content mapper, which runs code
+# from node_modules. Oxlint's type-aware rules run through tsrs-lint, which loads that tsconfig
+# only with this opt-in; tsrs itself takes `--runExternalCode`.
+TSRS_LINT_RUN_EXTERNAL_CODE = "1"
 ASTRO_TELEMETRY_DISABLED = "1"
 WRANGLER_SEND_METRICS = "false"
 
@@ -89,8 +93,8 @@ depends = ["test", "doc", "site:check", "server:check", "ios:check", "hk:check",
 
 [tasks."hk:check"]
 description = "Every hk check over all files: whitespace, workflows, dprint, rustfmt, Clippy over every target with warnings as errors, and the website's Oxfmt, Oxlint, ESLint and type checks"
-# `astro check` writes site/.astro, which `astro build --force` rewrites; start after a build that
-# shares this run instead of racing it. Run alone, this task waits for nothing.
+# `astro sync` (in `site:typecheck`) writes site/.astro, which `astro build --force` rewrites; start
+# after a build that shares this run instead of racing it. Run alone, this task waits for nothing.
 wait_for = ["site:build"]
 run = "hk check --all"
 
@@ -224,10 +228,12 @@ description = "Format and fix the website's files with hk's fixers (dprint, Oxfm
 run = "hk fix --all --glob 'site/**'"
 
 [tasks."site:typecheck"]
-description = "Type-check the website: astro check for .astro files, tsrs for .ts and .tsx"
+description = "Type-check the website's .astro, .ts and .tsx files with tsrs"
 dir = "{{config_root}}/site"
-# `astro check` also generates site/.astro/types.d.ts, which site/tsconfig.json includes.
-run = ["astro check --tsconfig tsconfig.astro.json", "tsrs"]
+# `astro sync` generates site/.astro/types.d.ts, which site/tsconfig.json includes. tsrs reads
+# `.astro` files through the content mapper tsconfig.json registers, which needs
+# `--runExternalCode`.
+run = ["astro sync", "tsrs --runExternalCode"]
 
 # ── The pkg server: TypeScript (packages/server-core, services/api, apps/server, apps/web) ────────
 # Members of the root pnpm workspace. Each task runs in its package and calls the package's own CLIs

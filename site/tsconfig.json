@@ -1,5 +1,8 @@
 {
     "extends": "astro/tsconfigs/strict",
+    // tsrs reads `.astro` files through Astro's content mapper, which runs code from
+    // node_modules: every tsrs run on this project passes `--runExternalCode`.
+    "contentMappers": [{ "package": "@astrojs/ts-content-mapper", "extensions": [".astro"] }],
     "include": [".astro/types.d.ts", "**/*"],
     "exclude": ["dist"],
     "compilerOptions": {
