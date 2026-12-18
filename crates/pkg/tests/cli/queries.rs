@@ -372,18 +372,19 @@ fn outdated_names_installed_packages_whose_manager_it_cannot_check() {
             package("git", "latest", "installed", "2.47.1-1.fc41"),
             package("kernel", "6.11.4-301.fc41", "installed", "6.11.4-301.fc41"),
             package("htop", "latest", "missing", ""),
+            package("vim-enhanced", "2:9.1.866-1.fc41", "version_mismatch", "2:9.1.825-1.fc41"),
         ]},
         "snap": { "available": true, "packages": [package("code", "latest", "installed", "1.96")] },
         "pacman": { "available": false, "packages": [package("git", "latest", "skipped", "")] },
     }));
     fixture.mise(&["bootstrap", "packages", "upgrade", "--dry-run"]).stdout(
-        "sudo dnf upgrade -y --refresh -- git kernel-6.11.4-301.fc41\nsudo snap refresh code\n",
+        "sudo dnf upgrade -y --refresh -- git kernel-6.11.4-301.fc41 vim-enhanced-2:9.1.866-1.fc41\nsudo snap refresh code\n",
     );
     let outcome = fixture.json(&["outdated"]);
     outcome.success();
     assert!(
         outcome.stderr.contains(
-            "warning: cannot check whether these packages have newer versions: dnf:git, snap:code\n"
+            "warning: cannot check whether these packages have newer versions: dnf:git, dnf:vim-enhanced, snap:code\n"
         ),
         "{}",
         outcome.stderr

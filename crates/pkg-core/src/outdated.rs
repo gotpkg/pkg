@@ -232,8 +232,9 @@ fn app_store_updates(
 }
 
 /// A warning naming the installed packages whose newer versions pkg cannot check, because
-/// neither mise's plan nor anything pkg asks names them, such as a dnf package's. A pinned
-/// package that is installed is at its pin, which `update` keeps, so it is left out.
+/// neither mise's plan nor anything pkg asks names them, such as a dnf package's: those that want
+/// the latest version, and pinned ones installed at another version than their pin. A pinned
+/// package installed at its pin stays there, so it is left out.
 fn unchecked(states: &[PackageState], wants: &dyn Fn(&str) -> bool) -> Option<String> {
     let checked = |manager: &str| {
         PLANNED_OR_LOOKED_UP.contains(&manager)
@@ -242,8 +243,8 @@ fn unchecked(states: &[PackageState], wants: &dyn Fn(&str) -> bool) -> Option<St
     let packages: Vec<&str> = states
         .iter()
         .filter(|state| {
-            state.state == "installed"
-                && state.requested == "latest"
+            let current = state.state == "installed" && state.requested == "latest";
+            (current || state.state == "version_mismatch")
                 && state.desired == "present"
                 && !checked(&state.manager)
                 && wants(&state.key)
