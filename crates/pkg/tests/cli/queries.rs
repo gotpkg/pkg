@@ -320,6 +320,132 @@ fn outdated_lists_a_newer_mise_first_unless_a_package_manager_owns_it() {
 }
 
 #[test]
+fn outdated_lists_apt_and_flatpak_packages_with_both_versions_without_root() {
+    let fixture = Fixture::seeded();
+    fixture.seed_linux_packages();
+    let outcome = fixture.json(&["outdated"]);
+    let report = outcome.success();
+    assert_eq!(
+        report["items"],
+        json!([
+            { "package": "apt:git", "installed": "1:2.43.0-1ubuntu7", "latest": "1:2.43.0-1ubuntu7.5" },
+            { "package": "apt:tree:arm64", "installed": "2.1.1-2ubuntu3", "latest": "2.1.1-2ubuntu3.24.04.2" },
+            { "package": "flatpak-user:com.github.tchx84.Flatseal", "installed": "2.4.0", "latest": "2.4.1" },
+            { "package": "flatpak:com.github.tchx84.Flatseal", "installed": "e4bc52b0ce61", "latest": "317aa9e2a1eb" },
+            { "package": "npm:prettier", "installed": "3.6.1", "latest": "3.6.2" },
+        ])
+    );
+    assert_matches_output_schema(&["outdated"], &report);
+    assert!(
+        outcome.stderr.contains("warning: apt's package lists were not refreshed"),
+        "{}",
+        outcome.stderr
+    );
+    let calls = fixture.tool_calls();
+    assert!(
+        calls.contains(
+            &"apt-get --simulate install --only-upgrade -- git=1:2.43.0-1ubuntu7.5 curl tree:arm64"
+                .to_string()
+        ),
+        "{calls:?}"
+    );
+    assert!(calls.iter().all(|call| call.starts_with("apt-get --simulate ")
+        || call.starts_with("flatpak list ")
+        || call.starts_with("flatpak remote-ls --updates ")));
+
+    let text = fixture.run(&["outdated"]).text().to_string();
+    assert!(text.contains("1:2.43.0-1ubuntu7 -> 1:2.43.0-1ubuntu7.5"), "{text}");
+    assert!(text.contains("e4bc52b0ce61 -> 317aa9e2a1eb"), "{text}");
+}
+
+#[test]
+fn outdated_warns_about_a_manager_that_cannot_answer_and_lists_the_rest() {
+    let fixture = Fixture::seeded();
+    fixture.seed_linux_packages();
+    fixture
+        .tool(
+            "apt-get",
+            &[
+                "--simulate",
+                "install",
+                "--only-upgrade",
+                "--",
+                "git=1:2.43.0-1ubuntu7.5",
+                "curl",
+                "tree:arm64",
+            ],
+        )
+        .stdout("Reading package lists...\n")
+        .stderr("E: Version '1:2.43.0-1ubuntu7.5' for 'git' was not found\n")
+        .status(100);
+    fixture
+        .tool("flatpak", &[
+            "remote-ls",
+            "--updates",
+            "--system",
+            "--columns=application,branch,version,commit",
+            "flathub",
+        ])
+        .stderr("error: Unable to load summary from remote flathub: While fetching https://dl.flathub.org/repo/summary.idx: [6] Could not resolve hostname\n")
+        .status(1);
+    let outcome = fixture.json(&["outdated"]);
+    let packages: Vec<String> = outcome.success()["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["package"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(packages, ["flatpak-user:com.github.tchx84.Flatseal", "npm:prettier"]);
+    assert!(
+        outcome.stderr.contains(
+            "warning: skipped apt packages: Version '1:2.43.0-1ubuntu7.5' for 'git' was not found\n"
+        ),
+        "{}",
+        outcome.stderr
+    );
+    assert!(
+        outcome.stderr.contains("warning: skipped flatpak packages from flathub: Unable to load summary from remote flathub: While fetching https://dl.flathub.org/repo/summary.idx: [6] Could not resolve hostname\n"),
+        "{}",
+        outcome.stderr
+    );
+    assert!(!outcome.stderr.contains("package lists"), "{}", outcome.stderr);
+}
+
+#[test]
+fn outdated_names_installed_packages_whose_manager_it_cannot_check() {
+    let fixture = Fixture::seeded();
+    let package = |name: &str, requested: &str, state: &str, installed: &str| {
+        json!({
+            "package": name, "requested_version": requested, "desired_state": "present",
+            "state": state, "installed_version": installed,
+        })
+    };
+    fixture.mise(&["bootstrap", "packages", "status", "--json"]).json(&json!({
+        "dnf": { "available": true, "packages": [
+            package("git", "latest", "installed", "2.47.1-1.fc41"),
+            package("kernel", "6.11.4-301.fc41", "installed", "6.11.4-301.fc41"),
+            package("htop", "latest", "missing", ""),
+            package("vim-enhanced", "2:9.1.866-1.fc41", "version_mismatch", "2:9.1.825-1.fc41"),
+        ]},
+        "snap": { "available": true, "packages": [package("code", "latest", "installed", "1.96")] },
+        "pacman": { "available": false, "packages": [package("git", "latest", "skipped", "")] },
+    }));
+    fixture.mise(&["bootstrap", "packages", "upgrade", "--dry-run"]).stdout(
+        "sudo dnf upgrade -y --refresh -- git kernel-6.11.4-301.fc41 vim-enhanced-2:9.1.866-1.fc41\nsudo snap refresh code\n",
+    );
+    let outcome = fixture.json(&["outdated"]);
+    outcome.success();
+    assert!(
+        outcome.stderr.contains(
+            "warning: cannot check whether these packages have newer versions: dnf:git, dnf:vim-enhanced, snap:code\n"
+        ),
+        "{}",
+        outcome.stderr
+    );
+    assert!(fixture.tool_calls().is_empty());
+}
+
+#[test]
 fn where_prints_a_formula_prefix_or_a_tool_directory_and_refuses_casks() {
     let fixture = Fixture::seeded();
     assert_eq!(fixture.run(&["where", "brew:wget"]).text(), "/opt/homebrew/opt/wget\n");

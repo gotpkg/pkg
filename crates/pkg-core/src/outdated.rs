@@ -6,11 +6,17 @@ use serde::Serialize;
 use crate::catalog;
 use crate::catalog::app_store::AppStore;
 use crate::common::{Machine, joined};
+use crate::managers::{Manager, Query};
 use crate::mise::{
-    MISE, MiseRelease, OutdatedTool, Output, PACKAGE_MANAGER_REASON, PackageState, upgrade_plan,
+    MISE, MiseRelease, OutdatedTool, Output, PACKAGE_MANAGER_REASON, PackageState, UpgradePlan,
+    upgrade_plan,
 };
 use crate::package::Package;
 use crate::{Client, Error, Outcome, Progress};
+
+/// The managers whose newer versions pkg finds without asking the manager itself: Homebrew's,
+/// which mise's upgrade plan names, and the App Store's, which the store names.
+const PLANNED_OR_LOOKED_UP: [&str; 3] = ["brew", "brew-cask", "mas"];
 
 /// Every outdated package, never paged.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, JsonSchema)]
@@ -36,8 +42,12 @@ pub struct Skipped {
 impl Client {
     /// Lists every installed package and tool that `update` would update, with the installed
     /// and the newest version, and the casks mise will not update. Homebrew's metadata is
-    /// refreshed; nothing is installed or written. App Store apps the store cannot be asked about
-    /// are left out with a warning.
+    /// refreshed; apt answers from its package lists as they were last refreshed, and a warning
+    /// says so. A Flatpak whose remote names no newer version is listed with its installed and
+    /// new commits. Nothing is installed or written, and nothing needs root. Left out with a
+    /// warning: App Store apps the store cannot be asked about, apt and Flatpak packages their
+    /// manager or remote cannot answer for, and installed packages of a manager pkg cannot check,
+    /// such as dnf.
     ///
     /// # Errors
     ///
@@ -81,73 +91,42 @@ pub(crate) fn find(
         (joined(plan.join()), joined(tools.join()), joined(states.join()), joined(release.join()))
     });
     let (plan, tools, states, release) = (plan?, tools?, states?, release?);
+    let plan = plan.map(|output| upgrade_plan(&output.combined())).unwrap_or_default();
     let mut report = OutdatedReport::default();
-    let mut warnings = Vec::new();
+    homebrew_updates(&plan, &states, &wants, &mut report);
 
-    if let Some(output) = plan {
-        let plan = upgrade_plan(&output.combined());
-        // mise names a tap's package by its short name: `tg` for `alyraffauf/tap/tg`.
-        let declared = |manager: &str, name: &str| {
-            let (short, tapped) = (format!("{manager}:{name}"), format!("/{name}"));
-            states.iter().find(|state| {
-                state.manager == manager && (state.key == short || state.key.ends_with(&tapped))
+    // The App Store and each manager answer over the network or from their own data, so they are
+    // asked at the same time.
+    let query = Query::new(&machine.environment);
+    let (apps, managed) = std::thread::scope(|scope| {
+        let managed: Vec<_> = plan
+            .unversioned
+            .iter()
+            .filter_map(|upgrade| {
+                let (manager, query) = (upgrade.manager, &query);
+                let packages: Vec<&str> = upgrade
+                    .packages
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|package| wants(&manager.key(package)))
+                    .collect();
+                (!packages.is_empty()).then(|| {
+                    scope.spawn(move || Ok::<_, Error>(manager.upgrades(query, &packages)))
+                })
             })
-        };
-        for upgrade in plan.upgrades {
-            let Some(state) = declared(upgrade.manager, &upgrade.name) else { continue };
-            if wants(&state.key) {
-                // A cask version can carry a build hash after a comma.
-                let installed = state
-                    .installed
-                    .as_deref()
-                    .map(|version| version.split(',').next().unwrap_or(version).to_string());
-                report.items.push(OutdatedPackage {
-                    package: state.key.clone(),
-                    installed,
-                    latest: upgrade.version,
-                });
-            }
-        }
-        for (key, reason) in plan.skipped {
-            let (manager, name) = key.split_once(':').unwrap_or(("", &key));
-            let package = declared(manager, name).map_or(key.clone(), |state| state.key.clone());
-            if wants(&package) {
-                report.skipped.push(Skipped { package, reason });
-            }
-        }
+            .collect();
+        let apps = app_store_updates(machine, &states, &wants);
+        let managed: Result<Vec<_>, Error> =
+            managed.into_iter().map(|handle| joined(handle.join())).collect();
+        (apps, managed)
+    });
+    let (apps, mut warnings) = apps?;
+    report.items.extend(apps);
+    for (items, managed_warnings) in managed? {
+        report.items.extend(items);
+        warnings.extend(managed_warnings);
     }
-
-    let apps: Vec<&PackageState> = states
-        .iter()
-        .filter(|state| state.manager == "mas" && state.state == "installed" && wants(&state.key))
-        .collect();
-    if !apps.is_empty() {
-        let client = catalog::Client::new(machine.environment.child_env)?;
-        let ids: Vec<&str> =
-            apps.iter().map(|state| state.key.trim_start_matches("mas:")).collect();
-        match AppStore::new(&client, machine.environment.app_store_api).lookup(&ids) {
-            Ok(found) => {
-                for app in found {
-                    let key = format!("mas:{}", app.track_id);
-                    let Some(state) = apps.iter().find(|state| state.key == key) else { continue };
-                    let newer = app.version.filter(|latest| {
-                        state
-                            .installed
-                            .as_deref()
-                            .is_none_or(|installed| is_newer(latest, installed))
-                    });
-                    if let Some(latest) = newer {
-                        report.items.push(OutdatedPackage {
-                            package: key,
-                            installed: state.installed.clone(),
-                            latest,
-                        });
-                    }
-                }
-            }
-            Err(error) => warnings.push(format!("skipped App Store apps: {}", error.message)),
-        }
-    }
+    warnings.extend(unchecked(&states, &wants));
 
     for tool in tools.into_iter().filter(|tool| wants(&tool.key)) {
         report.items.push(OutdatedPackage {
@@ -172,6 +151,109 @@ pub(crate) fn find(
         }
     }
     Ok((report, warnings))
+}
+
+/// The Homebrew formulae and casks mise's plan upgrades, and the casks it skips.
+fn homebrew_updates(
+    plan: &UpgradePlan,
+    states: &[PackageState],
+    wants: &dyn Fn(&str) -> bool,
+    report: &mut OutdatedReport,
+) {
+    // mise names a tap's package by its short name: `tg` for `alyraffauf/tap/tg`.
+    let declared = |manager: &str, name: &str| {
+        let (short, tapped) = (format!("{manager}:{name}"), format!("/{name}"));
+        states.iter().find(|state| {
+            state.manager == manager && (state.key == short || state.key.ends_with(&tapped))
+        })
+    };
+    for upgrade in &plan.upgrades {
+        let Some(state) = declared(upgrade.manager, &upgrade.name) else { continue };
+        if wants(&state.key) {
+            // A cask version can carry a build hash after a comma.
+            let installed = state
+                .installed
+                .as_deref()
+                .map(|version| version.split(',').next().unwrap_or(version).to_string());
+            report.items.push(OutdatedPackage {
+                package: state.key.clone(),
+                installed,
+                latest: upgrade.version.clone(),
+            });
+        }
+    }
+    for (key, reason) in &plan.skipped {
+        let (manager, name) = key.split_once(':').unwrap_or(("", key));
+        let package = declared(manager, name).map_or(key.clone(), |state| state.key.clone());
+        if wants(&package) {
+            report.skipped.push(Skipped { package, reason: reason.clone() });
+        }
+    }
+}
+
+/// The installed App Store apps with a newer version in the store, and a warning instead when
+/// the store cannot be asked.
+fn app_store_updates(
+    machine: &Machine<'_>,
+    states: &[PackageState],
+    wants: &dyn Fn(&str) -> bool,
+) -> Result<(Vec<OutdatedPackage>, Vec<String>), Error> {
+    let apps: Vec<&PackageState> = states
+        .iter()
+        .filter(|state| state.manager == "mas" && state.state == "installed" && wants(&state.key))
+        .collect();
+    if apps.is_empty() {
+        return Ok((Vec::new(), Vec::new()));
+    }
+    let client = catalog::Client::new(machine.environment.child_env)?;
+    let ids: Vec<&str> = apps.iter().map(|state| state.key.trim_start_matches("mas:")).collect();
+    let found = match AppStore::new(&client, machine.environment.app_store_api).lookup(&ids) {
+        Ok(found) => found,
+        Err(error) => {
+            return Ok((Vec::new(), vec![format!("skipped App Store apps: {}", error.message)]));
+        }
+    };
+    let mut items = Vec::new();
+    for app in found {
+        let key = format!("mas:{}", app.track_id);
+        let Some(state) = apps.iter().find(|state| state.key == key) else { continue };
+        let newer = app.version.filter(|latest| {
+            state.installed.as_deref().is_none_or(|installed| is_newer(latest, installed))
+        });
+        if let Some(latest) = newer {
+            items.push(OutdatedPackage {
+                package: key,
+                installed: state.installed.clone(),
+                latest,
+            });
+        }
+    }
+    Ok((items, Vec::new()))
+}
+
+/// A warning naming the installed packages whose newer versions pkg cannot check, because
+/// neither mise's plan nor anything pkg asks names them, such as a dnf package's: those that want
+/// the latest version, and pinned ones installed at another version than their pin. A pinned
+/// package installed at its pin stays there, so it is left out.
+fn unchecked(states: &[PackageState], wants: &dyn Fn(&str) -> bool) -> Option<String> {
+    let checked = |manager: &str| {
+        PLANNED_OR_LOOKED_UP.contains(&manager)
+            || Manager::ALL.iter().any(|known| known.prefix() == manager)
+    };
+    let packages: Vec<&str> = states
+        .iter()
+        .filter(|state| {
+            let current = state.state == "installed" && state.requested == "latest";
+            (current || state.state == "version_mismatch")
+                && state.desired == "present"
+                && !checked(&state.manager)
+                && wants(&state.key)
+        })
+        .map(|state| state.key.as_str())
+        .collect();
+    (!packages.is_empty()).then(|| {
+        format!("cannot check whether these packages have newer versions: {}", packages.join(", "))
+    })
 }
 
 /// Whether the dotted version `latest` is above `installed`: `3.2` and `3.2.0` are the same, and

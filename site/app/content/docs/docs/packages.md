@@ -105,7 +105,9 @@ pkg update              # mise itself, then everything else
 pkg update brew:wget    # only the packages you name
 ```
 
-`pkg outdated` compares Homebrew formulae and casks, App Store apps, global tools, and mise itself against their newest versions. Casks mise will not update, such as apps that update themselves, appear under `skipped`, and so does a newer mise that a package manager installed.
+`pkg outdated` compares Homebrew formulae and casks, App Store apps, apt packages, Flatpak apps, global tools, and mise itself against their newest versions. Casks mise will not update, such as apps that update themselves, appear under `skipped`, and so does a newer mise that a package manager installed.
+
+None of this needs root. apt answers from its package lists as they were last refreshed, and a warning says so; `pkg update` refreshes them first, so it can still find newer versions. A Flatpak whose remote names no newer version, such as a rebuild of the same version, is listed with its installed and new commits. Packages from a manager pkg cannot check, such as dnf, pacman, or snap, are named in a warning rather than left to look current.
 
 `pkg update` lists each version that changed. With no names, it first runs `mise self-update`, so packages and tools then update with the new mise. If that step fails, pkg stops before changing anything else. A mise installed by Homebrew, apt, or another package manager refuses to update itself, so pkg leaves it to that package manager and lists it under `skipped`. mise also waits until a release has reached its minimum release age, a day unless you set `minimum_release_age`, so `pkg outdated` can list a mise release that `pkg update` leaves for later.
 
