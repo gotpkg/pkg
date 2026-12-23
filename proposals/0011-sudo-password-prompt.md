@@ -3,7 +3,7 @@ id: proposal.0011
 title: Sudo Password Prompt for Package Changes
 authors: [Mark Malstrom]
 status: draft
-pull-request: ""
+pull-request: https://github.com/gotpkg/pkg/pull/52
 issues: []
 supersedes: []
 ---
