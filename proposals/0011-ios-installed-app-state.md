@@ -2,7 +2,7 @@
 id: proposal.0011
 title: Installed iOS App State
 authors: [Mark Malstrom]
-status: draft
+status: awaiting-implementation
 pull-request: https://github.com/gotpkg/pkg/pull/53
 issues: []
 supersedes: []
