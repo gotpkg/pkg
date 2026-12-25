@@ -284,6 +284,13 @@ impl<'a> Api<'a> {
         self.http.call(Method::POST, "/api/publishing/preflight", &[], &[], Body::Json(body))
     }
 
+    /// List the presence schemes a build of pkg should declare.
+    ///
+    /// `GET /api/publishing/presence-schemes`
+    pub(crate) fn list_presence_schemes(&self) -> Result<PresenceSchemeList, ApiError> {
+        self.http.call(Method::GET, "/api/publishing/presence-schemes", &[], &[], Body::<()>::None)
+    }
+
     /// Start a resumable upload of one IPA, or find the one started with the same idempotency key.
     ///
     /// `POST /api/uploads`
@@ -967,6 +974,16 @@ pub(crate) struct PreflightVerdictExistingArtifact {
 pub(crate) struct PreflightVerdictNewestRelease {
     pub(crate) build: String,
     pub(crate) version: String,
+}
+
+/// The presence schemes for a build of pkg to declare. It names no app, ID, version or build.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct PresenceSchemeList {
+    /// The presence scheme of the server's pkg app, computed from PKG_SERVER_PKG_BUNDLE_ID, whether or not a published build of pkg registers it.
+    #[serde(rename = "pkgScheme")]
+    pub(crate) pkg_scheme: String,
+    /// Each app's presence scheme (App.presenceScheme) where its current build registers it, for every app on the server whatever the caller's access or credential restriction, in catalog order (by name, then ID). A scheme is listed once, at its first place, even when apps of several teams share the bundle identifier. It includes pkgScheme only when pkg's current build registers it.
+    pub(crate) schemes: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

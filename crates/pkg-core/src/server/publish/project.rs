@@ -46,6 +46,9 @@ pub(crate) struct Project {
     pub description: Option<String>,
     /// A program and its arguments, run in `directory` before archiving.
     pub prepare: Option<Vec<String>>,
+    /// Read the server's presence schemes before `prepare` and hand them to it; only the file
+    /// sets this, and only with `prepare`.
+    pub presence_schemes_from_server: bool,
 }
 
 /// `pkg-server.toml` as written; every field is optional until merged with the request.
@@ -60,6 +63,7 @@ struct File {
     icloud_environment: Option<ICloudEnvironment>,
     description: Option<String>,
     prepare: Option<Vec<String>>,
+    presence_schemes_from_server: Option<bool>,
 }
 
 /// Reads `pkg-server.toml` in `inputs.directory`, when it exists, and lets every input the
@@ -118,6 +122,13 @@ fn merge(inputs: &XcodeInputs, file: File) -> Result<Project, String> {
     if team.is_empty() || !team.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
         return Err(format!("{team} is not an Apple developer team ID, such as ABCDE12345"));
     }
+    let presence_schemes_from_server = file.presence_schemes_from_server.unwrap_or(false);
+    if presence_schemes_from_server && file.prepare.is_none() {
+        return Err(format!(
+            "`presence-schemes-from-server = true` in {PROJECT_FILE} needs `prepare`, the only \
+             step that receives the schemes"
+        ));
+    }
     Ok(Project {
         container,
         scheme,
@@ -131,6 +142,7 @@ fn merge(inputs: &XcodeInputs, file: File) -> Result<Project, String> {
         icloud_environment: inputs.icloud_environment.or(file.icloud_environment),
         description: file.description,
         prepare: file.prepare,
+        presence_schemes_from_server,
         directory,
     })
 }
@@ -171,6 +183,13 @@ fn parse(text: &str) -> Result<File, String> {
                 });
             }
             "prepare" => file.prepare = Some(arguments(item)?),
+            "presence-schemes-from-server" => {
+                file.presence_schemes_from_server = Some(item.as_bool().ok_or_else(|| {
+                    format!(
+                        "`presence-schemes-from-server` in {PROJECT_FILE} must be true or false"
+                    )
+                })?);
+            }
             other => {
                 return Err(format!("{PROJECT_FILE} has an unknown key `{other}`"));
             }
@@ -267,6 +286,27 @@ prepare = ["tuist", "generate", "--no-open"]
         assert_eq!(project.export_method, ExportMethod::Development);
         assert_eq!(project.icloud_environment, None);
         assert_eq!(project.prepare, None);
+        assert!(!project.presence_schemes_from_server);
+    }
+
+    #[test]
+    fn presence_schemes_are_a_boolean_only_the_file_sets_and_need_prepare() {
+        let asking = format!("{FILE}presence-schemes-from-server = true\n");
+        assert!(merge(&inputs(), parse(&asking).unwrap()).unwrap().presence_schemes_from_server);
+        let declining = format!("{FILE}presence-schemes-from-server = false\n");
+        assert!(
+            !merge(&inputs(), parse(&declining).unwrap()).unwrap().presence_schemes_from_server
+        );
+        let unprepared: String = asking
+            .lines()
+            .filter(|line| !line.starts_with("prepare"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(merge(&inputs(), parse(&unprepared).unwrap()).unwrap_err().contains("prepare"));
+        for value in ["\"true\"", "1", "[true]"] {
+            let problem = parse(&format!("presence-schemes-from-server = {value}")).unwrap_err();
+            assert!(problem.contains("true or false"), "{value}: {problem}");
+        }
     }
 
     #[test]

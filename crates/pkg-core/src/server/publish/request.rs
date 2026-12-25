@@ -136,9 +136,23 @@ pub struct PublishReceipt {
     /// The groups the new app was given (in a dry run: would be), when the request named any;
     /// null otherwise, when a new app gets All members and an existing one keeps its groups.
     pub groups: Option<Vec<GroupReference>>,
+    /// The server's presence schemes pkg chose for `prepare` (in a dry run: would choose), when
+    /// `pkg-server.toml` sets `presence-schemes-from-server = true`; null otherwise and for an IPA.
+    pub presence_schemes: Option<PresenceSchemes>,
     /// What a dry run cannot know before building: `sha256`, `size`, `artwork`, `app`,
     /// `version`, `build`. Empty otherwise.
     pub unknown: Vec<String>,
+}
+
+/// The presence schemes a build of pkg declares as `LSApplicationQueriesSchemes`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PresenceSchemes {
+    /// The schemes handed to `prepare` as `PKG_PRESENCE_SCHEMES`: the server's pkg app's own
+    /// first, then the server's in the order given, without repeats, at most 25.
+    pub included: Vec<String>,
+    /// The schemes left out over the limit of 25, in the server's order.
+    pub omitted: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
