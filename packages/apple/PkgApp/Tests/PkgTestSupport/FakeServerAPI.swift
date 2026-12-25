@@ -24,6 +24,8 @@ public final class FakeServerAPI: ServerAPI {
         /// One app's first page of builds, ahead of ``releasePages``.
         public var appReleases: [String: Page<Artifact>] = [:]
         public var artworks: [String: Data] = [:]
+        /// Awaited before each artwork answer, so a test can act while a load waits for it.
+        public var artworkHold: (@Sendable () async -> Void)?
         public var grant: InstallationGrant?
         public var origin = Fixtures.origin()
         public var credentialLifetime: TimeInterval = 30 * 86_400
@@ -133,7 +135,8 @@ public final class FakeServerAPI: ServerAPI {
     }
 
     public func artwork(of appID: String) async throws -> Data {
-        try record(.artwork, appID) { state in
+        if let hold = state.withLock({ $0.artworkHold }) { await hold() }
+        return try record(.artwork, appID) { state in
             guard let artwork = state.artworks[appID] else { throw Self.missing("artwork") }
             return artwork
         }

@@ -25,6 +25,8 @@ public final class AppDetailModel {
     @ObservationIgnored private let latestLoad = LatestTask<(CatalogApp, Data?)>()
     @ObservationIgnored private let latestHistory = LatestTask<Page<Artifact>>()
     @ObservationIgnored private var historyCursor: String?
+    /// The catalog revision `app` was requested at, or `nil` for the list's entry.
+    @ObservationIgnored private var appRevision: Int?
     @ObservationIgnored private var handoffObservationTask: Task<Void, Never>?
 
     public init(
@@ -69,21 +71,28 @@ public final class AppDetailModel {
         localObservations?.refresh(apps, catalogComplete: complete)
     }
 
-    /// The accessible catalog with this screen's fetched app in place of its possibly stale entry.
+    /// The accessible catalog with this screen's app in place of its entry, unless the catalog
+    /// loaded after the app was requested and so lists a fresher one.
     private func observedApps(with app: CatalogApp) -> ([CatalogApp], Bool) {
         let (others, complete) = accessibleApps()
+        let fetchedSinceCatalog =
+            appRevision != nil && appRevision == localObservations?.catalogRevision
+        if !fetchedSinceCatalog, others.contains(where: { $0.id == app.id }) {
+            return (others, complete)
+        }
         return (others.filter { $0.id != app.id } + [app], complete)
     }
 
     public func refresh() {
         status = .loading
+        let revision = localObservations?.catalogRevision
         latestLoad.run { [api, appID] in
             let app = try await api.app(appID)
             // Artwork is decoration: without it the screen shows a generic icon.
             let artwork = app.hasArtwork ? try? await api.artwork(of: appID) : nil
             return (app, artwork)
         } completion: { [weak self] result in
-            self?.finishLoad(result)
+            self?.finishLoad(result, requestedAt: revision)
         }
     }
 
@@ -183,11 +192,20 @@ public final class AppDetailModel {
         }
     }
 
-    private func finishLoad(_ result: Result<(CatalogApp, Data?), any Error>) {
+    private func finishLoad(
+        _ result: Result<(CatalogApp, Data?), any Error>,
+        requestedAt revision: Int?
+    ) {
         switch result {
         case .success(let (app, artwork)):
+            // The catalog loaded during the request, so its entry may be newer than this answer.
+            guard revision == localObservations?.catalogRevision else {
+                refresh()
+                return
+            }
             self.app = app
             self.artwork = artwork
+            appRevision = revision
             status = .loaded
             localObservations?.adopt(app)
             refreshLocalObservation()

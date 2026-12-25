@@ -14,6 +14,8 @@ public final class LocalObservations {
     private var catalog: [CatalogApp]?
     /// Apps fetched on their own since the catalog's first page, fresher than its entries.
     private var fetched: [CatalogApp] = []
+    /// Advances with each catalog load, so an app requested before one may be older than its entry.
+    @ObservationIgnored private(set) var catalogRevision = 0
 
     @ObservationIgnored private let origin: ServerOrigin
     @ObservationIgnored private let inventory: any InstalledBundleInventory
@@ -59,6 +61,7 @@ public final class LocalObservations {
             refresh(merged(all), catalogComplete: true)
             return
         }
+        catalogRevision += 1
         catalogTask?.cancel()
         catalogLoadFailed = false
         if !appending { fetched = [] }

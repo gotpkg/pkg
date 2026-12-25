@@ -2,6 +2,7 @@ import Foundation
 import PkgDomain
 import PkgFeature
 import PkgTestSupport
+import Synchronization
 import Testing
 
 @MainActor
@@ -15,6 +16,8 @@ struct LocalObservationTests {
         bundle: String = "dev.example.boxie",
         scheme: String? = nil,
         allReleasesCapable: Bool = false,
+        artifactID: String = "artifact-1",
+        hasArtwork: Bool = false,
         caller: CallerAppState = .init(lastRequest: nil, lastReport: nil, updateAvailable: false)
     ) -> CatalogApp {
         CatalogApp(
@@ -23,8 +26,8 @@ struct LocalObservationTests {
             description: nil,
             bundleID: bundle,
             teamID: team,
-            hasArtwork: false,
-            current: Fixtures.artifact(),
+            hasArtwork: hasArtwork,
+            current: Fixtures.artifact(id: artifactID),
             caller: caller,
             audience: nil,
             presenceScheme: scheme,
@@ -154,6 +157,99 @@ struct LocalObservationTests {
 
         #expect(observations.state(for: fetched).presence == .notInstalled)
         #expect(observations.state(for: fetched).openURL == nil)
+    }
+
+    @Test("a detail answer requested before a newer catalog load never replaces the catalog's app")
+    func detailAnswerOlderThanCatalog() async {
+        let v2 = app(scheme: scheme, allReleasesCapable: true, hasArtwork: true)
+        let v3 = app(artifactID: "artifact-3", hasArtwork: true)
+        let hold = Hold()
+        let api = FakeServerAPI()
+        api.configure {
+            $0.apps[v2.id] = v2
+            $0.artworks[v2.id] = Data([0x89])
+            $0.artworkHold = { await hold.wait() }
+        }
+        let inventory = CountingInventory()
+        let observations = LocalObservations(
+            origin: origin,
+            inventory: inventory,
+            schemes: FixedSchemes(canOpen: false),
+            records: NoLaunchRecords(),
+            catalogAPI: api,
+            now: { Fixtures.now }
+        )
+        observations.refreshCatalog([v2], nextCursor: nil, appending: false)
+        await wait { observations.state(for: v2).presence == .notInstalled }
+        let model = AppDetailModel(
+            appID: v2.id,
+            app: v2,
+            api: api,
+            urlHandoff: FakeURLHandoff(),
+            osVersion: NumericVersion("27.0")!,
+            localObservations: observations,
+            accessibleApps: {
+                (observations.accessibleApps ?? [], observations.accessibleApps != nil)
+            },
+            now: { Fixtures.now }
+        )
+        model.refresh()
+        await wait { hold.entered }
+
+        // The server publishes scheme-less V3, which is installed, and the catalog loads it
+        // while the detail request still waits for V2's artwork.
+        api.configure { $0.apps[v3.id] = v3 }
+        observations.refreshCatalog([v3], nextCursor: nil, appending: false)
+        await wait { observations.state(for: v3).presence == .unknown }
+        let reads = inventory.reads
+        hold.release()
+        await wait { model.currentReleaseKnown && inventory.reads > reads }
+
+        #expect(model.app == v3)
+        #expect(observations.accessibleApps == [v3])
+        #expect(observations.state(for: v3).presence == .unknown)
+        #expect(model.localState.presence == .unknown)
+    }
+
+    @Test("a detail screen's app older than the catalog does not decide its observation")
+    func detailAppOlderThanCatalog() async {
+        let v2 = app(scheme: scheme, allReleasesCapable: true)
+        let v3 = app(artifactID: "artifact-3")
+        let api = FakeServerAPI()
+        api.configure { $0.apps[v2.id] = v2 }
+        let inventory = CountingInventory()
+        let observations = LocalObservations(
+            origin: origin,
+            inventory: inventory,
+            schemes: FixedSchemes(canOpen: false),
+            records: NoLaunchRecords(),
+            catalogAPI: api,
+            now: { Fixtures.now }
+        )
+        observations.refreshCatalog([v2], nextCursor: nil, appending: false)
+        let model = AppDetailModel(
+            appID: v2.id,
+            app: v2,
+            api: api,
+            urlHandoff: FakeURLHandoff(),
+            osVersion: NumericVersion("27.0")!,
+            localObservations: observations,
+            accessibleApps: {
+                (observations.accessibleApps ?? [], observations.accessibleApps != nil)
+            },
+            now: { Fixtures.now }
+        )
+        model.refresh()
+        await wait { model.currentReleaseKnown && model.localState.presence == .notInstalled }
+
+        observations.refreshCatalog([v3], nextCursor: nil, appending: false)
+        await wait { observations.state(for: v3).presence == .unknown }
+        let reads = inventory.reads
+        model.refreshLocalObservation()
+        await wait { inventory.reads > reads }
+
+        #expect(observations.state(for: v3).presence == .unknown)
+        #expect(model.localState.presence == .unknown)
     }
 
     @Test("complete exact inventory identifies the current build, including a non-SDK app")
@@ -470,6 +566,28 @@ private final class FixedInventory: InstalledBundleInventory {
     let result: InstalledBundleInventoryResult
     init(_ result: InstalledBundleInventoryResult) { self.result = result }
     func read() async -> InstalledBundleInventoryResult { result }
+}
+
+@MainActor
+private final class CountingInventory: InstalledBundleInventory {
+    private(set) var reads = 0
+    func read() async -> InstalledBundleInventoryResult {
+        reads += 1
+        return .unavailable
+    }
+}
+
+/// Holds each caller until released, as a slow response would.
+private final class Hold: Sendable {
+    private let state = Mutex((entered: false, released: false))
+    var entered: Bool { state.withLock { $0.entered } }
+    func release() { state.withLock { $0.released = true } }
+    func wait() async {
+        state.withLock { $0.entered = true }
+        while !state.withLock({ $0.released }), !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
 }
 
 @MainActor
