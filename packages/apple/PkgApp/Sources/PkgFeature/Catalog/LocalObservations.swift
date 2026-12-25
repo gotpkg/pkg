@@ -12,7 +12,7 @@ public final class LocalObservations {
     public var accessibleApps: [CatalogApp]? { catalog.map(merged) }
 
     private var catalog: [CatalogApp]?
-    /// Apps fetched on their own since the catalog last loaded, fresher than its entries.
+    /// Apps fetched on their own since the catalog's first page, fresher than its entries.
     private var fetched: [CatalogApp] = []
     /// Advances with each catalog load, so an app requested before one may be older than its entry.
     @ObservationIgnored private(set) var catalogRevision = 0
@@ -85,11 +85,12 @@ public final class LocalObservations {
                 }
                 guard !Task.isCancelled, let self else { return }
                 if cursor == nil {
-                    // Apps fetched while the pages loaded may be older than their entries.
+                    // An app fetched while the later pages loaded may be older than their entry.
+                    let later = Set(all[apps.count...].map(\.id))
                     catalogRevision += 1
-                    fetched = []
+                    fetched.removeAll { later.contains($0.id) }
                     catalog = all
-                    refresh(all, catalogComplete: true)
+                    refresh(merged(all), catalogComplete: true)
                 } else {
                     catalogLoadFailed = true
                 }

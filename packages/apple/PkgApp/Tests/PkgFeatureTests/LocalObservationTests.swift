@@ -324,6 +324,62 @@ struct LocalObservationTests {
         #expect(model.localState.presence == .unknown)
     }
 
+    @Test("a detail answer newer than its first-page entry survives a later page without it")
+    func detailAnswerNewerThanFirstPage() async {
+        let v2 = app(scheme: scheme, allReleasesCapable: true)
+        let v3 = app(artifactID: "artifact-3")
+        let other = app(team: "OTHERTEAM", bundle: "dev.example.other")
+        let pageHold = Hold()
+        let api = FakeServerAPI()
+        api.configure {
+            $0.apps[v3.id] = v3
+            $0.appPages["p2"] = Page(items: [other], nextCursor: nil)
+            $0.holds[.apps] = { await pageHold.wait() }
+        }
+        let inventory = CountingInventory()
+        let observations = LocalObservations(
+            origin: origin,
+            inventory: inventory,
+            schemes: FixedSchemes(canOpen: false),
+            records: NoLaunchRecords(),
+            catalogAPI: api,
+            now: { Fixtures.now }
+        )
+        observations.refreshCatalog([v2], nextCursor: "p2", appending: false)
+        await wait { pageHold.entered }
+        let model = AppDetailModel(
+            appID: v2.id,
+            app: v2,
+            api: api,
+            urlHandoff: FakeURLHandoff(),
+            osVersion: NumericVersion("27.0")!,
+            localObservations: observations,
+            accessibleApps: {
+                (observations.accessibleApps ?? [v2], observations.accessibleApps != nil)
+            },
+            now: { Fixtures.now }
+        )
+        var reads = inventory.reads
+        model.refresh()
+        await wait { model.currentReleaseKnown && inventory.reads > reads }
+
+        reads = inventory.reads
+        pageHold.release()
+        await wait { observations.accessibleApps != nil && inventory.reads > reads }
+
+        #expect(model.app == v3)
+        #expect(observations.accessibleApps == [v3, other])
+        #expect(observations.state(for: v3).presence == .unknown)
+        #expect(model.localState.presence == .unknown)
+
+        reads = inventory.reads
+        model.refreshLocalObservation()
+        await wait { inventory.reads > reads }
+
+        #expect(observations.state(for: v3).presence == .unknown)
+        #expect(model.localState.presence == .unknown)
+    }
+
     @Test("a detail screen's app older than the catalog does not decide its observation")
     func detailAppOlderThanCatalog() async {
         let v2 = app(scheme: scheme, allReleasesCapable: true)
