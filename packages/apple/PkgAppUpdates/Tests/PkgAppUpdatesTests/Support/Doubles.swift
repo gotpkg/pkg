@@ -20,6 +20,31 @@ final class StubCredentialSource: UpdateCredentialSource, @unchecked Sendable {
     }
 }
 
+/// Keeps every local launch record the controller writes, in order, with the access group it named.
+final class RecordingLaunchRecordStore: LocalLaunchRecordStoring, @unchecked Sendable {
+    struct Write {
+        let record: LocalLaunchRecord
+        let accessGroup: String
+    }
+
+    let written = EventCounter()
+    private let lock = NSLock()
+    private var entries: [Write] = []
+
+    var writes: [Write] {
+        lock.withLock { entries }
+    }
+
+    var records: [LocalLaunchRecord] {
+        writes.map(\.record)
+    }
+
+    func write(_ record: LocalLaunchRecord, accessGroup: String) async {
+        lock.withLock { entries.append(Write(record: record, accessGroup: accessGroup)) }
+        written.increment()
+    }
+}
+
 @MainActor
 final class RecordingInstallationHandler: InstallationHandling {
     var acceptsURLs = true

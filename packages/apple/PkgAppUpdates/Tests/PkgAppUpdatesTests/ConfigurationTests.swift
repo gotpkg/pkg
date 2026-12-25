@@ -118,16 +118,25 @@ struct ConfigurationTests {
 struct TestBundle {
     let bundle: Bundle
 
-    init(version: String?, build: String?, profile: Data? = nil) throws {
+    init(
+        bundleIdentifier: String = "com.example.bundle",
+        version: String?,
+        build: String?,
+        profile: Data? = nil,
+        urlSchemes: [[String]] = []
+    ) throws {
         let directory = FileManager.default.temporaryDirectory.appending(
             path: "\(UUID().uuidString).bundle"
         )
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var info: [String: Any] = [
-            "CFBundleIdentifier": "com.example.bundle", "CFBundlePackageType": "BNDL",
+            "CFBundleIdentifier": bundleIdentifier, "CFBundlePackageType": "BNDL",
         ]
         info["CFBundleShortVersionString"] = version
         info["CFBundleVersion"] = build
+        if !urlSchemes.isEmpty {
+            info["CFBundleURLTypes"] = urlSchemes.map { ["CFBundleURLSchemes": $0] }
+        }
         let plist = try PropertyListSerialization.data(
             fromPropertyList: info,
             format: .xml,

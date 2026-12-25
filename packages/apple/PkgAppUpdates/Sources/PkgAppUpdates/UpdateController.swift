@@ -44,6 +44,7 @@ public final class UpdateController {
     let installationHandler: any InstallationHandling
     @ObservationIgnored var installationTask: Task<InstallationOutcome, Never>?
     @ObservationIgnored var knownOrigin: ServerOrigin?
+    let launchRecordStore: any LocalLaunchRecordStoring
     let launchReporter: LaunchReporter
     @ObservationIgnored var lifecycle = 0
     @ObservationIgnored var pollingTask: Task<Void, Never>?
@@ -54,7 +55,8 @@ public final class UpdateController {
     ///
     /// Every parameter after `configuration` replaces a system boundary, for tests or previews. The defaults read
     /// the keychain, use `URLSession`, open URLs with `UIApplication`, record prompts in `UserDefaults.standard`,
-    /// use the system clock, and follow `UIApplication`'s activity notifications.
+    /// use the system clock, and follow `UIApplication`'s activity notifications. The controller always writes local
+    /// launch records to the keychain.
     ///
     /// - Parameters:
     ///   - configuration: The validated settings.
@@ -82,7 +84,8 @@ public final class UpdateController {
             clock: clock,
             activityObserver: activityObserver,
             defaults: .standard,
-            operatingSystem: OperatingSystem(ProcessInfo.processInfo.operatingSystemVersion)
+            operatingSystem: OperatingSystem(ProcessInfo.processInfo.operatingSystemVersion),
+            launchRecordStore: KeychainLocalLaunchRecordStore()
         )
     }
 
@@ -95,7 +98,8 @@ public final class UpdateController {
         clock: any UpdateClock,
         activityObserver: any AppActivityObserving,
         defaults: UserDefaults,
-        operatingSystem: OperatingSystem
+        operatingSystem: OperatingSystem,
+        launchRecordStore: any LocalLaunchRecordStoring
     ) {
         let backoff = ServiceBackoff(clock: clock)
         let service = UpdateService(
@@ -109,6 +113,7 @@ public final class UpdateController {
         self.backoff = backoff
         self.configuration = configuration
         self.installationHandler = installationHandler
+        self.launchRecordStore = launchRecordStore
         self.launchReporter = LaunchReporter(service: service, defaults: defaults, backoff: backoff)
         self.promptStore = promptStore
         self.runningBuild = configuration.runningBuild
