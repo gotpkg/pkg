@@ -137,8 +137,9 @@ public struct RowStatus: Equatable {
             switch localState.build {
             case .unknown:
                 copy = "Installed · Build unknown"
-            case .exact(let installedVersion, let installedBuild),
-                .localLaunch(let installedVersion, let installedBuild):
+            case .localLaunch(let version, let build):
+                copy = "Installed · Last ran \(version) (\(build))"
+            case .exact(let installedVersion, let installedBuild):
                 let relation = localState.updateAvailability(
                     for: currentReleaseKnown ? app.current : nil
                 )

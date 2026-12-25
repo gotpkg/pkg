@@ -93,6 +93,73 @@ struct LocalStatePresentationTests {
         )
     }
 
+    @Test("a fresh local launch shows Last ran and claims no update, reinstall, or downgrade")
+    func lastRanAction() {
+        let scheme = "pkg-973ef3a4a5150caa8d53f5cf9ed7542dbe8e450639585efe89e82080bc8db9a2"
+        let app = CatalogApp(
+            id: "app-1",
+            name: "Boxie",
+            description: nil,
+            bundleID: "dev.example.boxie",
+            teamID: "ABCDE12345",
+            hasArtwork: false,
+            current: Fixtures.artifact(),
+            caller: .init(lastRequest: nil, lastReport: nil, updateAvailable: false),
+            presenceScheme: scheme,
+            allReleasesHavePresenceScheme: true
+        )
+        func launch(_ id: String, _ version: String, _ build: String) -> LocalLaunchRecord {
+            LocalLaunchRecord(
+                id: id,
+                origin: Fixtures.origin(),
+                teamID: app.teamID,
+                bundleID: app.bundleID,
+                version: version,
+                build: build,
+                launchedAt: Fixtures.now,
+                presenceScheme: scheme
+            )
+        }
+        func ran(_ version: String, _ build: String) -> LocalAppState {
+            LocalAppObservation.resolve(
+                app: app,
+                accessibleApps: [app],
+                inventory: .unavailable,
+                scheme: .declared(canOpen: true),
+                origin: Fixtures.origin(),
+                launchRecordAtPresenceCheck: launch("old", "1.0", "1"),
+                launchRecordAfterPresenceCheck: launch("new", version, build),
+                observedAt: Fixtures.now
+            )
+        }
+
+        for state in [ran("1.1", "900"), ran("1.2", "1800000000"), ran("1.3", "1")] {
+            let action = AppAction(
+                app: app,
+                localState: state,
+                installability: .installable,
+                handoff: .idle
+            )
+            let status = RowStatus(app: app, localState: state, installability: .installable)
+            #expect(action == .install)
+            #expect(status.text.contains("Last ran"))
+            #expect(!status.text.localizedCaseInsensitiveContains("downgrade"))
+            #expect(status.symbol == nil)
+            #expect(PkgCopy.localState(state).contains("Last ran"))
+            #expect(
+                AppAction(
+                    build: Fixtures.artifact(),
+                    of: nil,
+                    installability: .installable,
+                    handoff: .idle,
+                    localState: state
+                ) != .reinstall
+            )
+        }
+        let older = RowStatus(app: app, localState: ran("1.1", "900"), installability: .installable)
+        #expect(older.text.contains("1.1 (900)"))
+    }
+
     @Test("a presence-only scheme offers Open without claiming a version")
     func presenceOnlyAction() {
         let app = CatalogApp(

@@ -240,6 +240,7 @@ struct LocalObservationTests {
             latest: after
         )
         #expect(found.build == .localLaunch(version: "1.1", build: "42"))
+        #expect(found.presence == .installed)
         #expect(
             observe(
                 enabled,
@@ -285,6 +286,64 @@ struct LocalObservationTests {
             observe(enabled, schemeResult: .declared(canOpen: false), latest: after).build
                 == .unknown
         )
+    }
+
+    @Test("a fresh local launch is Last ran evidence and never decides update availability")
+    func localLaunchLeavesUpdatesUnknown() {
+        let enabled = app(scheme: scheme)
+        func ran(_ version: String, _ build: String) -> LocalAppState {
+            observe(
+                enabled,
+                schemeResult: .declared(canOpen: true),
+                baseline: launch(id: "old"),
+                latest: launch(id: "new", version: version, build: build)
+            )
+        }
+        #expect(ran("1.1", "900").build == .localLaunch(version: "1.1", build: "900"))
+        #expect(ran("1.1", "900").updateAvailability(for: Fixtures.artifact()) == .unknown)
+        #expect(
+            ran("1.2", "1800000000").updateAvailability(for: Fixtures.artifact()) == .unknown
+        )
+        #expect(ran("1.3", "1").updateAvailability(for: Fixtures.artifact()) == .unknown)
+        #expect(ran("1.9", "8").updateAvailability(version: "1.10", build: "1") == .unknown)
+    }
+
+    @Test("a same-scheme replacement after an accepted launch leaves no stale update or reinstall")
+    func replacementAfterAcceptedLaunch() async {
+        let enabled = app(scheme: scheme, allReleasesCapable: true)
+        let records = ChangingLaunchRecords(launch(id: "old", version: "1.1", build: "900"))
+        let observations = LocalObservations(
+            origin: origin,
+            inventory: FixedInventory(.unavailable),
+            schemes: FixedSchemes(canOpen: true),
+            records: records,
+            catalogAPI: FakeServerAPI(),
+            now: { Fixtures.now }
+        )
+        func refresh() async {
+            let reads = records.reads
+            observations.refresh([enabled], catalogComplete: true)
+            await wait { records.reads > reads }
+        }
+
+        await refresh()
+        #expect(observations.state(for: enabled).build == .unknown)
+
+        // The current build runs after pkg found the app: a new record proves only that it ran.
+        records.record = launch(id: "new", version: "1.2", build: "1800000000")
+        await refresh()
+        let lastRan = observations.state(for: enabled)
+        #expect(lastRan.build == .localLaunch(version: "1.2", build: "1800000000"))
+        #expect(lastRan.updateAvailability(for: enabled.current) == .unknown)
+
+        // An older build with the same scheme replaces it and has not run: nothing observable
+        // changes, so the earlier launch must not become a Reinstall or Update claim.
+        await refresh()
+        let replaced = observations.state(for: enabled)
+        #expect(replaced.presence == .installed)
+        #expect(replaced.build == .localLaunch(version: "1.2", build: "1800000000"))
+        #expect(replaced.updateAvailability(for: enabled.current) == .unknown)
+        #expect(replaced.updateAvailability(version: "1.3", build: "1") == .unknown)
     }
 
     @Test("a server report and installation request never supply local presence or updates")
@@ -349,4 +408,15 @@ private final class FixedSchemes: PresenceSchemeChecking {
 @MainActor
 private final class NoLaunchRecords: LocalLaunchRecordReading {
     func read(origin: ServerOrigin, teamID: String, bundleID: String) -> LocalLaunchRecord? { nil }
+}
+
+@MainActor
+private final class ChangingLaunchRecords: LocalLaunchRecordReading {
+    var record: LocalLaunchRecord?
+    private(set) var reads = 0
+    init(_ record: LocalLaunchRecord?) { self.record = record }
+    func read(origin: ServerOrigin, teamID: String, bundleID: String) -> LocalLaunchRecord? {
+        reads += 1
+        return record
+    }
 }

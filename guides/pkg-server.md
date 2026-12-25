@@ -210,19 +210,19 @@ Email access is an authentication method on this server. Anyone who can read a m
 
 Each app in pkg shows whether it is on the iPhone the member is holding and, when pkg can tell, which build. pkg works this out on that iPhone alone. It looks again each time pkg comes to the foreground, when the member refreshes, and for a short while after an installation request, so an app updated or deleted while pkg was closed is caught the next time pkg opens.
 
-| pkg shows                                       | It means                                                                                  |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Installed, with a version and build             | pkg read that version and build from the app installed on this iPhone.                    |
-| Installed, with a version and build it last ran | The app is installed, and pkg saw that build start on this iPhone after it found the app. |
-| Installed, build unknown                        | An app that answers to the app's presence scheme is installed. pkg offers Open.           |
-| Not installed                                   | pkg has enough evidence that no copy of the app is on this iPhone.                        |
-| Unknown                                         | pkg has no way to tell on this iPhone. This says nothing about whether the app is there.  |
+| pkg shows                                    | It means                                                                                                                                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Installed, with a version and build          | pkg read that version and build from the app installed on this iPhone.                                                                                                               |
+| Installed, Last ran with a version and build | The app is installed, and pkg saw that build start on this iPhone after it found the app. A build installed since then may not have run yet, so this is not the build installed now. |
+| Installed, build unknown                     | An app that answers to the app's presence scheme is installed. pkg offers Open.                                                                                                      |
+| Not installed                                | pkg has enough evidence that no copy of the app is on this iPhone.                                                                                                                   |
+| Unknown                                      | pkg has no way to tell on this iPhone. This says nothing about whether the app is there.                                                                                             |
 
 pkg has two sources, and uses the better one it has for each app.
 
 On iPhones where it works, pkg reads the version and build from the installed apps themselves. That covers every app, with or without the update SDK, even one nobody has opened since it was installed, and it notices when an app is deleted. It counts an installed app as yours only when both its bundle identifier and the team in its provisioning profile match; a copy with the same bundle identifier signed by another team counts as another team's copy, never as your build. pkg shows the version and build exactly as the app states them. This source depends on the iOS release, as [Installed-app detection](#installed-app-detection) explains, and when it fails for an app, pkg moves on to the second source for that app.
 
-The second source uses only public iOS features. An app built with the [update SDK](adding-in-app-updates.md) can register a presence scheme: `pkg-` followed by the lowercase hexadecimal SHA-256 of its bundle identifier's exact UTF-8 bytes, without lowercasing the identifier first. When this build of pkg declares that scheme, pkg asks iOS whether an app handles it. A yes shows Installed with the build unknown, because iOS says nothing about which build answered. Open launches the app with nothing attached to the link. Each time the app comes to the foreground, the SDK writes a small record on the iPhone naming the build that is running, as long as the app knows your server, from its own configuration or from pkg's sign-in. It writes the record even when the app is set not to send launch reports to the server; without a known server it writes none, and the build stays unknown. A record written after pkg found the app shows that build as the one that last ran on this iPhone. A record from before then does not count, because the app could have been replaced since.
+The second source uses only public iOS features. An app built with the [update SDK](adding-in-app-updates.md) can register a presence scheme: `pkg-` followed by the lowercase hexadecimal SHA-256 of its bundle identifier's exact UTF-8 bytes, without lowercasing the identifier first. When this build of pkg declares that scheme, pkg asks iOS whether an app handles it. A yes shows Installed with the build unknown, because iOS says nothing about which build answered. Open launches the app with nothing attached to the link. Each time the app comes to the foreground, the SDK writes a small record on the iPhone naming the build that is running, as long as the app knows your server, from its own configuration or from pkg's sign-in. It writes the record even when the app is set not to send launch reports to the server; without a known server it writes none, and the build stays unknown. A record written after pkg found the app shows that build as the one that last ran on this iPhone. A record from before then does not count. Even a newer record does not say which build is installed now: another build of the app answers to the same scheme and writes no record until it runs, so pkg cannot see the replacement. That is why pkg labels it Last ran and makes no update claim from it.
 
 A no from iOS shows Not installed only when all three of these hold:
 
@@ -234,10 +234,10 @@ A scheme cannot tell teams apart. When the catalog has the same bundle identifie
 
 The button follows from what pkg found:
 
-- The installed build is older than the current build: the app gets an update badge, appears under Updates, and offers Update.
-- The installed build is the current build: Reinstall.
-- The installed build is newer than the current build, for example after you make an older build current or after a newer build was installed from Xcode: no badge, and Install, described as a downgrade with the warning that an older build may not work with newer app data.
-- Not installed, Installed with the build unknown, or Unknown: Install, with no claim that it upgrades or downgrades anything.
+- pkg read the installed build from the app, and it is older than the current build: the app gets an update badge, appears under Updates, and offers Update.
+- pkg read the installed build, and it is the current build: Reinstall.
+- pkg read the installed build, and it is newer than the current build, for example after you make an older build current or after a newer build was installed from Xcode: no badge, and Install, described as a downgrade with the warning that an older build may not work with newer app data.
+- Not installed, Installed with the build unknown, Installed with only a Last ran build, or Unknown: Install, with no badge and no claim that it reinstalls, upgrades or downgrades anything.
 
 pkg compares versions and builds as numbers on the iPhone, version first, then build, so 1.2 and 1.2.0 are the same version. A build installed from Xcode or anywhere else is compared the same way. A version or build that is not made of numbers is still shown, but pkg then cannot say whether an update is available, and offers Install. When pkg cannot reach the server to refresh the catalog, it keeps showing what it last found on the iPhone, with the time it found it, and makes no update claim until the catalog loads again. New-build notifications work as before.
 

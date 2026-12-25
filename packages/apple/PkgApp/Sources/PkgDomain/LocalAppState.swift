@@ -68,16 +68,11 @@ public struct LocalAppState: Equatable, Sendable {
 
     public enum Build: Equatable, Sendable {
         case unknown
+        /// Read from the installed bundle: the build installed now.
         case exact(version: String, build: String)
+        /// Last ran here after presence was observed. A same-scheme replacement installed since
+        /// is undetectable until it runs, so this never says which build is installed now.
         case localLaunch(version: String, build: String)
-
-        var numbers: (String, String)? {
-            switch self {
-            case .unknown: nil
-            case .exact(let version, let build), .localLaunch(let version, let build):
-                (version, build)
-            }
-        }
     }
 
     public enum UpdateAvailability: Equatable, Sendable {
@@ -107,7 +102,7 @@ public struct LocalAppState: Equatable, Sendable {
     }
 
     public func updateAvailability(version: String, build newBuild: String) -> UpdateAvailability {
-        guard presence == .installed, let (oldVersion, oldBuild) = self.build.numbers,
+        guard presence == .installed, case .exact(let oldVersion, let oldBuild) = self.build,
             let oldV = NumericVersion(oldVersion), let newV = NumericVersion(version),
             let oldB = NumericVersion(oldBuild), let newB = NumericVersion(newBuild)
         else { return .unknown }

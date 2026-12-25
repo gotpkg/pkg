@@ -190,7 +190,7 @@ public enum PkgCopy {
             case .exact(let version, let build):
                 return "This iPhone: Installed \(version) (\(build)) · Bundle read" + suffix
             case .localLaunch(let version, let build):
-                return "This iPhone: Installed \(version) (\(build)) · Launched here" + suffix
+                return "This iPhone: Installed · Last ran \(version) (\(build))" + suffix
             }
         }
     }

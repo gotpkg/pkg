@@ -127,26 +127,26 @@ A copy from the App Store or TestFlight cannot be replaced. The member has to de
 
 pkg on a member's iPhone works out for itself whether each app in the catalog is installed there, and which build, from the best evidence it has for that app. It looks again whenever pkg becomes active, when the member refreshes, and for a short while after the member requests installation. A request only hands the build to iOS: pkg shows it as requested while the handoff is under way, and never takes it as proof that the app is installed.
 
-| What pkg can tell on this iPhone                                                                                                                                     | What the member sees                              |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| It read the installed app's bundle, with the catalog app's bundle identifier and signing team                                                                        | Installed, with the exact version and build       |
-| It read every installed app and none is this one                                                                                                                     | Not installed                                     |
-| It found the bundle identifier signed by another team                                                                                                                | A copy from another team, never this app's build  |
-| It could not read the bundle, but the app registers its presence scheme, this build of pkg declares it, and iOS says an app handles it                               | Installed, build unknown, with an Open button     |
-| As in the row above, and the member then opened the app, whose update SDK recorded that launch on this iPhone                                                        | Installed, with the version and build that opened |
-| This build of pkg declares the scheme, iOS says no app handles it, every build the server holds for the app registers it, and reading bundles found no possible copy | Not installed                                     |
-| Anything else                                                                                                                                                        | Unknown                                           |
+| What pkg can tell on this iPhone                                                                                                                                     | What the member sees                                       |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| It read the installed app's bundle, with the catalog app's bundle identifier and signing team                                                                        | Installed, with the exact version and build                |
+| It read every installed app and none is this one                                                                                                                     | Not installed                                              |
+| It found the bundle identifier signed by another team                                                                                                                | A copy from another team, never this app's build           |
+| It could not read the bundle, but the app registers its presence scheme, this build of pkg declares it, and iOS says an app handles it                               | Installed, build unknown, with an Open button              |
+| As in the row above, and the member then opened the app, whose update SDK recorded that launch on this iPhone                                                        | Installed, Last ran with the version and build that opened |
+| This build of pkg declares the scheme, iOS says no app handles it, every build the server holds for the app registers it, and reading bundles found no possible copy | Not installed                                              |
+| Anything else                                                                                                                                                        | Unknown                                                    |
 
-Reading installed bundles needs nothing from your app, so it covers apps with and without the update SDK, before they are ever opened. It works only on iOS versions where pkg's read-only reader can reach installed apps, and Apple may stop it in any update. When it cannot finish, pkg falls back to the presence scheme for that app, and an incomplete read never counts as Not installed. [Let pkg see that an app is installed](#let-pkg-see-that-an-app-is-installed) explains the scheme. A launch record from before pkg saw the app, or a launch report on the server, never counts as the build installed now.
+Reading installed bundles needs nothing from your app, so it covers apps with and without the update SDK, before they are ever opened. It works only on iOS versions where pkg's read-only reader can reach installed apps, and Apple may stop it in any update. When it cannot finish, pkg falls back to the presence scheme for that app, and an incomplete read never counts as Not installed. [Let pkg see that an app is installed](#let-pkg-see-that-an-app-is-installed) explains the scheme. No launch record or launch report on the server counts as the build installed now. A record written after pkg saw the app shows the build that last ran there, but another build of the app answers to the same scheme and writes no record until it runs, so pkg cannot tell when it has been replaced.
 
-When pkg knows the installed version and build, it compares them with the app's current build as numbers, version first and then build, so 1.10 is newer than 1.9:
+When pkg reads the installed version and build from the bundle, it compares them with the app's current build as numbers, version first and then build, so 1.10 is newer than 1.9:
 
 - a newer current build gets a notification, a badge, an entry in Updates and an Update button;
 - the same build offers Reinstall;
 - an older current build gets no badge and offers Install, marked as a downgrade with the warning that an older build may not read data a newer one wrote;
 - Not installed offers Install.
 
-Installed with the build unknown offers Install without saying whether it upgrades or downgrades, and Unknown leaves update availability unknown. A version or build that is not numeric is shown exactly as the app has it, with update availability unknown.
+Installed with the build unknown, or with only a Last ran build, offers Install with no badge, without saying whether it reinstalls, upgrades or downgrades, and Unknown leaves update availability unknown. A version or build that is not numeric is shown exactly as the app has it, with update availability unknown.
 
 The comparison happens on the iPhone and works the same for builds from your server, from Xcode or from anywhere else. pkg sends the server nothing it observes on the iPhone: no presence, no installed version or build and no list of apps. The website keeps showing the launch reports that apps with the update SDK send, which say that a build ran on one of the member's devices at some time, and the installation requests; it never shows what is installed on an iPhone now.
 
