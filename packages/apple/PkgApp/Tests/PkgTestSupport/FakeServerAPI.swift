@@ -24,8 +24,8 @@ public final class FakeServerAPI: ServerAPI {
         /// One app's first page of builds, ahead of ``releasePages``.
         public var appReleases: [String: Page<Artifact>] = [:]
         public var artworks: [String: Data] = [:]
-        /// Awaited before each artwork answer, so a test can act while a load waits for it.
-        public var artworkHold: (@Sendable () async -> Void)?
+        /// Awaited before each answer to its operation, so a test can act while a load waits.
+        public var holds: [Operation: @Sendable () async -> Void] = [:]
         public var grant: InstallationGrant?
         public var origin = Fixtures.origin()
         public var credentialLifetime: TimeInterval = 30 * 86_400
@@ -66,6 +66,10 @@ public final class FakeServerAPI: ServerAPI {
             if let failure = state.failures[operation] { throw failure }
             return try answer(state)
         }
+    }
+
+    private func hold(_ operation: Operation) async {
+        if let hold = state.withLock({ $0.holds[operation] }) { await hold() }
     }
 
     private static func missing(_ what: String) -> ServerAPIError {
@@ -121,7 +125,8 @@ public final class FakeServerAPI: ServerAPI {
     }
 
     public func apps(after cursor: String?) async throws -> Page<CatalogApp> {
-        try record(.apps, cursor ?? "") { state in
+        await hold(.apps)
+        return try record(.apps, cursor ?? "") { state in
             guard let page = state.appPages[cursor ?? ""] else { throw Self.missing("page") }
             return page
         }
@@ -135,7 +140,7 @@ public final class FakeServerAPI: ServerAPI {
     }
 
     public func artwork(of appID: String) async throws -> Data {
-        if let hold = state.withLock({ $0.artworkHold }) { await hold() }
+        await hold(.artwork)
         return try record(.artwork, appID) { state in
             guard let artwork = state.artworks[appID] else { throw Self.missing("artwork") }
             return artwork

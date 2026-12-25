@@ -168,7 +168,7 @@ struct LocalObservationTests {
         api.configure {
             $0.apps[v2.id] = v2
             $0.artworks[v2.id] = Data([0x89])
-            $0.artworkHold = { await hold.wait() }
+            $0.holds[.artwork] = { await hold.wait() }
         }
         let inventory = CountingInventory()
         let observations = LocalObservations(
@@ -207,6 +207,119 @@ struct LocalObservationTests {
 
         #expect(model.app == v3)
         #expect(observations.accessibleApps == [v3])
+        #expect(observations.state(for: v3).presence == .unknown)
+        #expect(model.localState.presence == .unknown)
+    }
+
+    @Test("a detail answer requested before a later catalog page arrives never replaces its app")
+    func detailAnswerOlderThanLaterPage() async {
+        let other = app(team: "OTHERTEAM", bundle: "dev.example.other")
+        let v2 = app(scheme: scheme, allReleasesCapable: true, hasArtwork: true)
+        let v3 = app(artifactID: "artifact-3", hasArtwork: true)
+        let pageHold = Hold()
+        let artworkHold = Hold()
+        let api = FakeServerAPI()
+        api.configure {
+            $0.apps[v2.id] = v2
+            $0.artworks[v2.id] = Data([0x89])
+            $0.appPages["p2"] = Page(items: [v3], nextCursor: nil)
+            $0.holds[.apps] = { await pageHold.wait() }
+            $0.holds[.artwork] = { await artworkHold.wait() }
+        }
+        let inventory = CountingInventory()
+        let observations = LocalObservations(
+            origin: origin,
+            inventory: inventory,
+            schemes: FixedSchemes(canOpen: false),
+            records: NoLaunchRecords(),
+            catalogAPI: api,
+            now: { Fixtures.now }
+        )
+        observations.refreshCatalog([other], nextCursor: "p2", appending: false)
+        await wait { pageHold.entered }
+
+        // Opened from a notification while the page listing it is still loading.
+        let model = AppDetailModel(
+            appID: v2.id,
+            api: api,
+            urlHandoff: FakeURLHandoff(),
+            osVersion: NumericVersion("27.0")!,
+            localObservations: observations,
+            accessibleApps: {
+                (observations.accessibleApps ?? [other], observations.accessibleApps != nil)
+            },
+            now: { Fixtures.now }
+        )
+        model.refresh()
+        await wait { artworkHold.entered }
+
+        // The server publishes scheme-less V3, which is installed, before the page is answered.
+        api.configure { $0.apps[v3.id] = v3 }
+        var reads = inventory.reads
+        pageHold.release()
+        await wait { observations.accessibleApps != nil && inventory.reads > reads }
+        reads = inventory.reads
+        artworkHold.release()
+        await wait { model.currentReleaseKnown && inventory.reads > reads }
+
+        #expect(model.app == v3)
+        #expect(observations.accessibleApps == [other, v3])
+        #expect(observations.state(for: v3).presence == .unknown)
+        #expect(model.localState.presence == .unknown)
+    }
+
+    @Test("a detail answer adopted before a later catalog page arrives yields to the page's entry")
+    func adoptedDetailOlderThanLaterPage() async {
+        let other = app(team: "OTHERTEAM", bundle: "dev.example.other")
+        let v2 = app(scheme: scheme, allReleasesCapable: true)
+        let v3 = app(artifactID: "artifact-3")
+        let pageHold = Hold()
+        let api = FakeServerAPI()
+        api.configure {
+            $0.apps[v2.id] = v2
+            $0.appPages["p2"] = Page(items: [v3], nextCursor: nil)
+            $0.holds[.apps] = { await pageHold.wait() }
+        }
+        let inventory = CountingInventory()
+        let observations = LocalObservations(
+            origin: origin,
+            inventory: inventory,
+            schemes: FixedSchemes(canOpen: false),
+            records: NoLaunchRecords(),
+            catalogAPI: api,
+            now: { Fixtures.now }
+        )
+        observations.refreshCatalog([other], nextCursor: "p2", appending: false)
+        await wait { pageHold.entered }
+        let model = AppDetailModel(
+            appID: v2.id,
+            api: api,
+            urlHandoff: FakeURLHandoff(),
+            osVersion: NumericVersion("27.0")!,
+            localObservations: observations,
+            accessibleApps: {
+                (observations.accessibleApps ?? [other], observations.accessibleApps != nil)
+            },
+            now: { Fixtures.now }
+        )
+        var reads = inventory.reads
+        model.refresh()
+        await wait { model.currentReleaseKnown && inventory.reads > reads }
+
+        // The server publishes scheme-less V3, which is installed, before page 2 is answered.
+        api.configure { $0.apps[v3.id] = v3 }
+        reads = inventory.reads
+        pageHold.release()
+        await wait { observations.accessibleApps != nil && inventory.reads > reads }
+
+        #expect(observations.accessibleApps == [other, v3])
+        #expect(observations.state(for: v3).presence == .unknown)
+        #expect(model.localState.presence == .unknown)
+
+        reads = inventory.reads
+        model.refreshLocalObservation()
+        await wait { inventory.reads > reads }
+
         #expect(observations.state(for: v3).presence == .unknown)
         #expect(model.localState.presence == .unknown)
     }
