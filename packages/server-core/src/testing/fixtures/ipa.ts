@@ -25,6 +25,8 @@ export interface FixtureIpaOptions {
     readonly extensions?: readonly FixtureExtension[];
     /** Serial numbers (hexadecimal) of the profile's developer certificates. Default one. */
     readonly certificateSerials?: readonly string[];
+    /** CFBundleURLTypes: each entry's CFBundleURLSchemes. Default none, and no CFBundleURLTypes key. */
+    readonly urlSchemes?: readonly (readonly string[])[];
 }
 
 /** An app extension; what it leaves out it takes from the app. */
@@ -126,6 +128,14 @@ export function fixtureInfoPlist(options: FixtureIpaOptions): Uint8Array {
         DTPlatformName: "iphoneos",
         MinimumOSVersion: options.minimumOS ?? "17.0",
         UIDeviceFamily: options.deviceFamilies ?? [1],
+        ...(options.urlSchemes === undefined
+            ? {}
+            : {
+                  CFBundleURLTypes: options.urlSchemes.map(schemes => ({
+                      CFBundleURLName: options.bundleId,
+                      CFBundleURLSchemes: [...schemes],
+                  })),
+              }),
     });
 }
 

@@ -1,12 +1,13 @@
 import type { ServerLimits } from "../config/limits";
 import { ServerError } from "../errors";
-import { type PlistDict, stringAt } from "../plist/plist";
+import { isDict, type PlistDict, stringAt } from "../plist/plist";
 import { compatibilityOf } from "./compatibility";
 import { signedEntitlements, simulatorBuild } from "./entitlements";
 import { readExtensions } from "./extensions";
 import { readAppInfo } from "./info-plist";
 import type { InspectedIpa } from "./inspection";
 import { parseOrRefuse, readProfileEntry, refuseExpired } from "./metadata";
+import { registeredPresenceScheme } from "./presence-scheme";
 import { profileCovers, type ProvisioningProfile } from "./profile";
 import { type RangeSource, readCentralDirectory, type ZipEntry } from "./zip";
 import { readEntry } from "./zip-entry";
@@ -39,12 +40,11 @@ export async function inspectIpa(
         entries.find(candidate => candidate.name === `${appDirectory}${name}`);
     const infoEntry = entry("Info.plist");
     if (!infoEntry) throw new ServerError("ipa.metadata-invalid", "The app has no Info.plist.");
-    const info = readAppInfo(
-        parseOrRefuse(
-            await readEntry(source, infoEntry, limits.ipaMetadataMaxBytes),
-            "The app's Info.plist",
-        ),
+    const plist = parseOrRefuse(
+        await readEntry(source, infoEntry, limits.ipaMetadataMaxBytes),
+        "The app's Info.plist",
     );
+    const info = readAppInfo(plist);
     if (info.builtForSimulator) throw simulatorBuild();
     const profileEntry = entry("embedded.mobileprovision");
     if (!profileEntry) {
@@ -61,6 +61,9 @@ export async function inspectIpa(
     refuseExpired(profile, now, "The app's");
     checkIdentity(info.bundleId, profile, entitlements);
     const app = { directory: appDirectory, teamId: profile.teamId };
+    const presenceScheme = isDict(plist)
+        ? await registeredPresenceScheme(plist, info.bundleId)
+        : null;
     return {
         teamId: profile.teamId,
         bundleId: info.bundleId,
@@ -75,6 +78,7 @@ export async function inspectIpa(
         compatibility: compatibilityOf(entitlements, profile.signingMode),
         extensions: await readExtensions(source, entries, app, limits, now),
         signingCertificates: profile.certificates,
+        ...(presenceScheme === null ? {} : { presenceScheme }),
     };
 }
 

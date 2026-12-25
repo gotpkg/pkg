@@ -46,6 +46,10 @@ export interface App {
     readonly groups: GroupReference[] | null;
     readonly caller: CallerAppState;
     readonly updatedAt: Date;
+    /** The current build's presence scheme; null without a current build, or one that lacks it. */
+    readonly presenceScheme: string | null;
+    /** Whether the app has builds, and every one of them, withdrawn and expired too, was inspected and has the scheme. */
+    readonly allReleasesHavePresenceScheme: boolean;
 }
 
 /** The apps the viewer may access, by name; the filter applies before paging. */
@@ -164,6 +168,14 @@ async function presentApps(
                     appReports.some(report => compareRelease(current, report) > 0),
             },
             updatedAt: row.updatedAt,
+            presenceScheme: current?.presenceScheme ?? null,
+            allReleasesHavePresenceScheme:
+                appReleases.length > 0 &&
+                appReleases.every(
+                    release =>
+                        release.presenceSchemeInspectedAt !== null &&
+                        release.presenceScheme !== null,
+                ),
         });
     }
     return presented;

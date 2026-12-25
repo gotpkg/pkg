@@ -181,5 +181,7 @@ function artifactValues(
         storageKey: upload.storageKey,
         publishedAt: ids.now,
         publishedBy: publisherActor(publisher),
+        presenceScheme: inspection.presenceScheme ?? null,
+        presenceSchemeInspectedAt: inspection.presenceScheme === undefined ? null : ids.now,
     };
 }

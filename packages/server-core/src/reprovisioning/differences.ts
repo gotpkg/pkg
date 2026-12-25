@@ -5,8 +5,8 @@ import type { ReprovisionTarget } from "./target";
 
 /**
  * Refuses an IPA that is not the target build signed again: the same team, bundle identifier,
- * version, build, signing mode, extensions and compatibility entitlements, with the app and
- * every extension provisioned for the same devices.
+ * version, build, signing mode, extensions, presence scheme once inspected and compatibility
+ * entitlements, with the app and every extension provisioned for the same devices.
  */
 export function refuseDifferences(target: ReprovisionTarget, inspection: StoredInspection): void {
     const differences = identityDifferences(target, inspection);
@@ -92,6 +92,13 @@ function identityDifferences(
     const before = artifact.extensions?.map(extension => extension.bundleId);
     const after = inspection.extensions?.map(extension => extension.bundleId);
     if (before && after && !sameMembers(before, after)) differences.push("extensions");
+    // Neither a build never inspected nor an inspection stored before schemes were read has one to compare.
+    if (
+        artifact.presenceSchemeInspectedAt !== null &&
+        inspection.presenceScheme !== undefined &&
+        inspection.presenceScheme !== artifact.presenceScheme
+    )
+        differences.push("presenceScheme");
     return differences;
 }
 

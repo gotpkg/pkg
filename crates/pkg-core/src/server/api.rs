@@ -443,6 +443,13 @@ impl<'a> Api<'a> {
 /// An app, identified within the server by its signing team and bundle identifier.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct App {
+    /// Whether every build the server holds for this app, withdrawn and expired ones included and whether or not one is current, was inspected and registers the presence scheme. Only then does an installed copy necessarily answer to the scheme; otherwise a copy of an older build may be installed without it. Servers before presence-scheme inspection omit it; treat that as false.
+    #[serde(
+        rename = "allReleasesHavePresenceScheme",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub(crate) all_releases_have_presence_scheme: Option<bool>,
     /// GET /api/apps/{appId}/artwork, with a version; null without artwork.
     #[serde(rename = "artworkUrl")]
     pub(crate) artwork_url: Option<String>,
@@ -459,6 +466,9 @@ pub(crate) struct App {
     /// The newest version/build ever published for this app, withdrawn ones included.
     #[serde(rename = "newestRelease")]
     pub(crate) newest_release: Option<AppNewestRelease>,
+    /// The current build's presence scheme, the same as current.presenceScheme: null when there is no current build, or when it does not register the scheme or was never inspected. Servers before presence-scheme inspection omit it.
+    #[serde(rename = "presenceScheme", default, skip_serializing_if = "Option::is_none")]
+    pub(crate) presence_scheme: Option<Option<String>>,
     #[serde(rename = "teamId")]
     pub(crate) team_id: String,
     #[serde(rename = "updatedAt")]
@@ -503,7 +513,7 @@ pub(crate) struct AppProvisioningList {
     pub(crate) items: Vec<AppProvisioning>,
 }
 
-/// One signed build: the only artifact for its app's version/build pair. Re-provisioning can replace its IPA in place with one signed for more devices, keeping its version, build, team, bundle identifier, signing mode and entitlements; its sha256, size, profileExpiresAt and provisionedDevices then change, and reprovisionedAt says when.
+/// One signed build: the only artifact for its app's version/build pair. Re-provisioning can replace its IPA in place with one signed for more devices, keeping its version, build, team, bundle identifier, signing mode, entitlements and presence scheme; its sha256, size, profileExpiresAt, provisionedDevices and presenceSchemeInspectedAt then change, and reprovisionedAt says when. Re-provisioning a build that was never inspected for its presence scheme records it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Artifact {
     #[serde(rename = "appId")]
@@ -520,6 +530,16 @@ pub(crate) struct Artifact {
     pub(crate) minimum_os: String,
     /// Release notes; may be empty.
     pub(crate) notes: String,
+    /// The app's presence scheme when this build registers it in CFBundleURLTypes; null when it does not, or when the server never inspected it. presenceSchemeInspectedAt tells which. Servers before presence-scheme inspection omit it.
+    #[serde(rename = "presenceScheme", default, skip_serializing_if = "Option::is_none")]
+    pub(crate) presence_scheme: Option<Option<String>>,
+    /// When the server last read this build's URL schemes from its IPA, at publication or re-provisioning. With a timestamp, presenceScheme says whether the build registers the scheme. Null when the server never read them, as for builds published before it did: whether the build registers the scheme is then unknown. Servers before presence-scheme inspection omit it.
+    #[serde(
+        rename = "presenceSchemeInspectedAt",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub(crate) presence_scheme_inspected_at: Option<Option<String>>,
     #[serde(rename = "profileExpiresAt")]
     pub(crate) profile_expires_at: String,
     /// The device identifiers the embedded provisioning profile covers. Administrators only; null for other members.

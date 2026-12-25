@@ -46,11 +46,12 @@ async function inspectStoredIpa(
         },
     };
     const inspected = await inspectIpa(source, context.config.limits, now);
-    const { signingCertificates, ...rest } = inspected;
+    const { signingCertificates, presenceScheme, ...rest } = inspected;
     // A stored inspection without certificates means none could be read; the artifact gets null.
     const inspection: StoredInspection = {
         ...rest,
         ...(signingCertificates === null ? {} : { signingCertificates }),
+        presenceScheme: presenceScheme ?? null,
         profileExpiresAt: inspected.profileExpiresAt.toISOString(),
         extensions: inspected.extensions.map(extension => ({
             ...extension,
