@@ -158,8 +158,9 @@ public enum LocalAppObservation {
                 openURL: openURL
             )
         }
-        // Presence-only evidence cannot identify a team, so it never overrides a team mismatch.
-        if complete, !unresolved, !matchingBundle.isEmpty, matchingIdentity.isEmpty {
+        // The scheme is publicly computable and identifies no bundle or team, so it never
+        // overrides an exact inventory's absence or team mismatch.
+        if complete && !unresolved {
             return LocalAppState(presence: .notInstalled, build: .unknown, observedAt: observedAt)
         }
         if usableScheme, case .declared(canOpen: true) = scheme {
@@ -176,9 +177,6 @@ public enum LocalAppObservation {
                 openURL: openURL
             )
         }
-        if complete && !unresolved {
-            return LocalAppState(presence: .notInstalled, build: .unknown, observedAt: observedAt)
-        }
         if ambiguousScheme {
             return LocalAppState(presence: .unknown, build: .unknown, observedAt: observedAt)
         }
@@ -193,6 +191,13 @@ public enum LocalAppObservation {
             return LocalAppState(presence: .unknown, build: .unknown, observedAt: observedAt)
         }
         if unresolved {
+            return LocalAppState(presence: .unknown, build: .unknown, observedAt: observedAt)
+        }
+        // Absence outlives a skipped check only while the scheme still covers every release: a
+        // build without it may have been installed since.
+        if previous?.presence == .notInstalled,
+            !usableScheme || !app.allReleasesHavePresenceScheme
+        {
             return LocalAppState(presence: .unknown, build: .unknown, observedAt: observedAt)
         }
         return previous ?? .unknown

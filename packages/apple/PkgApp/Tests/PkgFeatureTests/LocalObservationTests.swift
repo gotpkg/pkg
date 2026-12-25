@@ -114,6 +114,48 @@ struct LocalObservationTests {
         #expect(observations.states[fetched.id]?.presence == .unknown)
     }
 
+    @Test("a detail screen's fetched app stays the observed entry for later activations")
+    func activationObservesFetchedApp() async {
+        let listed = app()
+        let fetched = app(scheme: scheme, allReleasesCapable: true)
+        let api = FakeServerAPI()
+        api.configure { $0.apps[fetched.id] = fetched }
+        let schemes = FixedSchemes(canOpen: true)
+        let observations = LocalObservations(
+            origin: origin,
+            inventory: FixedInventory(.unavailable),
+            schemes: schemes,
+            records: NoLaunchRecords(),
+            catalogAPI: api,
+            now: { Fixtures.now }
+        )
+        observations.refreshCatalog([listed], nextCursor: nil, appending: false)
+        let model = AppDetailModel(
+            appID: fetched.id,
+            app: listed,
+            api: api,
+            urlHandoff: FakeURLHandoff(),
+            osVersion: NumericVersion("27.0")!,
+            localObservations: observations,
+            accessibleApps: {
+                (observations.accessibleApps ?? [], observations.accessibleApps != nil)
+            },
+            now: { Fixtures.now }
+        )
+        model.refresh()
+        await wait { observations.state(for: fetched).presence == .installed }
+        #expect(observations.state(for: fetched).presence == .installed)
+
+        // Deleted while pkg was in the background; activation re-observes the accessible catalog.
+        schemes.canOpen = false
+        let all = observations.accessibleApps
+        observations.refresh(all ?? [], catalogComplete: all != nil)
+        await wait { observations.state(for: fetched).presence != .installed }
+
+        #expect(observations.state(for: fetched).presence == .notInstalled)
+        #expect(observations.state(for: fetched).openURL == nil)
+    }
+
     @Test("complete exact inventory identifies the current build, including a non-SDK app")
     func exactMatch() {
         let state = observe(app(), inventory: .complete([candidate()]))
@@ -133,6 +175,23 @@ struct LocalObservationTests {
     func completeAbsence() {
         let state = observe(app(), inventory: .complete([]))
         #expect(state.presence == .notInstalled)
+    }
+
+    @Test("complete inventory absence outranks a positive scheme another bundle can answer")
+    func completeAbsenceOutranksScheme() {
+        for inventory in [
+            InstalledBundleInventoryResult.complete([]),
+            .complete([candidate(bundle: "dev.example.spoofer")]),
+        ] {
+            let state = observe(
+                app(scheme: scheme),
+                inventory: inventory,
+                schemeResult: .declared(canOpen: true)
+            )
+            #expect(state.presence == .notInstalled)
+            #expect(state.build == .unknown)
+            #expect(state.openURL == nil)
+        }
     }
 
     @Test("an incomplete read or unresolved matching profile never establishes absence")
@@ -218,6 +277,22 @@ struct LocalObservationTests {
                 latest: launch(id: "after")
             ).presence == .unknown
         )
+    }
+
+    @Test("a scheme's absence answer does not survive a newly published scheme-less build")
+    func negativeSchemeAfterSchemeLessBuild() {
+        let absent = observe(
+            app(scheme: scheme, allReleasesCapable: true),
+            schemeResult: .declared(canOpen: false)
+        )
+        #expect(absent.presence == .notInstalled)
+        let republished = observe(
+            app(),
+            previous: absent,
+            observedAt: Fixtures.now.addingTimeInterval(60)
+        )
+        #expect(republished.presence == .unknown)
+        #expect(republished.build == .unknown)
     }
 
     @Test("no declared query scheme or no detection source leaves state unknown")
@@ -399,7 +474,7 @@ private final class FixedInventory: InstalledBundleInventory {
 
 @MainActor
 private final class FixedSchemes: PresenceSchemeChecking {
-    let canOpen: Bool
+    var canOpen: Bool
     init(canOpen: Bool) { self.canOpen = canOpen }
     func check(_ scheme: String) -> PresenceSchemeResult { .declared(canOpen: canOpen) }
     func open(_ url: URL) async -> Bool { canOpen }

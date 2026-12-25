@@ -189,6 +189,7 @@ public final class AppDetailModel {
             self.app = app
             self.artwork = artwork
             status = .loaded
+            localObservations?.adopt(app)
             refreshLocalObservation()
         case .failure(let error):
             status = .failed(LoadFailure(error))

@@ -7,8 +7,13 @@ import PkgDomain
 @Observable
 public final class LocalObservations {
     public private(set) var states: [String: LocalAppState] = [:]
-    public private(set) var accessibleApps: [CatalogApp]?
     public private(set) var catalogLoadFailed = false
+    /// Every accessible app once all catalog pages are known, each as most recently fetched.
+    public var accessibleApps: [CatalogApp]? { catalog.map(merged) }
+
+    private var catalog: [CatalogApp]?
+    /// Apps fetched on their own since the catalog's first page, fresher than its entries.
+    private var fetched: [CatalogApp] = []
 
     @ObservationIgnored private let origin: ServerOrigin
     @ObservationIgnored private let inventory: any InstalledBundleInventory
@@ -50,19 +55,20 @@ public final class LocalObservations {
         nextCursor: String?,
         appending: Bool
     ) {
-        if appending, let all = accessibleApps, all.prefix(apps.count).elementsEqual(apps) {
-            refresh(all, catalogComplete: true)
+        if appending, let all = catalog, all.prefix(apps.count).elementsEqual(apps) {
+            refresh(merged(all), catalogComplete: true)
             return
         }
         catalogTask?.cancel()
         catalogLoadFailed = false
+        if !appending { fetched = [] }
         guard let nextCursor else {
-            accessibleApps = apps
-            refresh(apps, catalogComplete: true)
+            catalog = apps
+            refresh(merged(apps), catalogComplete: true)
             return
         }
-        accessibleApps = nil
-        refresh(apps, catalogComplete: false)
+        catalog = nil
+        refresh(merged(apps), catalogComplete: false)
         catalogTask = Task { [weak self, catalogAPI] in
             var all = apps
             var cursor: String? = nextCursor
@@ -74,17 +80,35 @@ public final class LocalObservations {
                     all.append(contentsOf: page.items)
                     cursor = page.nextCursor
                 }
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, let self else { return }
                 if cursor == nil {
-                    self?.accessibleApps = all
-                    self?.refresh(all, catalogComplete: true)
+                    catalog = all
+                    refresh(merged(all), catalogComplete: true)
                 } else {
-                    self?.catalogLoadFailed = true
+                    catalogLoadFailed = true
                 }
             } catch {
                 if !Task.isCancelled { self?.catalogLoadFailed = true }
             }
         }
+    }
+
+    /// A freshly fetched app replaces its catalog entry, so later observations use its
+    /// detection metadata.
+    public func adopt(_ app: CatalogApp) {
+        guard !stopped else { return }
+        if let index = fetched.firstIndex(where: { $0.id == app.id }) {
+            fetched[index] = app
+        } else {
+            fetched.append(app)
+        }
+    }
+
+    /// `listed` with each fetched app in place of its entry, or after it when the list predates it.
+    private func merged(_ listed: [CatalogApp]) -> [CatalogApp] {
+        let latest = Dictionary(fetched.map { ($0.id, $0) }) { _, last in last }
+        let listedIDs = Set(listed.map(\.id))
+        return listed.map { latest[$0.id] ?? $0 } + fetched.filter { !listedIDs.contains($0.id) }
     }
 
     public func refresh(_ apps: [CatalogApp], catalogComplete: Bool) {
@@ -164,7 +188,8 @@ public final class LocalObservations {
         task = nil
         catalogTask = nil
         states = [:]
-        accessibleApps = nil
+        catalog = nil
+        fetched = []
         catalogLoadFailed = false
         baseline = [:]
         checkedPresence = []
