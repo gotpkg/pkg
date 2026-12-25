@@ -1,3 +1,4 @@
+import PkgDomain
 import PkgFeature
 import UIKit
 import UserNotifications
@@ -6,6 +7,41 @@ import UserNotifications
 @MainActor
 public final class ApplicationURLHandoff: URLHandoff {
     public init() {}
+
+    public func open(_ url: URL) async -> Bool {
+        await UIApplication.shared.open(url)
+    }
+}
+
+/// No exact provider is available until read-only bundle enumeration succeeds on device.
+@MainActor
+public final class UnavailableInstalledBundleInventory: InstalledBundleInventory {
+    public init() {}
+    public func read() async -> InstalledBundleInventoryResult { .unavailable }
+}
+
+/// Only this build's declared schemes can establish a negative query.
+@MainActor
+public final class ApplicationPresenceSchemes: PresenceSchemeChecking {
+    private let declared: Set<String>
+
+    public init(bundle: Bundle = .main) {
+        declared = Set(
+            bundle.object(forInfoDictionaryKey: "LSApplicationQueriesSchemes") as? [String] ?? []
+        )
+    }
+
+    @available(
+        iOS,
+        deprecated: 27,
+        message: "Scheme presence uses canOpenURL until an equivalent read-only API exists."
+    )
+    public func check(_ scheme: String) -> PresenceSchemeResult {
+        guard declared.contains(scheme), let url = URL(string: "\(scheme)://") else {
+            return .undeclared
+        }
+        return .declared(canOpen: UIApplication.shared.canOpenURL(url))
+    }
 
     public func open(_ url: URL) async -> Bool {
         await UIApplication.shared.open(url)

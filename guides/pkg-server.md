@@ -7,7 +7,7 @@ title: Run a pkg server
 
 ## What it does
 
-A pkg server is a private website and service you host at your own domain, such as `https://pkg.example.com`, for the iOS apps you build. People you invite by email sign in to the website, enroll their iPhone there, get the pkg iOS app, and in pkg browse your apps and install them over the air. pkg also tells members about new builds. The website is where members manage their account and devices and where administrators run the server. On your Mac, `pkg server publish` builds, signs and uploads each app, as [Publish iOS Apps](publishing-ios-apps.md) explains. With an App Store Connect API key, the server registers each enrolled iPhone with Apple itself, and `pkg server resign` on your Mac re-signs the current builds to include it, so nobody has to look up or send a UDID.
+A pkg server is a private website and service you host at your own domain, such as `https://pkg.example.com`, for the iOS apps you build. People you invite by email sign in to the website, enroll their iPhone there, get the pkg iOS app, and in pkg browse your apps and install them over the air. pkg also tells members about new builds and, where the iPhone lets it tell, shows whether each app is installed on that iPhone and which build. The website is where members manage their account and devices and where administrators run the server. On your Mac, `pkg server publish` builds, signs and uploads each app, as [Publish iOS Apps](publishing-ios-apps.md) explains. With an App Store Connect API key, the server registers each enrolled iPhone with Apple itself, and `pkg server resign` on your Mac re-signs the current builds to include it, so nobody has to look up or send a UDID.
 
 Two separate permissions decide who can use a build. The server decides who may see and download it: members only, nobody becomes a member without an invitation, and each app names the groups of members that may download it. Apple decides which iPhones may install and run it: only devices listed in the build's provisioning profile. An account on the server never makes an app installable on an iPhone your Apple account has not registered, and the website says which devices your current build of pkg covers rather than promising it installs.
 
@@ -95,10 +95,16 @@ Members install pkg from your website. Each operator signs pkg with their own te
 
 1. In your Apple developer account, register an explicit App ID for your pkg bundle identifier with the Push Notifications capability, and one for the same identifier followed by `.notifications`, pkg's notification service extension, with no capabilities. Register the iPhones you will install on yourself for this first build; members' devices can be enrolled later, as [Enroll members' devices](#enroll-members-devices) describes.
 2. In your checkout, copy `apps/apple/Config/Identity.local.xcconfig.example` to `apps/apple/Config/Identity.local.xcconfig` and set `DEVELOPMENT_TEAM` and `PKG_BUNDLE_ID` to the values of `PKG_SERVER_PKG_TEAM_ID` and `PKG_SERVER_PKG_BUNDLE_ID`. The [pkg app contract](../apps/apple/README.md) describes the other settings.
-3. Sign in from the Mac with `pkg server login https://pkg.example.com`.
+3. Sign in from the Mac with `pkg server login https://pkg.example.com` as an administrator. To build pkg from CI instead, use an automation credential that may publish pkg's app.
 4. In `apps/apple`, run `pkg server publish --team ABCDE12345 --dry-run` with your team ID, then the same command without `--dry-run`. The directory's `pkg-server.toml` generates the Xcode workspace and archives the `Pkg` scheme; [Publish iOS Apps](publishing-ios-apps.md) explains the rest.
 
 Once a build with that team and bundle identifier is current, the website's home page offers it to every signed-in member.
+
+Building pkg also sets up how it finds installed apps. Its `pkg-server.toml` sets `presence-schemes-from-server = true`, so before it generates the workspace, publishing asks the server for the presence schemes of every app whose current build registers one, and the new pkg build declares them, so pkg can ask iOS whether those apps are installed ([What members see in pkg](#what-members-see-in-pkg)). You do nothing for this; the generated project changes on its own. The server's answer holds scheme names only, with no app name, version or build, and the server gives it only to an administrator or to an automation credential allowed to publish pkg. A credential limited to other apps is refused with `PERMISSION_DENIED` before anything is built, and a server too old to list presence schemes stops the publish with `PRECONDITION_FAILED` until you upgrade it.
+
+pkg declares its own scheme first, even when the current build of pkg registers none, then the server's schemes in catalog order, by app name, and keeps the first 25, the most iOS 27 lets one app declare. The dry run and the receipt list the schemes included and any left out over that limit.
+
+A pkg build knows only the schemes the server listed when it was built. Publish pkg again after an app first publishes a build that registers its presence scheme, or after you add a new app that registers one; members get the new pkg build like any other pkg update. Until then pkg cannot use that app's scheme, and the app shows Unknown on iPhones where pkg cannot read installed apps directly. [Add In-App Updates](adding-in-app-updates.md) shows how an app registers its scheme.
 
 ### Invite members
 
@@ -194,11 +200,50 @@ Send new members these steps, or go through them together.
 6. Sign in when pkg asks. The server's sign-in page opens inside pkg: use your passkey, your password and authenticator code, or an emailed link, then allow pkg to access your account. A link you open from Mail returns you to the same sign-in.
 7. Allow notifications if you want to hear about new builds. pkg works without them.
 
-After that, members choose an app in pkg and request installation. pkg hands the request to iOS and shows it as requested, because iOS reports nothing back about the installation. An app that embeds the update SDK reports its running build the next time it opens, and the server then shows that the build ran. Members see those launch reports, and can delete them, in their account settings on the website.
+After that, members choose an app in pkg and install it, as [What members see in pkg](#what-members-see-in-pkg) describes.
 
 A member who lost the invitation enters their address on the sign-in page and gets a sign-in link, valid for 10 minutes, that accepts the invitation the same way. An expired invitation link offers to send a new one while the address is still on the list.
 
 Email access is an authentication method on this server. Anyone who can read a member's email can request a sign-in link and sign in as them, even after the member adds a passkey or password, so members should protect their email account as carefully as their account on the server. Password sign-in always asks for an authenticator code. Resetting a password signs out every session and leaves the authenticator in place; a member who loses their authenticator signs in with a passkey or an emailed link and sets up a new one.
+
+### What members see in pkg
+
+Each app in pkg shows whether it is on the iPhone the member is holding and, when pkg can tell, which build. pkg works this out on that iPhone alone. It looks again each time pkg comes to the foreground, when the member refreshes, and for a short while after an installation request, so an app updated or deleted while pkg was closed is caught the next time pkg opens.
+
+| pkg shows                                    | It means                                                                                                                                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Installed, with a version and build          | pkg read that version and build from the app installed on this iPhone.                                                                                                               |
+| Installed, Last ran with a version and build | The app is installed, and pkg saw that build start on this iPhone after it found the app. A build installed since then may not have run yet, so this is not the build installed now. |
+| Installed, build unknown                     | An app that answers to the app's presence scheme is installed. pkg offers Open.                                                                                                      |
+| Not installed                                | pkg has enough evidence that no copy of the app is on this iPhone.                                                                                                                   |
+| Unknown                                      | pkg has no way to tell on this iPhone. This says nothing about whether the app is there.                                                                                             |
+
+pkg has two sources, and uses the better one it has for each app.
+
+On iPhones where it works, pkg reads the version and build from the installed apps themselves. That covers every app, with or without the update SDK, even one nobody has opened since it was installed, and it notices when an app is deleted. It counts an installed app as yours only when both its bundle identifier and the team in its provisioning profile match; a copy with the same bundle identifier signed by another team counts as another team's copy, never as your build. pkg shows the version and build exactly as the app states them. This source depends on the iOS release, as [Installed-app detection](#installed-app-detection) explains, and when it fails for an app, pkg moves on to the second source for that app.
+
+The second source uses only public iOS features. An app built with the [update SDK](adding-in-app-updates.md) can register a presence scheme: `pkg-` followed by the lowercase hexadecimal SHA-256 of its bundle identifier's exact UTF-8 bytes, without lowercasing the identifier first. When this build of pkg declares that scheme, pkg asks iOS whether an app handles it. A yes shows Installed with the build unknown, because iOS says nothing about which build answered. Open launches the app with nothing attached to the link. Each time the app comes to the foreground, the SDK writes a small record on the iPhone naming the build that is running, as long as the app knows your server, from its own configuration or from pkg's sign-in. It writes the record even when the app is set not to send launch reports to the server; without a known server it writes none, and the build stays unknown. A record written after pkg found the app shows that build as the one that last ran on this iPhone. A record from before then does not count. Even a newer record does not say which build is installed now: another build of the app answers to the same scheme and writes no record until it runs, so pkg cannot see the replacement. That is why pkg labels it Last ran and makes no update claim from it.
+
+A no from iOS shows Not installed only when all three of these hold:
+
+- This build of pkg declares the app's scheme. An app published after this pkg build, or left out over the limit of 25, shows Unknown.
+- Every build the server holds for the app, withdrawn and expired ones included, registers the scheme. Otherwise a copy of an older build without the scheme could still be on the iPhone, so pkg shows Unknown, even after a build with the scheme ran there.
+- Reading installed apps directly did not turn up a copy it could not settle, such as one with a missing or unreadable profile.
+
+A scheme cannot tell teams apart. When the catalog has the same bundle identifier under two teams, both apps show Unknown unless pkg can read the installed apps directly. On an iPhone where direct reading does not work, an app without the update SDK, or without its presence scheme, always shows Unknown.
+
+The button follows from what pkg found:
+
+- pkg read the installed build from the app, and it is older than the current build: the app gets an update badge, appears under Updates, and offers Update.
+- pkg read the installed build, and it is the current build: Reinstall.
+- pkg read the installed build, and it is newer than the current build, for example after you make an older build current or after a newer build was installed from Xcode: no badge, and Install, described as a downgrade with the warning that an older build may not work with newer app data.
+- Not installed, Installed with the build unknown, Installed with only a Last ran build, or Unknown: Install, with no badge and no claim that it reinstalls, upgrades or downgrades anything.
+
+pkg compares versions and builds as numbers on the iPhone, version first, then build, so 1.2 and 1.2.0 are the same version. A build installed from Xcode or anywhere else is compared the same way. A version or build that is not made of numbers is still shown, but pkg then cannot say whether an update is available, and offers Install. When pkg cannot reach the server to refresh the catalog, it keeps showing what it last found on the iPhone, with the time it found it, and makes no update claim until the catalog loads again. New-build notifications work as before.
+
+Requesting installation hands the build to iOS and shows Installation requested, because iOS reports nothing back. The request alone never marks the app installed. pkg keeps checking for a short while afterwards and changes the app's state only when one of its sources sees the new copy.
+
+Installation requests and the server's launch reports stay as history, each with its time, apart from what pkg found on the iPhone. A launch report means the build ran on one of the member's devices at that time; it does not mean that build is still installed, or that it is on this iPhone. Installations, in members' account settings on the website, lists their launch reports and says for each whether an update is available, as it always has, and members can delete reports there. The website never shows what pkg found on an iPhone, because pkg never sends it: no installed version or build, no installed or not-installed result and no list of apps reaches the server. Signing out of pkg, or switching servers, discards what pkg found.
 
 ## Worked example
 
@@ -211,7 +256,7 @@ pkg server publish --team ABCDE12345
 pkg server members add sam@example.com
 ```
 
-Sam accepts the invitation and, on their iPhone, chooses "Enroll this iPhone" and installs the profile. The server has Alex's App Store Connect key, so it registers the iPhone, finds that pkg and Boxie do not cover it, and emails Alex. `pkg server resign --poll 15m`, running on Alex's Mac, re-signs both builds within a quarter of an hour; Sam gets an email that pkg is ready, installs it from the website, connects it, signs in with a passkey and allows notifications. The next time Alex publishes Boxie, Sam's iPhone shows a notification; it opens Boxie's new build in pkg, and requesting installation replaces Sam's copy of Boxie and keeps its data.
+Sam accepts the invitation and, on their iPhone, chooses "Enroll this iPhone" and installs the profile. The server has Alex's App Store Connect key, so it registers the iPhone, finds that pkg and Boxie do not cover it, and emails Alex. `pkg server resign --poll 15m`, running on Alex's Mac, re-signs both builds within a quarter of an hour; Sam gets an email that pkg is ready, installs it from the website, connects it, signs in with a passkey and allows notifications. Boxie embeds the update SDK and registers its presence scheme, and the server holds no Boxie build without it, so the pkg build Alex published declares Boxie's scheme. Sam installs Boxie from pkg. Sam's iPhone runs an iOS release where pkg cannot read installed apps directly, so Boxie shows Installed with the build unknown, and an Open button. Sam taps Open, Boxie starts, and back in pkg it shows Boxie 2.3 (410) as the build that last ran on this iPhone. The next time Alex publishes Boxie, 2.4 (418), Sam's iPhone shows a notification and Boxie gets an update badge; Update replaces Sam's copy and keeps its data. Had Sam deleted Boxie instead, pkg would show Not installed the next time it opened.
 
 ## Limits and edge cases
 
@@ -238,6 +283,19 @@ Sam accepts the invitation and, on their iPhone, chooses "Enroll this iPhone" an
 - The server never touches profiles you or Xcode manage. It creates and replaces only profiles named `pkg-managed …`, which you can delete in your developer account at any time; the next re-sign creates them again.
 
 <!-- device-evidence: Enrollment through the Profile Service profile, its return to Safari, and installing a re-signed pkg with its notification service extension are not yet verified on a physical iOS 27 iPhone. -->
+
+### Installed-app detection
+
+- Reading installed apps directly relies on a sandbox escape in iOS that Apple has not fixed. Whether it works depends on the iOS release on each iPhone, and Apple can close it in any update. Where it fails, pkg falls back to presence schemes or shows Unknown, and never treats the failure as Not installed. Every build of pkg includes this reader.
+- What pkg reads that way is limited: each installed app's `Info.plist` and provisioning profile, nothing else. It reads no documents and no app's data, writes nothing, and keeps no access once it has read.
+- One build of pkg declares at most 25 presence schemes, pkg's own included. Apps past the limit, by name, show Unknown on iPhones where direct reading does not work.
+- An app adopting its presence scheme needs a new build of the app and then a new build of pkg, as [Sign and publish pkg itself](#sign-and-publish-pkg-itself) describes.
+- The server reads whether a build registers its presence scheme when it receives the IPA. Builds published before your server could do that are unknown, which counts the same as a build without the scheme, until something re-reads them. `pkg server resign` re-reads an app's current build when it re-signs it, keeping its version and build; publishing the same IPA again does not. Withdrawn and expired builds are never re-read, so an app that has one of those unread builds never shows Not installed through its scheme, only Installed or Unknown.
+- Anyone can work out an app's presence scheme, and any app can register it. pkg trusts that the app answering is yours, as you already trust the apps you give pkg's keychain group. If a different app registers the scheme, pkg shows your app as Installed, and Open launches that other app.
+- The records the update SDK writes on the iPhone live in pkg's shared keychain group, never leave the iPhone and carry no credential. Any app in that group can read or write them. They can remain after pkg signs out or an app is deleted, and pkg never takes one written before it found the app as proof of the build installed now.
+- A newer pkg connected to an older server still reads installed apps directly where it can and compares builds on the iPhone, but cannot use presence schemes until the server is upgraded.
+
+<!-- device-evidence: Reading installed apps directly, presence-scheme answers, Open and the SDK's on-device launch record are not yet verified on a physical iOS 27 iPhone. -->
 
 ### Storage
 

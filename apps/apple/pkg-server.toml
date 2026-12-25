@@ -6,3 +6,4 @@ configuration = "Release"
 export-method = "development"
 description = "pkg server client"
 prepare = ["tuist", "generate", "--no-open"]
+presence-schemes-from-server = true

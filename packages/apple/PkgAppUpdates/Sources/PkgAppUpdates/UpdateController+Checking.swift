@@ -25,6 +25,7 @@ extension UpdateController {
         let lifecycle = lifecycle
         let clock = service.clock
         pollingTask = Task { [weak self] in
+            await self?.recordLaunch()
             while let delay = await self?.pollOnce(lifecycle: lifecycle) {
                 do {
                     try await clock.sleep(for: delay)

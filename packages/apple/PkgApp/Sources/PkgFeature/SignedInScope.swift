@@ -17,6 +17,9 @@ public final class SignedInScope {
         public let pushTopic: String
         public let osVersion: NumericVersion
         public let imageEncoder: any ProfileImageEncoding
+        public let inventory: (any InstalledBundleInventory)?
+        public let presenceSchemes: (any PresenceSchemeChecking)?
+        public let launchRecords: (any LocalLaunchRecordReading)?
         public let now: @Sendable () -> Date
 
         public init(
@@ -27,6 +30,9 @@ public final class SignedInScope {
             pushTopic: String,
             osVersion: NumericVersion,
             imageEncoder: any ProfileImageEncoding,
+            inventory: (any InstalledBundleInventory)? = nil,
+            presenceSchemes: (any PresenceSchemeChecking)? = nil,
+            launchRecords: (any LocalLaunchRecordReading)? = nil,
             now: @escaping @Sendable () -> Date = { .now }
         ) {
             self.urlHandoff = urlHandoff
@@ -36,12 +42,17 @@ public final class SignedInScope {
             self.pushTopic = pushTopic
             self.osVersion = osVersion
             self.imageEncoder = imageEncoder
+            self.inventory = inventory
+            self.presenceSchemes = presenceSchemes
+            self.launchRecords = launchRecords
             self.now = now
         }
     }
 
     public let connection: ServerConnection
+    public let osVersion: NumericVersion
     public let catalog: CatalogModel
+    public let localObservations: LocalObservations?
     public let artwork: ArtworkStore
     public let profile: ProfileModel
     public let notifications: NotificationsModel
@@ -56,9 +67,27 @@ public final class SignedInScope {
         services: Services
     ) {
         self.connection = connection
+        self.osVersion = services.osVersion
         self.api = api
         self.services = services
-        catalog = CatalogModel(api: api)
+        if let inventory = services.inventory, let schemes = services.presenceSchemes,
+            let records = services.launchRecords
+        {
+            localObservations = LocalObservations(
+                origin: connection.origin,
+                inventory: inventory,
+                schemes: schemes,
+                records: records,
+                catalogAPI: api,
+                now: services.now
+            )
+        } else {
+            localObservations = nil
+        }
+        let observations = localObservations
+        catalog = CatalogModel(api: api) { apps, cursor, appending in
+            observations?.refreshCatalog(apps, nextCursor: cursor, appending: appending)
+        }
         artwork = ArtworkStore(api: api)
         profile = ProfileModel(api: api, encoder: services.imageEncoder)
         notifications = NotificationsModel(
@@ -79,6 +108,11 @@ public final class SignedInScope {
             api: api,
             urlHandoff: services.urlHandoff,
             osVersion: services.osVersion,
+            localObservations: localObservations,
+            accessibleApps: { [catalog, localObservations] in
+                if let all = localObservations?.accessibleApps { return (all, true) }
+                return (catalog.apps, catalog.status == .loaded && !catalog.hasMore)
+            },
             now: services.now
         )
     }

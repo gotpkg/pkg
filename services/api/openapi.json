@@ -1223,6 +1223,54 @@
                 }
             }
         },
+        "/publishing/presence-schemes": {
+            "get": {
+                "operationId": "listPresenceSchemes",
+                "summary": "List the presence schemes a build of pkg should declare.",
+                "description": "For building pkg: read-only and needs no candidate build, so publishing pkg and its dry run call it before preparing the project. Its answer names no app, ID, version or build, and it grants no access to the catalog. An administrator may call it, and so may an automation credential that may publish the server's pkg app (PKG_SERVER_PKG_TEAM_ID and PKG_SERVER_PKG_BUNDLE_ID): one for any app, or one restricted to apps that include it. A credential restricted to other apps, which includes every restricted credential while the server has no pkg app yet, gets publication.app-not-in-scope.\n\nProblem codes: auth.forbidden (403), publication.app-not-in-scope (403).",
+                "tags": [
+                    "publishing"
+                ],
+                "security": [
+                    {
+                        "session": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "bearer": [
+                            "administrator"
+                        ]
+                    },
+                    {
+                        "automation": [
+                            "publishing"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "pkg's own presence scheme and the enabled ones.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PresenceSchemeList"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "default": {
+                        "$ref": "#/components/responses/Problem"
+                    }
+                }
+            }
+        },
         "/uploads": {
             "post": {
                 "operationId": "createUpload",
@@ -1598,7 +1646,7 @@
             "post": {
                 "operationId": "publishUpload",
                 "summary": "Validate a complete upload and publish it as an immutable artifact.",
-                "description": "Idempotent: repeating it after success returns the same artifact with outcome existing, and so does publishing identical bytes and metadata already published by another upload; neither changes the current build nor queues notifications again. The server verifies every part and the whole digest, then reads the IPA's real Info.plist and embedded provisioning profile; it trusts no filename or client-declared metadata. Publication of the artifact, its selection as current and the notification outbox entries, one for each opted-in subscriber who may access the app, happen in one transaction. A new app may be downloaded by All members unless groupIds names its groups; publishing to an app the server has never changes its groups. A refusal leaves the upload staged and publishes nothing.\n\nProblem codes: upload.not-found (404), upload.parts-missing (409), upload.closed (409), upload.expired (410), upload.length-mismatch (422), upload.digest-mismatch (422), ipa.invalid-archive (422), ipa.limits-exceeded (422), ipa.unsafe-path (422), ipa.app-bundle (422), ipa.metadata-invalid (422), ipa.unsigned (422), ipa.simulator (422), ipa.profile-unsupported (422), ipa.profile-mismatch (422), ipa.profile-expired (422), publication.version-build-reused (409), publication.metadata-conflict (409), publication.not-newer (409), publication.compatibility-change (409), publication.compatibility-notes-required (422), publication.current-changed (409), publication.app-not-in-scope (403), publication.text-too-long (422), auth.forbidden (403), group.unknown (422), publication.existing-app-groups (409), app.all-members-required (409), app.all-members-combined (422).",
+                "description": "Idempotent: repeating it after success returns the same artifact with outcome existing, and so does publishing identical bytes and metadata already published by another upload; neither changes the current build nor queues notifications again, nor inspects the existing artifact's presence scheme when it was published before the server did. The server verifies every part and the whole digest, then reads the IPA's real Info.plist and embedded provisioning profile; it trusts no filename or client-declared metadata. A new artifact records whether the app registers its presence scheme (presenceScheme, presenceSchemeInspectedAt). Publication of the artifact, its selection as current and the notification outbox entries, one for each opted-in subscriber who may access the app, happen in one transaction. A new app may be downloaded by All members unless groupIds names its groups; publishing to an app the server has never changes its groups. A refusal leaves the upload staged and publishes nothing.\n\nProblem codes: upload.not-found (404), upload.parts-missing (409), upload.closed (409), upload.expired (410), upload.length-mismatch (422), upload.digest-mismatch (422), ipa.invalid-archive (422), ipa.limits-exceeded (422), ipa.unsafe-path (422), ipa.app-bundle (422), ipa.metadata-invalid (422), ipa.unsigned (422), ipa.simulator (422), ipa.profile-unsupported (422), ipa.profile-mismatch (422), ipa.profile-expired (422), publication.version-build-reused (409), publication.metadata-conflict (409), publication.not-newer (409), publication.compatibility-change (409), publication.compatibility-notes-required (422), publication.current-changed (409), publication.app-not-in-scope (403), publication.text-too-long (422), auth.forbidden (403), group.unknown (422), publication.existing-app-groups (409), app.all-members-required (409), app.all-members-combined (422).",
                 "tags": [
                     "publishing"
                 ],
@@ -3034,7 +3082,7 @@
             "post": {
                 "operationId": "reprovisionArtifact",
                 "summary": "Replace a current build's IPA in place with a re-signed copy.",
-                "description": "The upload must be the same build signed again: the same team, bundle identifier, version, build, signing mode, compatibility entitlements and embedded app extensions, with an unexpired profile, and the profiles of the app and every extension must list the same devices. The artifact keeps its ID, version and build; its IPA, sha256, size, provisioned devices and profile expiry change in one transaction. Download links issued before keep serving the IPA they were issued for until they expire. No new-build notification is queued; members whose device pkg's current build now covers for the first time are emailed once. Idempotent: repeating it returns outcome existing.\n\nProblem codes: upload.not-found (404), upload.parts-missing (409), upload.closed (409), upload.expired (410), upload.length-mismatch (422), upload.digest-mismatch (422), ipa.* (422), artifact.not-found (404), artifact.not-current (409), publication.app-not-in-scope (403), reprovision.mismatch (422), reprovision.compatibility-change (422), reprovision.devices-inconsistent (422).",
+                "description": "The upload must be the same build signed again: the same team, bundle identifier, version, build, signing mode, compatibility entitlements and embedded app extensions, with an unexpired profile, and the profiles of the app and every extension must list the same devices. Once the artifact was inspected for its presence scheme, the upload must register the scheme exactly when the artifact does. The artifact keeps its ID, version and build; its IPA, sha256, size, provisioned devices, profile expiry and presence-scheme inspection change in one transaction, so re-provisioning records the presence scheme of an artifact published before the server inspected it. Download links issued before keep serving the IPA they were issued for until they expire. No new-build notification is queued; members whose device pkg's current build now covers for the first time are emailed once. Idempotent: repeating it returns outcome existing.\n\nProblem codes: upload.not-found (404), upload.parts-missing (409), upload.closed (409), upload.expired (410), upload.length-mismatch (422), upload.digest-mismatch (422), ipa.* (422), artifact.not-found (404), artifact.not-current (409), publication.app-not-in-scope (403), reprovision.mismatch (422), reprovision.compatibility-change (422), reprovision.devices-inconsistent (422).",
                 "tags": [
                     "provisioning"
                 ],
@@ -5782,7 +5830,7 @@
             },
             "Artifact": {
                 "type": "object",
-                "description": "One signed build: the only artifact for its app's version/build pair. Re-provisioning can replace its IPA in place with one signed for more devices, keeping its version, build, team, bundle identifier, signing mode and entitlements; its sha256, size, profileExpiresAt and provisionedDevices then change, and reprovisionedAt says when.",
+                "description": "One signed build: the only artifact for its app's version/build pair. Re-provisioning can replace its IPA in place with one signed for more devices, keeping its version, build, team, bundle identifier, signing mode, entitlements and presence scheme; its sha256, size, profileExpiresAt, provisionedDevices and presenceSchemeInspectedAt then change, and reprovisionedAt says when. Re-provisioning a build that was never inspected for its presence scheme records it.",
                 "required": [
                     "id",
                     "appId",
@@ -5904,6 +5952,28 @@
                             }
                         ],
                         "description": "When the IPA was last replaced in place by re-provisioning; null when it never was. Servers before re-provisioning omit it."
+                    },
+                    "presenceScheme": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/PresenceScheme"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The app's presence scheme when this build registers it in CFBundleURLTypes; null when it does not, or when the server never inspected it. presenceSchemeInspectedAt tells which. Servers before presence-scheme inspection omit it."
+                    },
+                    "presenceSchemeInspectedAt": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Timestamp"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "When the server last read this build's URL schemes from its IPA, at publication or re-provisioning. With a timestamp, presenceScheme says whether the build registers the scheme. Null when the server never read them, as for builds published before it did: whether the build registers the scheme is then unknown. Servers before presence-scheme inspection omit it."
                     }
                 }
             },
@@ -6095,6 +6165,21 @@
                     },
                     "updatedAt": {
                         "$ref": "#/components/schemas/Timestamp"
+                    },
+                    "presenceScheme": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/PresenceScheme"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The current build's presence scheme, the same as current.presenceScheme: null when there is no current build, or when it does not register the scheme or was never inspected. Servers before presence-scheme inspection omit it."
+                    },
+                    "allReleasesHavePresenceScheme": {
+                        "type": "boolean",
+                        "description": "Whether every build the server holds for this app, withdrawn and expired ones included and whether or not one is current, was inspected and registers the presence scheme. Only then does an installed copy necessarily answer to the scheme; otherwise a copy of an older build may be installed without it. Servers before presence-scheme inspection omit it; treat that as false."
                     }
                 }
             },
@@ -6524,6 +6609,33 @@
                             "$ref": "#/components/schemas/PreflightProblem"
                         },
                         "description": "Every reason publication would be refused as things stand; empty when it would proceed. publication.compatibility-change is refused only without allowCompatibilityChanges."
+                    }
+                }
+            },
+            "PresenceScheme": {
+                "type": "string",
+                "pattern": "^pkg-[0-9a-f]{64}$",
+                "description": "An app's presence URL scheme: pkg- followed by the lowercase hexadecimal SHA-256 of the exact UTF-8 bytes of its bundle identifier, which is neither normalized nor lowercased first. An app opts in by registering it in CFBundleURLTypes. pkg declares it, without ://, in LSApplicationQueriesSchemes to ask iOS whether an app that handles it is installed. Any app can register any scheme, so an answer is not evidence of an app's identity."
+            },
+            "PresenceSchemeList": {
+                "type": "object",
+                "description": "The presence schemes for a build of pkg to declare. It names no app, ID, version or build.",
+                "required": [
+                    "pkgScheme",
+                    "schemes"
+                ],
+                "properties": {
+                    "pkgScheme": {
+                        "$ref": "#/components/schemas/PresenceScheme",
+                        "description": "The presence scheme of the server's pkg app, computed from PKG_SERVER_PKG_BUNDLE_ID, whether or not a published build of pkg registers it."
+                    },
+                    "schemes": {
+                        "type": "array",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/PresenceScheme"
+                        },
+                        "description": "Each app's presence scheme (App.presenceScheme) where its current build registers it, for every app on the server whatever the caller's access or credential restriction, in catalog order (by name, then ID). A scheme is listed once, at its first place, even when apps of several teams share the bundle identifier. It includes pkgScheme only when pkg's current build registers it."
                     }
                 }
             },

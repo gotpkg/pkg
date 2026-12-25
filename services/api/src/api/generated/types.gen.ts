@@ -362,7 +362,7 @@ export type CompatibilityChange = {
 export type ArtifactState = string;
 
 /**
- * One signed build: the only artifact for its app's version/build pair. Re-provisioning can replace its IPA in place with one signed for more devices, keeping its version, build, team, bundle identifier, signing mode and entitlements; its sha256, size, profileExpiresAt and provisionedDevices then change, and reprovisionedAt says when.
+ * One signed build: the only artifact for its app's version/build pair. Re-provisioning can replace its IPA in place with one signed for more devices, keeping its version, build, team, bundle identifier, signing mode, entitlements and presence scheme; its sha256, size, profileExpiresAt, provisionedDevices and presenceSchemeInspectedAt then change, and reprovisionedAt says when. Re-provisioning a build that was never inspected for its presence scheme records it.
  */
 export type Artifact = {
     id: Id;
@@ -408,6 +408,14 @@ export type Artifact = {
      * When the IPA was last replaced in place by re-provisioning; null when it never was. Servers before re-provisioning omit it.
      */
     reprovisionedAt?: Timestamp | null;
+    /**
+     * The app's presence scheme when this build registers it in CFBundleURLTypes; null when it does not, or when the server never inspected it. presenceSchemeInspectedAt tells which. Servers before presence-scheme inspection omit it.
+     */
+    presenceScheme?: PresenceScheme | null;
+    /**
+     * When the server last read this build's URL schemes from its IPA, at publication or re-provisioning. With a timestamp, presenceScheme says whether the build registers the scheme. Null when the server never read them, as for builds published before it did: whether the build registers the scheme is then unknown. Servers before presence-scheme inspection omit it.
+     */
+    presenceSchemeInspectedAt?: Timestamp | null;
 };
 
 export type ArtifactPage = {
@@ -473,6 +481,14 @@ export type App = {
     groups: Array<GroupReference> | null;
     caller: CallerAppState;
     updatedAt: Timestamp;
+    /**
+     * The current build's presence scheme, the same as current.presenceScheme: null when there is no current build, or when it does not register the scheme or was never inspected. Servers before presence-scheme inspection omit it.
+     */
+    presenceScheme?: PresenceScheme | null;
+    /**
+     * Whether every build the server holds for this app, withdrawn and expired ones included and whether or not one is current, was inspected and registers the presence scheme. Only then does an installed copy necessarily answer to the scheme; otherwise a copy of an older build may be installed without it. Servers before presence-scheme inspection omit it; treat that as false.
+     */
+    allReleasesHavePresenceScheme?: boolean;
 };
 
 export type AppPage = {
@@ -643,6 +659,25 @@ export type PreflightVerdict = {
      * Every reason publication would be refused as things stand; empty when it would proceed. publication.compatibility-change is refused only without allowCompatibilityChanges.
      */
     problems: Array<PreflightProblem>;
+};
+
+/**
+ * An app's presence URL scheme: pkg- followed by the lowercase hexadecimal SHA-256 of the exact UTF-8 bytes of its bundle identifier, which is neither normalized nor lowercased first. An app opts in by registering it in CFBundleURLTypes. pkg declares it, without ://, in LSApplicationQueriesSchemes to ask iOS whether an app that handles it is installed. Any app can register any scheme, so an answer is not evidence of an app's identity.
+ */
+export type PresenceScheme = string;
+
+/**
+ * The presence schemes for a build of pkg to declare. It names no app, ID, version or build.
+ */
+export type PresenceSchemeList = {
+    /**
+     * The presence scheme of the server's pkg app, computed from PKG_SERVER_PKG_BUNDLE_ID, whether or not a published build of pkg registers it.
+     */
+    pkgScheme: PresenceScheme;
+    /**
+     * Each app's presence scheme (App.presenceScheme) where its current build registers it, for every app on the server whatever the caller's access or credential restriction, in catalog order (by name, then ID). A scheme is listed once, at its first place, even when apps of several teams share the bundle identifier. It includes pkgScheme only when pkg's current build registers it.
+     */
+    schemes: Array<PresenceScheme>;
 };
 
 export type UploadCreate = {
@@ -2395,6 +2430,39 @@ export type PreflightPublicationResponses = {
 };
 
 export type PreflightPublicationResponse = PreflightPublicationResponses[keyof PreflightPublicationResponses];
+
+export type ListPresenceSchemesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/publishing/presence-schemes';
+};
+
+export type ListPresenceSchemesErrors = {
+    /**
+     * The request carries no valid credential for this operation (auth.unauthenticated; for the update protocol update.credential-missing, update.credential-expired or update.credential-revoked; for automation automation.credential-invalid).
+     */
+    401: Problem;
+    /**
+     * The caller is authenticated but may not do this (auth.forbidden, auth.cross-origin, member.inactive, or a code the operation lists).
+     */
+    403: Problem;
+    /**
+     * Any other failure.
+     */
+    default: Problem;
+};
+
+export type ListPresenceSchemesError = ListPresenceSchemesErrors[keyof ListPresenceSchemesErrors];
+
+export type ListPresenceSchemesResponses = {
+    /**
+     * pkg's own presence scheme and the enabled ones.
+     */
+    200: PresenceSchemeList;
+};
+
+export type ListPresenceSchemesResponse = ListPresenceSchemesResponses[keyof ListPresenceSchemesResponses];
 
 export type CreateUploadData = {
     body: UploadCreate;

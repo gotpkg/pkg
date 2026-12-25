@@ -25,6 +25,8 @@ final class CatalogViewController: UIViewController, UICollectionViewDelegate {
     private var model: CatalogModel { scope.catalog }
     private var apps: [CatalogApp] = []
     private var appsByID: [String: CatalogApp] = [:]
+    private var observedStates: [String: LocalAppState] = [:]
+    private var lastStatus: LoadStatus = .idle
     private lazy var collectionView = UICollectionView(
         frame: .zero,
         collectionViewLayout: makeLayout()
@@ -56,7 +58,13 @@ final class CatalogViewController: UIViewController, UICollectionViewDelegate {
         let model = model
         collectionView.refreshControl = UIRefreshControl(
             frame: .zero,
-            primaryAction: UIAction { _ in model.refresh() }
+            primaryAction: UIAction { [weak self] _ in
+                model.refresh()
+                self?.scope.localObservations?.refresh(
+                    model.apps,
+                    catalogComplete: false
+                )
+            }
         )
         dataSource = makeDataSource()
     }
@@ -74,12 +82,22 @@ final class CatalogViewController: UIViewController, UICollectionViewDelegate {
     override func updateProperties() {
         super.updateProperties()
         if model.status != .loading { collectionView.refreshControl?.endRefreshing() }
-        guard apps != model.apps else { return }
-        let changed = Set(model.apps.filter { appsByID[$0.id] != $0 }.map(\.id))
+        let states = scope.localObservations?.states ?? [:]
+        guard apps != model.apps || states != observedStates || model.status != lastStatus else {
+            return
+        }
+        let changed = Set(
+            model.apps.filter {
+                appsByID[$0.id] != $0 || observedStates[$0.id] != states[$0.id]
+                    || model.status != lastStatus
+            }.map(\.id)
+        )
+        observedStates = states
+        lastStatus = model.status
         apps = model.apps
         appsByID = Dictionary(apps.map { ($0.id, $0) }) { first, _ in first }
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
-        let featured = Self.featured(in: apps)
+        let featured = Self.featured(in: apps, states: states)
         if !featured.isEmpty {
             snapshot.appendSections([.featured])
             snapshot.appendItems(featured.map { .featured($0.id) })
@@ -107,12 +125,15 @@ final class CatalogViewController: UIViewController, UICollectionViewDelegate {
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
-    /// The apps whose current builds the server published last, newest first, leaving out any
-    /// the member already runs.
-    private static func featured(in apps: [CatalogApp]) -> [CatalogApp] {
+    /// The latest published builds that are not already known to be on this iPhone.
+    private static func featured(
+        in apps: [CatalogApp],
+        states: [String: LocalAppState]
+    ) -> [CatalogApp] {
         Array(
-            apps.filter {
-                $0.current != nil && ($0.caller.updateAvailable || $0.caller.lastReport == nil)
+            apps.filter { app in
+                guard let current = app.current else { return false }
+                return states[app.id]?.updateAvailability(for: current) != .reinstall
             }
             .sorted {
                 ($0.current?.publishedAt ?? .distantPast)
@@ -156,13 +177,31 @@ final class CatalogViewController: UIViewController, UICollectionViewDelegate {
         installers.install(app, from: self)
     }
 
+    private func openApp(_ id: String) {
+        guard let app = appsByID[id] else { return }
+        let installer = installers.model(for: app)
+        Task { [weak self] in
+            guard !(await installer.openApp()), let self else { return }
+            let alert = Controls.alert(
+                title: "Couldn't Open \(app.name)",
+                message: "This iPhone couldn't open the app. Refresh its status and try again."
+            ) {}
+            self.topmostPresented.present(alert, animated: true)
+        }
+    }
+
     private func makeDataSource() -> UICollectionViewDiffableDataSource<Section, Item> {
         let featured = UICollectionView.CellRegistration<UICollectionViewCell, String> {
             [weak self] cell, _, id in
             guard let self, let app = appsByID[id] else { return }
             let installer = installers.model(for: app)
             cell.contentConfiguration = UIHostingConfiguration {
-                FeaturedRow(app: app, artworks: self.scope.artwork, installer: installer) {
+                FeaturedRow(
+                    app: app,
+                    artworks: self.scope.artwork,
+                    installer: installer,
+                    releaseKnown: self.model.status == .loaded
+                ) {
                     [weak self] in self?.install(id)
                 }
             }
@@ -180,7 +219,9 @@ final class CatalogViewController: UIViewController, UICollectionViewDelegate {
                     app: app,
                     artworks: self.scope.artwork,
                     installer: installer,
-                    showsSeparator: indexPath.item / columns < lastRow
+                    releaseKnown: self.model.status == .loaded,
+                    showsSeparator: indexPath.item / columns < lastRow,
+                    open: { [weak self] in self?.openApp(id) }
                 ) { [weak self] in self?.install(id) }
             }
             .margins(.all, 0)
@@ -342,18 +383,29 @@ struct CatalogAppRow: View {
     let app: CatalogApp
     let artworks: ArtworkStore
     let installer: AppDetailModel
+    let releaseKnown: Bool
     let showsSeparator: Bool
+    let open: () -> Void
     let install: () -> Void
 
     var body: some View {
-        let installability = app.current.map(installer.installability(of:))
+        let installability = releaseKnown ? app.current.map(installer.installability(of:)) : nil
+        let state = installer.localState
         AppRow(
             app: app,
             artwork: artworks.artwork[app.id],
-            action: AppAction(app: app, installability: installability, handoff: installer.handoff),
+            action: AppAction(
+                app: app,
+                localState: state,
+                installability: installability,
+                handoff: installer.handoff
+            ),
             installability: installability,
+            localState: state,
+            currentReleaseKnown: releaseKnown,
             showsSeparator: showsSeparator,
-            perform: install
+            perform: install,
+            open: open
         )
         .onAppear { artworks.load(app) }
     }
@@ -364,14 +416,20 @@ struct FeaturedRow: View {
     let app: CatalogApp
     let artworks: ArtworkStore
     let installer: AppDetailModel
+    let releaseKnown: Bool
     let install: () -> Void
 
     var body: some View {
-        let installability = app.current.map(installer.installability(of:))
+        let installability = releaseKnown ? app.current.map(installer.installability(of:)) : nil
         FeaturedBuildCard(
             app: app,
             artwork: artworks.artwork[app.id],
-            action: AppAction(app: app, installability: installability, handoff: installer.handoff),
+            action: AppAction(
+                app: app,
+                localState: installer.localState,
+                installability: installability,
+                handoff: installer.handoff
+            ),
             perform: install
         )
         .onAppear { artworks.load(app) }

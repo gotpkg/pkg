@@ -4694,7 +4694,7 @@ Result schema:
 
 Build an app with Xcode, or take an IPA, and publish it to the server.
 
-Without --ipa, reads `pkg-server.toml` in the current directory (workspace or project, scheme, configuration, team, export method, iCloud environment, catalog description, preparation command), which the options override, runs the preparation command, archives the scheme with `xcodebuild` at an automatic build number (the current Unix time, or one more than the newest published build when that is larger) or --build-number, stops if the archived Info.plist did not take it, and exports a development or ad hoc IPA. With --ipa, publishes that IPA as it is, on any operating system. Either way pkg checks the IPA's structure, profile, and entitlements, runs `codesign` and `security` where they exist, and asks the server whether it would accept the release before uploading: a version and build already published with other bytes is CONFLICT; a release that is not newer, a change of iCloud, push, app group, keychain, or associated-domain entitlements without --allow-compatibility-changes, or an iCloud app without an iCloud environment is PRECONDITION_FAILED. It uploads in parts, resumes an interrupted upload of the same IPA, sends the app icon as artwork, halved until it fits the server's limit, and publishes the build as current only if the current build is still the one it saw or --expect-current names; otherwise CONFLICT, and nothing is published. A new app gets All members unless --group, repeatable, names the groups that may download it instead; --group "All members" stands alone, and naming it together with a custom group is INVALID_ARGUMENT. Before anything is built or uploaded, --group is PRECONDITION_FAILED for an app the server already has, whose groups only `pkg server apps access` changes, and PERMISSION_DENIED with an automation credential. The receipt names the app, release, digest, artwork, outcome, current build, the groups a new app was given, and notification state, never a download link. Only --allow-provisioning-updates lets Xcode change provisioning profiles; pkg never registers devices or edits project files. --dry-run reads the configuration, the build settings or the IPA, the groups, and the server's preflight, reports the build number and artwork it would use and what it cannot know before building, and builds, uploads, and publishes nothing.
+Without --ipa, reads `pkg-server.toml` in the current directory (workspace or project, scheme, configuration, team, export method, iCloud environment, catalog description, preparation command), which the options override, runs the preparation command, archives the scheme with `xcodebuild` at an automatic build number (the current Unix time, or one more than the newest published build when that is larger) or --build-number, stops if the archived Info.plist did not take it, and exports a development or ad hoc IPA. With --ipa, publishes that IPA as it is, on any operating system. Either way pkg checks the IPA's structure, profile, and entitlements, runs `codesign` and `security` where they exist, and asks the server whether it would accept the release before uploading: a version and build already published with other bytes is CONFLICT; a release that is not newer, a change of iCloud, push, app group, keychain, or associated-domain entitlements without --allow-compatibility-changes, or an iCloud app without an iCloud environment is PRECONDITION_FAILED. It uploads in parts, resumes an interrupted upload of the same IPA, sends the app icon as artwork, halved until it fits the server's limit, and publishes the build as current only if the current build is still the one it saw or --expect-current names; otherwise CONFLICT, and nothing is published. A new app gets All members unless --group, repeatable, names the groups that may download it instead; --group "All members" stands alone, and naming it together with a custom group is INVALID_ARGUMENT. Before anything is built or uploaded, --group is PRECONDITION_FAILED for an app the server already has, whose groups only `pkg server apps access` changes, and PERMISSION_DENIED with an automation credential. When `pkg-server.toml` sets `presence-schemes-from-server = true`, for building pkg itself, pkg reads the server's presence schemes before the preparation command and passes it, as PKG_PRESENCE_SCHEMES, pkg's own scheme first, then the server's without repeats, at most 25; xcodebuild never receives them. The receipt names the app, release, digest, artwork, outcome, current build, the groups a new app was given, the presence schemes included and left out over the limit, and notification state, never a download link. Only --allow-provisioning-updates lets Xcode change provisioning profiles; pkg never registers devices or edits project files. --dry-run reads the configuration, the build settings or the IPA, the groups, the presence schemes, and the server's preflight, reports the build number, artwork, and presence schemes it would use and what it cannot know before building, and prepares, builds, uploads, and publishes nothing.
 
 - **Effect:** modifies the server's catalog: a new build, made current, and notifications
 - **Requires:** `server`, `xcode`
@@ -4844,6 +4844,17 @@ Result schema:
         "$ref": "#/$defs/GroupReference"
       },
       "description": "The groups the new app was given (in a dry run: would be), when the request named any;\nnull otherwise, when a new app gets All members and an existing one keeps its groups."
+    },
+    "presenceSchemes": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PresenceSchemes"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The server's presence schemes pkg chose for `prepare` (in a dry run: would choose), when\n`pkg-server.toml` sets `presence-schemes-from-server = true`; null otherwise and for an IPA."
     },
     "unknown": {
       "type": "array",
@@ -5145,6 +5156,30 @@ Result schema:
         "builtIn"
       ],
       "description": "A group, named."
+    },
+    "PresenceSchemes": {
+      "type": "object",
+      "properties": {
+        "included": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The schemes handed to `prepare` as `PKG_PRESENCE_SCHEMES`: the server's pkg app's own\nfirst, then the server's in the order given, without repeats, at most 25."
+        },
+        "omitted": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The schemes left out over the limit of 25, in the server's order."
+        }
+      },
+      "required": [
+        "included",
+        "omitted"
+      ],
+      "description": "The presence schemes a build of pkg declares as `LSApplicationQueriesSchemes`."
     }
   }
 }

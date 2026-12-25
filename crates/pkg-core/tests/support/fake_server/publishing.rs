@@ -55,6 +55,48 @@ impl State {
         Response::json(200, &verdict)
     }
 
+    /// The presence schemes a build of pkg declares: pkg's own, computed from the server's pkg
+    /// app, and those of the apps whose current build registers one, in catalog order, each once.
+    /// Only an administrator or a credential that may publish the pkg app may read them.
+    pub(super) fn presence_schemes(&mut self, request: &Request) -> Response {
+        if self.faults.presence_schemes_unsupported {
+            return Response::problem(404, "resource.not-found", "The API has no such operation.");
+        }
+        let caller = match self.publisher(request) {
+            Ok(caller) => caller,
+            Err(refusal) => return refusal,
+        };
+        let Some((pkg_team, pkg_bundle)) = self.pkg_app.clone() else {
+            return Response::problem(500, "fixture.no-pkg-app", "the test set no State::pkg_app");
+        };
+        let pkg_app = self
+            .apps
+            .iter()
+            .find(|app| app.team_id == pkg_team && app.bundle_id == pkg_bundle)
+            .map(|app| app.id.as_str());
+        if !in_scope(&caller, pkg_app) {
+            return Response::problem(
+                403,
+                "publication.app-not-in-scope",
+                "this credential cannot",
+            );
+        }
+        if let Some(answer) = &self.faults.presence_schemes_answer {
+            return Response::json(200, answer);
+        }
+        let mut schemes: Vec<&str> = Vec::new();
+        for app in &self.apps {
+            let current = app.artifacts.iter().find(|a| Some(&a.id) == app.current.as_ref());
+            if let Some(scheme) = current.and_then(|artifact| artifact.presence_scheme.as_deref())
+                && !schemes.contains(&scheme)
+            {
+                schemes.push(scheme);
+            }
+        }
+        let pkg_scheme = super::presence_scheme(&pkg_bundle);
+        Response::json(200, &json!({ "pkgScheme": pkg_scheme, "schemes": schemes }))
+    }
+
     fn verdict(&self, caller: &Caller, release: &Value) -> Value {
         let numbers = numbers(release);
         let app = self.find_app(release);
@@ -345,6 +387,7 @@ impl State {
             provisioned: vec![DEVICE.into()],
             extensions: Vec::new(),
             ipa: Some(bytes),
+            presence_scheme: None,
         };
         let recipients = self.subscribers;
         if recipients > 0 {

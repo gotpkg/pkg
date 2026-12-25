@@ -41,6 +41,8 @@ mod server_publish;
 #[cfg(unix)]
 mod server_publish_ipa;
 #[cfg(unix)]
+mod server_publish_presence;
+#[cfg(unix)]
 mod server_resign;
 #[cfg(target_os = "macos")]
 mod server_resign_watch;

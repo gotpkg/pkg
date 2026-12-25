@@ -31,6 +31,10 @@ export interface Artifact {
     readonly provisionedDevices: string[] | null;
     /** When re-provisioning last replaced the IPA; null when it never did. */
     readonly reprovisionedAt: Date | null;
+    /** The app's presence scheme when the build registers it; null when not, or never inspected. */
+    readonly presenceScheme: string | null;
+    /** When the server last read the build's URL schemes; null when it never did. */
+    readonly presenceSchemeInspectedAt: Date | null;
 }
 
 export function artifactState(
@@ -69,5 +73,7 @@ export function presentArtifact(
         compatibilityChanges: row.compatibilityChanges,
         provisionedDevices: context.viewer.role === "administrator" ? row.provisionedDevices : null,
         reprovisionedAt: row.reprovisionedAt,
+        presenceScheme: row.presenceScheme,
+        presenceSchemeInspectedAt: row.presenceSchemeInspectedAt,
     };
 }
