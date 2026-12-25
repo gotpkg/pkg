@@ -65,11 +65,14 @@ public final class AppDetailModel {
 
     public func refreshLocalObservation() {
         guard let app else { return }
+        let (apps, complete) = observedApps(with: app)
+        localObservations?.refresh(apps, catalogComplete: complete)
+    }
+
+    /// The accessible catalog with this screen's fetched app in place of its possibly stale entry.
+    private func observedApps(with app: CatalogApp) -> ([CatalogApp], Bool) {
         let (others, complete) = accessibleApps()
-        localObservations?.refresh(
-            others.contains(where: { $0.id == app.id }) ? others : others + [app],
-            catalogComplete: complete
-        )
+        return (others.filter { $0.id != app.id } + [app], complete)
     }
 
     public func refresh() {
@@ -149,8 +152,7 @@ public final class AppDetailModel {
     private func observeAfterHandoff() {
         guard let localObservations, let app else { return }
         let prior = localObservations.state(for: app)
-        let (others, complete) = accessibleApps()
-        let apps = others.contains(where: { $0.id == app.id }) ? others : others + [app]
+        let (apps, complete) = observedApps(with: app)
         handoffObservationTask = Task { [weak self] in
             for _ in 0..<6 {
                 guard !Task.isCancelled, let self,
@@ -187,11 +189,7 @@ public final class AppDetailModel {
             self.app = app
             self.artwork = artwork
             status = .loaded
-            let (others, complete) = accessibleApps()
-            localObservations?.refresh(
-                others.contains(where: { $0.id == app.id }) ? others : others + [app],
-                catalogComplete: complete
-            )
+            refreshLocalObservation()
         case .failure(let error):
             status = .failed(LoadFailure(error))
         }

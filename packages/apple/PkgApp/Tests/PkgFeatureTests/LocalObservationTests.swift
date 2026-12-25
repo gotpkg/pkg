@@ -83,6 +83,37 @@ struct LocalObservationTests {
         )
     }
 
+    @Test("a freshly fetched app replaces its stale catalog entry for observation")
+    func detailObservesFetchedApp() async {
+        let listed = app(scheme: scheme, allReleasesCapable: true)
+        let fetched = app()
+        let api = FakeServerAPI()
+        api.configure { $0.apps[fetched.id] = fetched }
+        let observations = LocalObservations(
+            origin: origin,
+            inventory: FixedInventory(.unavailable),
+            schemes: FixedSchemes(canOpen: false),
+            records: NoLaunchRecords(),
+            catalogAPI: api,
+            now: { Fixtures.now }
+        )
+        let model = AppDetailModel(
+            appID: fetched.id,
+            app: listed,
+            api: api,
+            urlHandoff: FakeURLHandoff(),
+            osVersion: NumericVersion("27.0")!,
+            localObservations: observations,
+            accessibleApps: { ([listed], true) },
+            now: { Fixtures.now }
+        )
+        model.refresh()
+        await wait { model.currentReleaseKnown && observations.states[fetched.id] != nil }
+
+        #expect(model.app == fetched)
+        #expect(observations.states[fetched.id]?.presence == .unknown)
+    }
+
     @Test("complete exact inventory identifies the current build, including a non-SDK app")
     func exactMatch() {
         let state = observe(app(), inventory: .complete([candidate()]))
@@ -159,6 +190,18 @@ struct LocalObservationTests {
         #expect(state.build == .unknown)
         #expect(state.openURL == URL(string: "\(scheme)://"))
         #expect(state.updateAvailability(for: Fixtures.artifact()) == .unknown)
+    }
+
+    @Test("a positive scheme cannot override a complete inventory's different-team copy")
+    func positiveSchemeDifferentTeam() {
+        let state = observe(
+            app(scheme: scheme),
+            inventory: .complete([candidate(team: "OTHERTEAM")]),
+            schemeResult: .declared(canOpen: true)
+        )
+        #expect(state.presence == .notInstalled)
+        #expect(state.build == .unknown)
+        #expect(state.openURL == nil)
     }
 
     @Test("a negative scheme proves absence only when all retained releases support it")
@@ -286,4 +329,24 @@ struct LocalObservationTests {
         #expect(invalid.build == .exact(version: "beta", build: "8"))
         #expect(invalid.updateAvailability(version: "2", build: "1") == .unknown)
     }
+}
+
+@MainActor
+private final class FixedInventory: InstalledBundleInventory {
+    let result: InstalledBundleInventoryResult
+    init(_ result: InstalledBundleInventoryResult) { self.result = result }
+    func read() async -> InstalledBundleInventoryResult { result }
+}
+
+@MainActor
+private final class FixedSchemes: PresenceSchemeChecking {
+    let canOpen: Bool
+    init(canOpen: Bool) { self.canOpen = canOpen }
+    func check(_ scheme: String) -> PresenceSchemeResult { .declared(canOpen: canOpen) }
+    func open(_ url: URL) async -> Bool { canOpen }
+}
+
+@MainActor
+private final class NoLaunchRecords: LocalLaunchRecordReading {
+    func read(origin: ServerOrigin, teamID: String, bundleID: String) -> LocalLaunchRecord? { nil }
 }

@@ -163,6 +163,10 @@ public enum LocalAppObservation {
                 openURL: openURL
             )
         }
+        // Presence-only evidence cannot identify a team, so it never overrides a team mismatch.
+        if complete, !unresolved, !matchingBundle.isEmpty, matchingIdentity.isEmpty {
+            return LocalAppState(presence: .notInstalled, build: .unknown, observedAt: observedAt)
+        }
         if usableScheme, case .declared(canOpen: true) = scheme {
             let latest = launchRecordAfterPresenceCheck
             let fresh =
