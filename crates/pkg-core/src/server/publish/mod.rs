@@ -7,6 +7,8 @@ mod request;
 pub(super) mod upload;
 pub(super) mod xcode;
 
+use std::collections::BTreeMap;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -61,6 +63,7 @@ impl Client {
             groups,
             mode,
         } = request;
+        let tool_environment = tool_environment(&self.settings);
         let mut run = Run {
             settings: &self.settings,
             notes,
@@ -72,6 +75,7 @@ impl Client {
             warnings: Vec::new(),
             observed_current: None,
             presence_schemes: None,
+            tool_environment: &tool_environment,
         };
         let receipt = match source {
             PublishSource::Ipa(path) => run.ipa(server.as_deref(), &path, progress)?,
@@ -98,6 +102,9 @@ struct Run<'a> {
     observed_current: Option<String>,
     /// The presence schemes chosen for `prepare`, when the project asks for them.
     presence_schemes: Option<PresenceSchemes>,
+    /// The environment every tool runs with: the child environment without
+    /// `PKG_PRESENCE_SCHEMES`, which only `prepare` gets, and only as chosen.
+    tool_environment: &'a BTreeMap<OsString, OsString>,
 }
 
 impl Run<'_> {
@@ -150,7 +157,7 @@ impl Run<'_> {
         progress: &mut dyn FnMut(Progress<'_>),
     ) -> Result<PublishReceipt, Error> {
         let project = project::resolve(inputs)?;
-        let tools = Tools::new(&self.settings.child_env);
+        let tools = Tools::new(self.tool_environment);
         let xcodebuild = tools.xcodebuild()?;
         let session = Session::open(self.settings, server)?;
         self.choose_groups(&session)?;
@@ -162,7 +169,7 @@ impl Run<'_> {
         {
             progress(Progress::Server(ServerStep::Prepare));
             run_prepare(
-                self.settings,
+                self.tool_environment,
                 &project,
                 prepare,
                 self.presence_schemes.as_ref(),
@@ -321,7 +328,7 @@ impl Run<'_> {
         ipa: &Ipa,
         progress: &mut dyn FnMut(Progress<'_>),
     ) -> Result<Verification, Error> {
-        let tools = Tools::new(&self.settings.child_env);
+        let tools = Tools::new(self.tool_environment);
         if tools.find("codesign").is_none() || tools.find("security").is_none() {
             return Ok(Verification::NotRun(
                 "codesign and security are not available on this machine".into(),
@@ -660,21 +667,27 @@ fn published_artwork(artwork: &Artwork) -> PublishedArtwork {
     }
 }
 
-/// Runs `prepare` with the child environment, `PKG_PRESENCE_SCHEMES` replaced by the chosen
+fn tool_environment(settings: &Settings) -> BTreeMap<OsString, OsString> {
+    let mut environment = settings.child_env.clone();
+    environment.remove(OsStr::new(presence::VARIABLE));
+    environment
+}
+
+/// Runs `prepare` with the tool environment, plus `PKG_PRESENCE_SCHEMES` holding the chosen
 /// schemes when there are any.
 fn run_prepare(
-    settings: &Settings,
+    tool_environment: &BTreeMap<OsString, OsString>,
     project: &Project,
     prepare: &[String],
     presence_schemes: Option<&PresenceSchemes>,
     progress: &mut dyn FnMut(Progress<'_>),
 ) -> Result<(), Error> {
     let environment = presence_schemes.map(|schemes| {
-        let mut environment = settings.child_env.clone();
+        let mut environment = tool_environment.clone();
         environment.insert(presence::VARIABLE.into(), schemes.included.join(",").into());
         environment
     });
-    let tools = Tools::new(environment.as_ref().unwrap_or(&settings.child_env));
+    let tools = Tools::new(environment.as_ref().unwrap_or(tool_environment));
     let (program, arguments) =
         prepare.split_first().ok_or_else(|| Error::invalid_argument("prepare names no program"))?;
     let path = Path::new(program);

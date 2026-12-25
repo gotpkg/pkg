@@ -176,7 +176,7 @@ fn publishing_pkg_hands_the_servers_presence_schemes_to_prepare_alone() {
 }
 
 #[test]
-fn an_inherited_value_is_replaced_for_prepare_and_never_reaches_xcodebuild() {
+fn an_inherited_value_is_replaced_for_prepare_and_reaches_no_other_tool() {
     let fixture = pkg_fixture();
     let chosen = some_schemes(&fixture).join(",");
     let stale = format!("{},pkg-stale", presence_scheme("com.example.gone"));
@@ -186,8 +186,12 @@ fn an_inherited_value_is_replaced_for_prepare_and_never_reaches_xcodebuild() {
     );
     outcome.success();
     assert_eq!(presence_values(&fixture, "tuist"), std::slice::from_ref(&chosen));
-    let xcodebuild = presence_values(&fixture, "xcodebuild");
-    assert!(!xcodebuild.contains(&chosen), "xcodebuild received the schemes: {xcodebuild:?}");
+    let ran = environments(&fixture);
+    for tool in ["xcodebuild", "codesign", "security"] {
+        assert!(ran.iter().any(|(header, _)| header.starts_with(tool)), "{tool} ran");
+        let received = presence_values(&fixture, tool);
+        assert!(received.is_empty(), "{tool} received {VARIABLE}: {received:?}");
+    }
 }
 
 #[test]
