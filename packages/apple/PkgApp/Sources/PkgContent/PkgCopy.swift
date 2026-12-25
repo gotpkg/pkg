@@ -176,14 +176,22 @@ public enum PkgCopy {
         }
     }
 
-    /// The member's copy as the server knows it: the newest build that ran, else the request.
-    public static func yourCopy(_ caller: CallerAppState) -> String? {
-        if let report = caller.lastReport {
-            let ran = report.lastSeenAt.formatted(.relative(presentation: .named))
-            return "Version \(report.version) (\(report.build)) ran \(ran)"
-        }
-        return caller.lastRequest.map {
-            "Requested \($0.requestedAt.formatted(.relative(presentation: .named)))"
+    public static func localState(_ state: LocalAppState) -> String {
+        let suffix =
+            state.observedAt.map {
+                " · Checked \($0.formatted(date: .abbreviated, time: .shortened))"
+            } ?? ""
+        switch state.presence {
+        case .unknown: return "This iPhone: Unknown" + suffix
+        case .notInstalled: return "This iPhone: Not installed" + suffix
+        case .installed:
+            switch state.build {
+            case .unknown: return "This iPhone: Installed · Build unknown" + suffix
+            case .exact(let version, let build):
+                return "This iPhone: Installed \(version) (\(build)) · Bundle read" + suffix
+            case .localLaunch(let version, let build):
+                return "This iPhone: Installed \(version) (\(build)) · Launched here" + suffix
+            }
         }
     }
 

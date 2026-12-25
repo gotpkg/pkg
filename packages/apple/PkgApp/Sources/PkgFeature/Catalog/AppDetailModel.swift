@@ -20,9 +20,12 @@ public final class AppDetailModel {
     @ObservationIgnored private let urlHandoff: any URLHandoff
     @ObservationIgnored private let osVersion: NumericVersion
     @ObservationIgnored private let now: @Sendable () -> Date
+    @ObservationIgnored private let localObservations: LocalObservations?
+    @ObservationIgnored private let accessibleApps: @MainActor () -> ([CatalogApp], Bool)
     @ObservationIgnored private let latestLoad = LatestTask<(CatalogApp, Data?)>()
     @ObservationIgnored private let latestHistory = LatestTask<Page<Artifact>>()
     @ObservationIgnored private var historyCursor: String?
+    @ObservationIgnored private var handoffObservationTask: Task<Void, Never>?
 
     public init(
         appID: String,
@@ -30,6 +33,8 @@ public final class AppDetailModel {
         api: any ServerAPI,
         urlHandoff: any URLHandoff,
         osVersion: NumericVersion,
+        localObservations: LocalObservations? = nil,
+        accessibleApps: @escaping @MainActor () -> ([CatalogApp], Bool) = { ([], false) },
         now: @escaping @Sendable () -> Date = { .now }
     ) {
         self.appID = appID
@@ -37,6 +42,8 @@ public final class AppDetailModel {
         self.api = api
         self.urlHandoff = urlHandoff
         self.osVersion = osVersion
+        self.localObservations = localObservations
+        self.accessibleApps = accessibleApps
         self.now = now
     }
 
@@ -54,6 +61,15 @@ public final class AppDetailModel {
         latestHistory.cancel()
         if status == .loading { status = .idle }
         if historyStatus == .loading { historyStatus = .idle }
+    }
+
+    public func refreshLocalObservation() {
+        guard let app else { return }
+        let (others, complete) = accessibleApps()
+        localObservations?.refresh(
+            others.contains(where: { $0.id == app.id }) ? others : others + [app],
+            catalogComplete: complete
+        )
     }
 
     public func refresh() {
@@ -84,6 +100,19 @@ public final class AppDetailModel {
 
     public var hasMoreHistory: Bool { historyStatus == .loaded && historyCursor != nil }
 
+    /// A failed fetch leaves the last app visible, but does not validate its current release.
+    public var currentReleaseKnown: Bool { status == .loaded }
+
+    public var localState: LocalAppState {
+        guard let app else { return .unknown }
+        return localObservations?.state(for: app) ?? .unknown
+    }
+
+    public func openApp() async -> Bool {
+        guard let app else { return false }
+        return await localObservations?.open(app) ?? false
+    }
+
     public func installability(of artifact: Artifact) -> Installability {
         artifact.installability(onOS: osVersion, at: now())
     }
@@ -108,10 +137,34 @@ public final class AppDetailModel {
             return
         }
         if await urlHandoff.open(grant.itmsServicesURL) {
+            handoffObservationTask?.cancel()
             handoff = .requested(artifactID: artifact.id, at: now())
             refresh()
+            observeAfterHandoff()
         } else {
             handoff = .failed(artifactID: artifact.id, .handlerUnavailable)
+        }
+    }
+
+    private func observeAfterHandoff() {
+        guard let localObservations, let app else { return }
+        let prior = localObservations.state(for: app)
+        let (others, complete) = accessibleApps()
+        let apps = others.contains(where: { $0.id == app.id }) ? others : others + [app]
+        handoffObservationTask = Task { [weak self] in
+            for _ in 0..<6 {
+                guard !Task.isCancelled, let self,
+                    case .requested = self.handoff
+                else { return }
+                localObservations.refresh(apps, catalogComplete: complete)
+                try? await Task.sleep(for: .seconds(5))
+                let latest = localObservations.state(for: app)
+                if latest.presence != prior.presence || latest.build != prior.build {
+                    self.handoff = .idle
+                    return
+                }
+            }
+            if !Task.isCancelled { self?.handoff = .idle }
         }
     }
 
@@ -134,6 +187,11 @@ public final class AppDetailModel {
             self.app = app
             self.artwork = artwork
             status = .loaded
+            let (others, complete) = accessibleApps()
+            localObservations?.refresh(
+                others.contains(where: { $0.id == app.id }) ? others : others + [app],
+                catalogComplete: complete
+            )
         case .failure(let error):
             status = .failed(LoadFailure(error))
         }

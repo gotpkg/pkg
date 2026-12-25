@@ -68,7 +68,16 @@ final class SignedInViewController: UITabBarController {
 
     override func updateProperties() {
         super.updateProperties()
-        let count = scope.catalog.apps.count { $0.caller.updateAvailable && $0.current != nil }
+        let count =
+            scope.catalog.status == .loaded
+            ? (scope.localObservations?.accessibleApps
+                ?? (scope.catalog.hasMore ? [] : scope.catalog.apps)).count { app in
+                    app.current.map { current in
+                        current.installability(onOS: scope.osVersion, at: .now) == .installable
+                            && scope.localObservations?.state(for: app)
+                                .updateAvailability(for: current) == .update
+                    } ?? false
+                } : 0
         tab(forIdentifier: "updates")?.badgeValue = count > 0 ? "\(count)" : nil
     }
 

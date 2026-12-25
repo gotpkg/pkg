@@ -31,6 +31,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func sceneDidBecomeActive(_ scene: UIScene) {
         composition?.session.renewSharedItem()
+        root?.refreshLocalState()
     }
 
     private func open(_ contexts: Set<UIOpenURLContext>) {

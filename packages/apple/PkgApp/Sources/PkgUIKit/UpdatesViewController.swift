@@ -12,6 +12,7 @@ final class UpdatesViewController: UIViewController, UICollectionViewDelegate {
     private enum Item: Hashable {
         case update(String)
         case upToDate
+        case checkingCatalog
     }
 
     private let scope: SignedInScope
@@ -25,6 +26,8 @@ final class UpdatesViewController: UIViewController, UICollectionViewDelegate {
     private var dataSource: UICollectionViewDiffableDataSource<Int, Item>?
     private var configuredWidth: CGFloat = 0
     private var showsUpToDate = false
+    private var showsCheckingCatalog = false
+    private var catalogFailure = false
 
     init(scope: SignedInScope, installers: Installers) {
         self.scope = scope
@@ -49,7 +52,13 @@ final class UpdatesViewController: UIViewController, UICollectionViewDelegate {
         let catalog = catalog
         collectionView.refreshControl = UIRefreshControl(
             frame: .zero,
-            primaryAction: UIAction { _ in catalog.refresh() }
+            primaryAction: UIAction { [weak self] _ in
+                catalog.refresh()
+                self?.scope.localObservations?.refresh(
+                    catalog.apps,
+                    catalogComplete: false
+                )
+            }
         )
         dataSource = makeDataSource()
     }
@@ -62,14 +71,37 @@ final class UpdatesViewController: UIViewController, UICollectionViewDelegate {
     override func updateProperties() {
         super.updateProperties()
         if catalog.status != .loading { collectionView.refreshControl?.endRefreshing() }
-        let updates = catalog.apps.filter { $0.caller.updateAvailable && $0.current != nil }
-        let upToDate = updates.isEmpty && catalog.status == .loaded
-        guard updates != self.updates || upToDate != showsUpToDate else { return }
+        let completeApps = scope.localObservations?.accessibleApps
+        let updates =
+            catalog.status == .loaded
+            ? (completeApps ?? (catalog.hasMore ? [] : catalog.apps)).filter { app in
+                app.current.map { current in
+                    current.installability(
+                        onOS: scope.osVersion,
+                        at: .now
+                    ) == .installable
+                        && scope.localObservations?.state(for: app)
+                            .updateAvailability(for: current) == .update
+                } ?? false
+            } : []
+        let checking =
+            catalog.status == .loaded && catalog.hasMore && completeApps == nil
+            && scope.localObservations != nil
+        let failed = scope.localObservations?.catalogLoadFailed ?? false
+        let upToDate = updates.isEmpty && catalog.status == .loaded && !checking
+        guard
+            updates != self.updates || upToDate != showsUpToDate
+                || checking != showsCheckingCatalog || failed != catalogFailure
+        else { return }
         self.updates = updates
         showsUpToDate = upToDate
+        showsCheckingCatalog = checking
+        catalogFailure = failed
         var snapshot = NSDiffableDataSourceSnapshot<Int, Item>()
         snapshot.appendSections([0])
-        snapshot.appendItems(upToDate ? [.upToDate] : updates.map { .update($0.id) })
+        snapshot.appendItems(
+            checking ? [.checkingCatalog] : upToDate ? [.upToDate] : updates.map { .update($0.id) }
+        )
         snapshot.reconfigureItems(snapshot.itemIdentifiers)
         dataSource?.apply(snapshot, animatingDifferences: view.window != nil)
     }
@@ -116,6 +148,22 @@ final class UpdatesViewController: UIViewController, UICollectionViewDelegate {
             cell.backgroundConfiguration = .clear()
             cell.accessibilityIdentifier = "updates.app.\(id)"
         }
+        let checkingCatalog = UICollectionView.CellRegistration<UICollectionViewListCell, Item> {
+            [weak self] cell, _, _ in
+            let failed = self?.scope.localObservations?.catalogLoadFailed ?? false
+            cell.contentConfiguration = UIHostingConfiguration {
+                Text(
+                    failed
+                        ? "Couldn't check every app on this server. Refresh to try again."
+                        : "Checking this server's apps…"
+                )
+                .font(.footnote)
+                .foregroundStyle(Color.pkgSecondaryLabel)
+                .padding(.vertical, 18)
+            }
+            .margins(.all, 0)
+            cell.backgroundConfiguration = .clear()
+        }
         let upToDate = UICollectionView.CellRegistration<UICollectionViewListCell, Item> {
             cell,
             _,
@@ -137,6 +185,12 @@ final class UpdatesViewController: UIViewController, UICollectionViewDelegate {
             case .upToDate:
                 collectionView.dequeueConfiguredReusableCell(
                     using: upToDate,
+                    for: indexPath,
+                    item: item
+                )
+            case .checkingCatalog:
+                collectionView.dequeueConfiguredReusableCell(
+                    using: checkingCatalog,
                     for: indexPath,
                     item: item
                 )
@@ -188,12 +242,21 @@ struct UpdateRow: View {
 
     var body: some View {
         let installability = app.current.map(installer.installability(of:))
-        let action = AppAction(app: app, installability: installability, handoff: installer.handoff)
+        let action = AppAction(
+            app: app,
+            localState: installer.localState,
+            installability: installability,
+            handoff: installer.handoff
+        )
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 14) {
                 AppIcon(artworks.artwork[app.id], side: 56)
                 VStack(alignment: .leading, spacing: 2) {
-                    let status = RowStatus(app: app, installability: installability)
+                    let status = RowStatus(
+                        app: app,
+                        localState: installer.localState,
+                        installability: installability
+                    )
                     Text(app.name).font(.body.weight(.semibold)).lineLimit(1)
                     HStack(spacing: 5) {
                         if let symbol = status.symbol {
@@ -238,12 +301,12 @@ struct UpdateRow: View {
 struct UpToDate: View {
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "checkmark.seal.fill")
+            Image(systemName: "questionmark.circle")
                 .font(.title2)
-                .foregroundStyle(Color.pkgSuccess)
+                .foregroundStyle(Color.pkgSecondaryLabel)
             VStack(alignment: .leading, spacing: 2) {
-                Text("You're up to date").font(.body.weight(.semibold))
-                Text("Every app that reports to pkg runs its newest build.")
+                Text("No updates confirmed").font(.body.weight(.semibold))
+                Text("No observed app on this iPhone has a known newer build.")
                     .font(.caption)
                     .foregroundStyle(Color.pkgSecondaryLabel)
             }

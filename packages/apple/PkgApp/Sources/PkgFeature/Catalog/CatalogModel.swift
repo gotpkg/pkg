@@ -14,9 +14,14 @@ public final class CatalogModel {
     @ObservationIgnored private let api: any ServerAPI
     @ObservationIgnored private let latestLoad = LatestTask<Page<CatalogApp>>()
     @ObservationIgnored private var nextCursor: String?
+    @ObservationIgnored private let didLoad: @MainActor ([CatalogApp], String?, Bool) -> Void
 
-    public init(api: any ServerAPI) {
+    public init(
+        api: any ServerAPI,
+        didLoad: @escaping @MainActor ([CatalogApp], String?, Bool) -> Void = { _, _, _ in }
+    ) {
         self.api = api
+        self.didLoad = didLoad
     }
 
     /// Loads the first page when the list appears, or retries a failed load.
@@ -58,6 +63,7 @@ public final class CatalogModel {
             nextCursor = page.nextCursor
             hasMore = page.nextCursor != nil
             status = .loaded
+            didLoad(apps, nextCursor, appending)
         case .failure(let error):
             status = .failed(LoadFailure(error))
         }

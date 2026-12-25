@@ -1,0 +1,289 @@
+import Foundation
+import PkgDomain
+import PkgFeature
+import PkgTestSupport
+import Testing
+
+@MainActor
+@Suite("Current-device observations")
+struct LocalObservationTests {
+    let origin = Fixtures.origin()
+    let scheme = "pkg-973ef3a4a5150caa8d53f5cf9ed7542dbe8e450639585efe89e82080bc8db9a2"
+
+    func app(
+        team: String = "ABCDE12345",
+        bundle: String = "dev.example.boxie",
+        scheme: String? = nil,
+        allReleasesCapable: Bool = false,
+        caller: CallerAppState = .init(lastRequest: nil, lastReport: nil, updateAvailable: false)
+    ) -> CatalogApp {
+        CatalogApp(
+            id: team,
+            name: "Boxie",
+            description: nil,
+            bundleID: bundle,
+            teamID: team,
+            hasArtwork: false,
+            current: Fixtures.artifact(),
+            caller: caller,
+            audience: nil,
+            presenceScheme: scheme,
+            allReleasesHavePresenceScheme: allReleasesCapable
+        )
+    }
+
+    func candidate(
+        team: String? = "ABCDE12345",
+        bundle: String = "dev.example.boxie",
+        version: String? = "1.1",
+        build: String? = "42"
+    ) -> InstalledBundleCandidate {
+        InstalledBundleCandidate(bundleID: bundle, teamID: team, version: version, build: build)
+    }
+
+    func observe(
+        _ app: CatalogApp,
+        inventory: InstalledBundleInventoryResult = .unavailable,
+        schemeResult: PresenceSchemeResult = .undeclared,
+        catalog: [CatalogApp]? = nil,
+        baseline: LocalLaunchRecord? = nil,
+        latest: LocalLaunchRecord? = nil,
+        previous: LocalAppState? = nil,
+        observedAt: Date = Fixtures.now
+    ) -> LocalAppState {
+        LocalAppObservation.resolve(
+            app: app,
+            accessibleApps: catalog ?? [app],
+            inventory: inventory,
+            scheme: schemeResult,
+            origin: origin,
+            launchRecordAtPresenceCheck: baseline,
+            launchRecordAfterPresenceCheck: latest,
+            previous: previous,
+            observedAt: observedAt
+        )
+    }
+
+    func launch(
+        id: String,
+        origin: ServerOrigin? = nil,
+        team: String = "ABCDE12345",
+        version: String = "1.1",
+        build: String = "42"
+    ) -> LocalLaunchRecord {
+        LocalLaunchRecord(
+            id: id,
+            origin: origin ?? self.origin,
+            teamID: team,
+            bundleID: "dev.example.boxie",
+            version: version,
+            build: build,
+            launchedAt: Fixtures.now,
+            presenceScheme: scheme
+        )
+    }
+
+    @Test("complete exact inventory identifies the current build, including a non-SDK app")
+    func exactMatch() {
+        let state = observe(app(), inventory: .complete([candidate()]))
+        #expect(state.presence == .installed)
+        #expect(state.build == .exact(version: "1.1", build: "42"))
+        #expect(state.observedAt == Fixtures.now)
+    }
+
+    @Test("a different-team copy does not become this app's installed build")
+    func differentTeam() {
+        let state = observe(app(), inventory: .complete([candidate(team: "OTHERTEAM")]))
+        #expect(state.presence == .notInstalled)
+        #expect(state.build == .unknown)
+    }
+
+    @Test("a complete inventory with no matching bundle establishes absence")
+    func completeAbsence() {
+        let state = observe(app(), inventory: .complete([]))
+        #expect(state.presence == .notInstalled)
+    }
+
+    @Test("an incomplete read or unresolved matching profile never establishes absence")
+    func unresolvedCandidate() {
+        #expect(observe(app(), inventory: .incomplete([])).presence == .unknown)
+        #expect(
+            observe(
+                app(scheme: scheme, allReleasesCapable: true),
+                inventory: .complete([candidate(team: nil)]),
+                schemeResult: .declared(canOpen: false)
+            ).presence == .unknown
+        )
+        #expect(
+            observe(app(), inventory: .complete([candidate(version: nil)])).presence == .unknown
+        )
+        #expect(
+            observe(app(), inventory: .complete([candidate(), candidate()])).presence == .unknown
+        )
+        let fallback = observe(
+            app(scheme: scheme),
+            inventory: .incomplete([candidate(team: nil)]),
+            schemeResult: .declared(canOpen: true)
+        )
+        #expect(fallback.presence == .installed)
+        #expect(fallback.build == .unknown)
+    }
+
+    @Test("a scheme cannot identify which team owns a shared bundle ID")
+    func duplicateBundleAcrossTeams() {
+        let first = app(scheme: scheme, allReleasesCapable: true)
+        let second = app(team: "OTHERTEAM", scheme: scheme, allReleasesCapable: true)
+        let catalog = [first, second]
+        #expect(
+            observe(first, schemeResult: .declared(canOpen: true), catalog: catalog).presence
+                == .unknown
+        )
+        #expect(
+            observe(second, schemeResult: .declared(canOpen: false), catalog: catalog).presence
+                == .unknown
+        )
+        #expect(
+            observe(
+                second,
+                inventory: .complete([candidate(team: "OTHERTEAM")]),
+                schemeResult: .declared(canOpen: true),
+                catalog: catalog
+            ).build == .exact(version: "1.1", build: "42")
+        )
+    }
+
+    @Test("positive scheme detects presence but does not invent build or team evidence")
+    func positiveScheme() {
+        let state = observe(app(scheme: scheme), schemeResult: .declared(canOpen: true))
+        #expect(state.presence == .installed)
+        #expect(state.build == .unknown)
+        #expect(state.openURL == URL(string: "\(scheme)://"))
+        #expect(state.updateAvailability(for: Fixtures.artifact()) == .unknown)
+    }
+
+    @Test("a negative scheme proves absence only when all retained releases support it")
+    func negativeSchemeMigration() {
+        let known = app(scheme: scheme, allReleasesCapable: true)
+        let legacy = app(scheme: scheme, allReleasesCapable: false)
+        #expect(observe(known, schemeResult: .declared(canOpen: false)).presence == .notInstalled)
+        #expect(observe(legacy, schemeResult: .declared(canOpen: false)).presence == .unknown)
+        #expect(
+            observe(
+                legacy,
+                schemeResult: .declared(canOpen: false),
+                baseline: launch(id: "before"),
+                latest: launch(id: "after")
+            ).presence == .unknown
+        )
+    }
+
+    @Test("no declared query scheme or no detection source leaves state unknown")
+    func noSource() {
+        let enabled = app(scheme: scheme, allReleasesCapable: true)
+        #expect(observe(enabled).presence == .unknown)
+        #expect(observe(app(), schemeResult: .undeclared).presence == .unknown)
+        #expect(observe(app(), schemeResult: .declared(canOpen: false)).presence == .unknown)
+    }
+
+    @Test("only a fresh, matching local launch after positive presence supplies a build")
+    func freshLocalLaunch() {
+        let enabled = app(scheme: scheme)
+        let before = launch(id: "old")
+        let after = launch(id: "new")
+        let found = observe(
+            enabled,
+            schemeResult: .declared(canOpen: true),
+            baseline: before,
+            latest: after
+        )
+        #expect(found.build == .localLaunch(version: "1.1", build: "42"))
+        #expect(
+            observe(
+                enabled,
+                schemeResult: .declared(canOpen: true),
+                baseline: before,
+                latest: before
+            ).build == .unknown
+        )
+        #expect(
+            observe(
+                enabled,
+                schemeResult: .declared(canOpen: true),
+                baseline: before,
+                latest: launch(id: "new", origin: Fixtures.origin("other.example"))
+            ).build == .unknown
+        )
+        #expect(
+            observe(
+                enabled,
+                schemeResult: .declared(canOpen: true),
+                baseline: before,
+                latest: launch(id: "new", team: "OTHERTEAM")
+            ).build == .unknown
+        )
+        #expect(
+            observe(
+                enabled,
+                schemeResult: .declared(canOpen: true),
+                baseline: before,
+                latest: LocalLaunchRecord(
+                    id: "new",
+                    origin: origin,
+                    teamID: "ABCDE12345",
+                    bundleID: "dev.example.some-other-app",
+                    version: "1.1",
+                    build: "42",
+                    launchedAt: Fixtures.now,
+                    presenceScheme: scheme
+                )
+            ).build == .unknown
+        )
+        #expect(
+            observe(enabled, schemeResult: .declared(canOpen: false), latest: after).build
+                == .unknown
+        )
+    }
+
+    @Test("a server report and installation request never supply local presence or updates")
+    func serverHistory() {
+        let history = CallerAppState(
+            lastRequest: .init(artifactID: "artifact-1", requestedAt: Fixtures.now),
+            lastReport: .init(version: "1.0", build: "1", lastSeenAt: Fixtures.now),
+            updateAvailable: true
+        )
+        let state = observe(app(caller: history))
+        #expect(state.presence == .unknown)
+        #expect(state.build == .unknown)
+        #expect(state.updateAvailability(for: Fixtures.artifact()) == .unknown)
+    }
+
+    @Test(
+        "failed observation retains its last known time; missing release metadata removes updates"
+    )
+    func failedRefresh() {
+        let observed = observe(app(), inventory: .complete([candidate()]))
+        let refreshed = observe(
+            app(),
+            previous: observed,
+            observedAt: Fixtures.now.addingTimeInterval(60)
+        )
+        #expect(refreshed.presence == .installed)
+        #expect(refreshed.build == .exact(version: "1.1", build: "42"))
+        #expect(refreshed.observedAt == Fixtures.now)
+        #expect(refreshed.updateAvailability(for: nil) == .unknown)
+    }
+
+    @Test("current release is compared numerically by version then build, never by source")
+    func numericComparison() {
+        let exact = observe(app(), inventory: .complete([candidate(version: "1.9", build: "8")]))
+        #expect(exact.updateAvailability(version: "1.10", build: "1") == .update)
+        #expect(exact.updateAvailability(version: "1.9.0", build: "08") == .reinstall)
+        #expect(exact.updateAvailability(version: "1.8", build: "999") == .downgrade)
+        #expect(exact.updateAvailability(version: "1.9", build: "9") == .update)
+        #expect(exact.updateAvailability(version: "1.9", build: "7") == .downgrade)
+        #expect(exact.updateAvailability(version: "1.9", build: "not-a-build") == .unknown)
+        let invalid = observe(app(), inventory: .complete([candidate(version: "beta", build: "8")]))
+        #expect(invalid.build == .exact(version: "beta", build: "8"))
+        #expect(invalid.updateAvailability(version: "2", build: "1") == .unknown)
+    }
+}

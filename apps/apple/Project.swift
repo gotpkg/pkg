@@ -1,3 +1,5 @@
+import CryptoKit
+import Foundation
 import ProjectDescription
 
 // The source of truth for Pkg.xcodeproj. `tuist generate --path apps/apple` writes the project
@@ -9,6 +11,35 @@ import ProjectDescription
 // push environment come from Config/Identity.xcconfig.
 
 let deploymentTarget: DeploymentTargets = .iOS("27.0")
+
+let presenceSchemes = Array(
+    (ProcessInfo.processInfo.environment["PKG_PRESENCE_SCHEMES"] ?? "")
+        .split(separator: ",").map(String.init).filter { !$0.isEmpty }.prefix(25)
+)
+
+func sampleBundleIdentifier() -> String {
+    var settings: [String: String] = [:]
+    let configDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("Config")
+    for name in ["Identity.xcconfig", "Identity.local.xcconfig"] {
+        let file = configDirectory.appendingPathComponent(name)
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
+        for line in text.split(whereSeparator: \.isNewline) {
+            let parts = line.split(separator: "=", maxSplits: 1)
+            guard parts.count == 2 else { continue }
+            settings[String(parts[0].trimmingCharacters(in: .whitespaces))] =
+                String(parts[1].trimmingCharacters(in: .whitespaces))
+        }
+    }
+    let base = settings["PKG_BUNDLE_ID"] ?? "dev.gotpkg.pkg"
+    let sample = settings["PKG_SAMPLE_BUNDLE_ID"] ?? "$(PKG_BUNDLE_ID).updates-sample"
+    return sample.replacingOccurrences(of: "$(PKG_BUNDLE_ID)", with: base)
+}
+
+func presenceScheme(for bundleID: String) -> String {
+    let hash = SHA256.hash(data: Data(bundleID.utf8))
+    return "pkg-" + hash.map { String(format: "%02x", $0) }.joined()
+}
 
 func infoPlist(displayName: String, _ extra: [String: Plist.Value]) -> InfoPlist {
     .extendingDefault(
@@ -71,9 +102,15 @@ let project = Project(
                     "CFBundleURLTypes": [
                         [
                             "CFBundleURLName": "dev.gotpkg.pkg",
-                            "CFBundleURLSchemes": ["pkg-server"],
+                            "CFBundleURLSchemes": Plist.Value.array(
+                                (["pkg-server"] + Array(presenceSchemes.prefix(1)))
+                                    .map(Plist.Value.string)
+                            ),
                         ]
                     ],
+                    "LSApplicationQueriesSchemes": Plist.Value.array(
+                        presenceSchemes.map(Plist.Value.string)
+                    ),
                     "NSCameraUsageDescription": "pkg uses the camera to take your profile photo.",
                     "PkgKeychainGroup": "$(AppIdentifierPrefix)$(PKG_BUNDLE_ID)",
                     "PkgUpdatesKeychainGroup": "$(AppIdentifierPrefix)dev.gotpkg.pkg.updates",
@@ -153,7 +190,17 @@ let project = Project(
             deploymentTargets: deploymentTarget,
             infoPlist: infoPlist(
                 displayName: "Updates Sample",
-                ["PkgUpdatesKeychainGroup": "$(AppIdentifierPrefix)dev.gotpkg.pkg.updates"]
+                [
+                    "PkgUpdatesKeychainGroup": "$(AppIdentifierPrefix)dev.gotpkg.pkg.updates",
+                    "CFBundleURLTypes": [
+                        [
+                            "CFBundleURLName": "dev.gotpkg.pkg.updates-sample",
+                            "CFBundleURLSchemes": Plist.Value.array([
+                                .string(presenceScheme(for: sampleBundleIdentifier()))
+                            ]),
+                        ]
+                    ],
+                ]
             ),
             sources: sampleSources,
             entitlements: .file(path: "UpdatesSample/UpdatesSample.entitlements"),

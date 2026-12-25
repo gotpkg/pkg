@@ -9,6 +9,7 @@ public struct AppDetailContent: View {
     public struct Callbacks {
         let install: () -> Void
         let showHistory: () -> Void
+        let openApp: () -> Void
         /// Whether any content has scrolled under the navigation bar.
         let scrolled: (Bool) -> Void
         /// Whether the header's icon has started under the navigation bar.
@@ -19,12 +20,14 @@ public struct AppDetailContent: View {
         public init(
             install: @escaping () -> Void,
             showHistory: @escaping () -> Void,
+            openApp: @escaping () -> Void = {},
             scrolled: @escaping (Bool) -> Void,
             iconCovered: @escaping (Bool) -> Void,
             actionCovered: @escaping (Bool) -> Void
         ) {
             self.install = install
             self.showHistory = showHistory
+            self.openApp = openApp
             self.scrolled = scrolled
             self.iconCovered = iconCovered
             self.actionCovered = actionCovered
@@ -62,6 +65,10 @@ public struct AppDetailContent: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
+        .refreshable {
+            model.refresh()
+            model.refreshLocalObservation()
+        }
         .scrollEdgeEffectStyle(.soft, for: .bottom)
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
@@ -85,14 +92,23 @@ public struct AppDetailContent: View {
     }
 
     @ViewBuilder private func page(_ app: CatalogApp) -> some View {
-        let installability = app.current.map(model.installability(of:))
-        let action = AppAction(app: app, installability: installability, handoff: model.handoff)
+        let installability =
+            model.currentReleaseKnown
+            ? app.current.map(model.installability(of:)) : nil
+        let action = AppAction(
+            app: app,
+            localState: model.localState,
+            installability: installability,
+            handoff: model.handoff
+        )
         AppHeader(
             app: app,
             artwork: artwork,
             action: action,
             installability: installability,
-            install: callbacks.install
+            localState: model.localState,
+            install: callbacks.install,
+            openApp: callbacks.openApp
         )
         handoffMessage
         status.padding(.top, 8)
@@ -103,7 +119,12 @@ public struct AppDetailContent: View {
             if isWide {
                 HStack(alignment: .top, spacing: 36) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Callouts(artifact: current, installability: installability)
+                        Callouts(
+                            artifact: current,
+                            installability: installability,
+                            isDowngrade: model.currentReleaseKnown
+                                && model.localState.updateAvailability(for: current) == .downgrade
+                        )
                         WhatsNew(artifact: current, showHistory: callbacks.showHistory)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -114,11 +135,38 @@ public struct AppDetailContent: View {
                     .frame(width: min(400, width * 0.4))
                 }
             } else {
-                Callouts(artifact: current, installability: installability)
+                Callouts(
+                    artifact: current,
+                    installability: installability,
+                    isDowngrade: model.currentReleaseKnown
+                        && model.localState.updateAvailability(for: current) == .downgrade
+                )
                 WhatsNew(artifact: current, showHistory: callbacks.showHistory)
                 BuildInformation(app: app, artifact: current)
                 replacesCopy
             }
+        }
+        serverHistory(app.caller)
+    }
+
+    @ViewBuilder private func serverHistory(_ caller: CallerAppState) -> some View {
+        if caller.lastReport != nil || caller.lastRequest != nil {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionTitle("History")
+                if let request = caller.lastRequest {
+                    Text(
+                        "Installation requested · \(request.requestedAt.formatted(date: .abbreviated, time: .shortened))"
+                    )
+                }
+                if let report = caller.lastReport {
+                    Text(
+                        "Reported running on one of your devices · \(report.version) (\(report.build)) · \(report.lastSeenAt.formatted(date: .abbreviated, time: .shortened))"
+                    )
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(Color.pkgSecondaryLabel)
+            .padding(.top, 24)
         }
     }
 
@@ -174,7 +222,9 @@ struct AppHeader: View {
     let artwork: Data?
     let action: AppAction
     let installability: Installability?
+    let localState: LocalAppState
     let install: () -> Void
+    let openApp: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 18) {
@@ -205,12 +255,15 @@ struct AppHeader: View {
                     ActionCapsule(action, size: .large, perform: install)
                         .accessibilityIdentifier("release.install")
                 }
-                if let copy = PkgCopy.yourCopy(app.caller) {
-                    Text(copy)
-                        .font(.footnote)
-                        .foregroundStyle(Color.pkgSecondaryLabel)
-                        .padding(.top, 4)
-                        .accessibilityIdentifier("detail.yourCopy")
+                Text(PkgCopy.localState(localState))
+                    .font(.footnote)
+                    .foregroundStyle(Color.pkgSecondaryLabel)
+                    .padding(.top, 4)
+                    .accessibilityIdentifier("detail.yourCopy")
+                if localState.openURL != nil {
+                    Button("Open", action: openApp)
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("detail.open")
                 }
             }
             .frame(minHeight: 118, alignment: .topLeading)
@@ -321,12 +374,15 @@ struct Callouts: View {
     let artifact: Artifact
     let installability: Installability?
     var isEarlier = false
+    var isDowngrade = false
 
     var body: some View {
         let reason = installability.flatMap(PkgCopy.installability)
         let notes =
             [reason].compactMap { $0 } + artifact.compatibilityChanges.map(PkgCopy.compatibility)
-            + (isEarlier ? [PkgCopy.earlierBuild] : [])
+            + (isEarlier || isDowngrade ? [PkgCopy.earlierBuild] : [])
+            + (isDowngrade
+                ? ["Installing this build is a downgrade from the copy on this iPhone."] : [])
         if !notes.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(notes, id: \.self) { note in

@@ -31,7 +31,9 @@ extension CatalogApp {
             caller: CallerAppState(app.caller),
             audience: app.groups.map { groups in
                 Audience(groups: groups.map { .init(name: $0.name, isBuiltIn: $0.builtIn) })
-            }
+            },
+            presenceScheme: app.presenceScheme,
+            allReleasesHavePresenceScheme: app.allReleasesHavePresenceScheme ?? false
         )
     }
 }

@@ -12,6 +12,131 @@ import UIKit
 @testable import PkgContent
 
 @MainActor
+@Suite("Local state is distinct from server history")
+struct LocalStatePresentationTests {
+    @Test("a request and a report from another device do not claim this iPhone has an update")
+    func serverHistoryIsNotLocalState() {
+        let app = Fixtures.app(
+            caller: CallerAppState(
+                lastRequest: .init(artifactID: "artifact-1", requestedAt: Fixtures.now),
+                lastReport: .init(version: "1.0", build: "1", lastSeenAt: Fixtures.now),
+                updateAvailable: true
+            )
+        )
+
+        let status = RowStatus(app: app, installability: .installable)
+        let action = AppAction(app: app, installability: .installable, handoff: .idle)
+        #expect(status.text.contains("Unknown"))
+        #expect(action == .install)
+    }
+
+    @Test("local numeric build comparison, not server history, chooses the install action")
+    func actionsForLocalBuilds() {
+        let app = Fixtures.app(
+            caller: .init(
+                lastRequest: nil,
+                lastReport: .init(version: "1.0", build: "1", lastSeenAt: Fixtures.now),
+                updateAvailable: true
+            )
+        )
+        func local(_ version: String, _ build: String) -> LocalAppState {
+            LocalAppObservation.resolve(
+                app: app,
+                accessibleApps: [app],
+                inventory: .complete([
+                    InstalledBundleCandidate(
+                        bundleID: app.bundleID,
+                        teamID: app.teamID,
+                        version: version,
+                        build: build
+                    )
+                ]),
+                scheme: .undeclared,
+                origin: Fixtures.origin(),
+                launchRecordAtPresenceCheck: nil,
+                launchRecordAfterPresenceCheck: nil,
+                observedAt: Fixtures.now
+            )
+        }
+        func action(_ state: LocalAppState) -> AppAction {
+            AppAction(app: app, localState: state, installability: .installable, handoff: .idle)
+        }
+
+        #expect(action(local("1.1", "900")) == .update)
+        #expect(action(local("1.2.0", "1800000000")) == .reinstall)
+        #expect(action(local("1.3", "1")) == .install)
+        #expect(action(local("not-numeric", "1")) == .install)
+        #expect(action(local("1.1", "900")).title == "Update")
+        #expect(action(local("1.3", "1")).title == "Install")
+        let absent = LocalAppObservation.resolve(
+            app: app,
+            accessibleApps: [app],
+            inventory: .complete([]),
+            scheme: .undeclared,
+            origin: Fixtures.origin(),
+            launchRecordAtPresenceCheck: nil,
+            launchRecordAfterPresenceCheck: nil,
+            observedAt: Fixtures.now
+        )
+        #expect(action(absent) == .install)
+        #expect(
+            AppAction(
+                app: app,
+                localState: local("1.1", "900"),
+                installability: .installable,
+                handoff: .requested(artifactID: "artifact-1", at: Fixtures.now)
+            ) == .requested
+        )
+        #expect(
+            RowStatus(app: app, localState: local("1.3", "1"), installability: .installable)
+                .text.localizedCaseInsensitiveContains("downgrade")
+        )
+    }
+
+    @Test("a presence-only scheme offers Open without claiming a version")
+    func presenceOnlyAction() {
+        let app = CatalogApp(
+            id: "app-1",
+            name: "Boxie",
+            description: nil,
+            bundleID: "dev.example.boxie",
+            teamID: "ABCDE12345",
+            hasArtwork: false,
+            current: Fixtures.artifact(),
+            caller: .init(lastRequest: nil, lastReport: nil, updateAvailable: false),
+            presenceScheme: "pkg-973ef3a4a5150caa8d53f5cf9ed7542dbe8e450639585efe89e82080bc8db9a2",
+            allReleasesHavePresenceScheme: true
+        )
+        let state = LocalAppObservation.resolve(
+            app: app,
+            accessibleApps: [app],
+            inventory: .unavailable,
+            scheme: .declared(canOpen: true),
+            origin: Fixtures.origin(),
+            launchRecordAtPresenceCheck: nil,
+            launchRecordAfterPresenceCheck: nil,
+            observedAt: Fixtures.now
+        )
+        #expect(state.build == .unknown)
+        #expect(
+            AppAction(app: app, localState: state, installability: .installable, handoff: .idle)
+                == .install
+        )
+        #expect(
+            state.openURL
+                == URL(
+                    string:
+                        "pkg-973ef3a4a5150caa8d53f5cf9ed7542dbe8e450639585efe89e82080bc8db9a2://"
+                )
+        )
+        #expect(
+            RowStatus(app: app, localState: state, installability: .installable).text
+                .contains("Installed")
+        )
+    }
+}
+
+@MainActor
 @Suite("The app's configuration")
 struct ConfigurationTests {
     @Test("the pkg-server scheme is registered for links and the OAuth callback")
