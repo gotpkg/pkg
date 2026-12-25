@@ -1,6 +1,6 @@
 # Update lifecycle
 
-Understand when the SDK checks, requests installation, and reports launches.
+Understand when the SDK checks, requests installation, records a local launch, and reports launches.
 
 ## Overview
 
@@ -8,7 +8,7 @@ Understand when the SDK checks, requests installation, and reports launches.
 
 ### Activity
 
-The controller follows an ``AppActivityObserving`` source; by default ``ApplicationActivityObserver`` reports `UIApplication`'s become-active and resign-active notifications, starting with the current application state. Becoming active checks immediately, evaluates a launch report, and retries a pending report. Resigning active cancels checks, launch reports, and installation requests that have not reached iOS yet.
+The controller follows an ``AppActivityObserving`` source; by default ``ApplicationActivityObserver`` reports `UIApplication`'s become-active and resign-active notifications, starting with the current application state. Every activation, including a return from the background, writes a new local launch record when the server origin is known. Becoming active also checks immediately, evaluates a server launch report, and retries a pending report. Resigning active cancels checks, server reports, and installation requests that have not reached iOS yet.
 
 ### Checks
 
@@ -34,6 +34,12 @@ Polling never creates an installation grant. ``UpdateController/requestInstallat
 
 A request returns ``InstallationOutcome/handedOff`` when iOS accepted the URL. That is not evidence of installation: the app learns that a new build is running only when that build launches. After the handoff, iOS typically shows a confirmation that makes the app resign active; this does not change the outcome.
 
-### Launch reports
+### Local launch records
 
-When ``UpdateConfiguration/reportsLaunches`` is `true`, the controller sends a launch report the first time each process becomes active, whenever its build differs from the last delivered report, and otherwise when it becomes active at least 24 hours after the last delivered report. The installation ID is random, kept in the app's `UserDefaults`, and therefore regenerated after the app is reinstalled. Undeliverable reports stay pending, the newest replacing any older one, and are retried when the app becomes active or checks again. A report the server refuses as invalid is dropped.
+Each activation with an origin from ``UpdateConfiguration/pinnedOrigin`` or a readable shared update credential writes a local record with a fresh random ID, origin, team, bundle identifier, version, build, launch time, and registered presence scheme or null. No known origin means no record, even if the presence URL scheme is registered. The record is a nonsynchronizing, this-device-only generic-password item in the existing `dev.gotpkg.pkg.updates` shared group, keyed by server origin and hashed bundle identity. It contains no credential, grants no operation, and can be read or written by apps already trusted with that group. ``UpdateConfiguration/reportsLaunches`` affects network reports only.
+
+pkg can use a record to identify a running build only when its ID changes after a successful URL-scheme presence observation and its origin, team, and bundle ID match. An older record does not identify the currently installed build. Signing out clears pkg's derived observations; the SDK-owned keychain record may remain, but a later connection uses only records for its origin. Exact bundle reads identify an installed build without a launch or SDK adoption.
+
+### Server launch reports
+
+When ``UpdateConfiguration/reportsLaunches`` is `true`, the controller sends a server launch report the first time each process becomes active, whenever its build differs from the last delivered report, and otherwise when it becomes active at least 24 hours after the last delivered report. The installation ID is random, kept in the app's `UserDefaults`, and therefore regenerated after the app is reinstalled. Undeliverable reports stay pending, the newest replacing any older one, and are retried when the app becomes active or checks again. A report the server refuses as invalid is dropped. Server reports remain history across the member's devices, not current-device presence or build evidence.

@@ -32,6 +32,12 @@ Swift code does not expand `$(AppIdentifierPrefix)`. Either write the expanded g
 
 Without the entitlement, the controller's status is ``UpdateStatus/keychainEntitlementMissing``.
 
+### Register a presence URL scheme
+
+The SDK is optional for exact installed-bundle detection. For presence detection through public iOS APIs, add a `CFBundleURLTypes` entry to the host app target's `Info.plist`. Compute the scheme as `pkg-` followed by lowercase hexadecimal SHA-256 over the bundle identifier's exact UTF-8 bytes. Do not normalize or lowercase the bundle identifier first. The URL type registers the scheme without `://`; pkg queries and opens `<scheme>://` with no parameters or credentials. Swift Package Manager cannot modify the host target's `Info.plist` for you.
+
+Publish a build with that URL type, then rebuild and publish pkg so its generated `LSApplicationQueriesSchemes` declares the scheme. iOS 27 allows at most 25 query schemes in a pkg build: pkg includes its own first, then the server's enabled schemes in catalog order. A scheme added after pkg was built or excluded by the cap remains Unknown through this fallback unless pkg can read exact installed-bundle metadata. A successful URL query offers Open and establishes presence within the operator-controlled-app trust boundary, without revealing the installed version/build or authenticating the handler's signing team. Another app could register the publicly computable scheme. If accessible catalog apps share a bundle ID across different teams, this scheme cannot disambiguate them and both remain Unknown until exact metadata is read. An unsuccessful query means Not installed only if the scheme was declared, every retained release was inspected and enabled it, and no unresolved candidate was found by exact inventory. A pre-scheme release or a failed exact read can leave the state Unknown.
+
 ### Create one controller
 
 Create one ``UpdateController`` for the life of the app. It starts following the app's activity when it is created and checks each time the app becomes active.
@@ -61,7 +67,7 @@ extension UpdateConfiguration {
 
 ``UpdateConfiguration/init(keychainAccessGroup:pinnedOrigin:checkInterval:installationMode:reportsLaunches:bundle:)`` throws ``UpdateConfigurationError`` only for a malformed access group or pinned origin, an interval under 60 seconds, or a bundle without a numeric version and build. Each is a mistake in the app itself, so the example stops at launch rather than ship a build that cannot update; handle the error instead where that is unacceptable.
 
-Pass `pinnedOrigin` to accept only the credential of one server, `checkInterval` to check more or less often than every 15 minutes (never under 60 seconds), and `reportsLaunches: false` to send no launch reports.
+Pass `pinnedOrigin` to accept only the credential of one server, `checkInterval` to check more or less often than every 15 minutes (never under 60 seconds), and `reportsLaunches: false` to send no server launch reports. The SDK writes a separate local record on every activation with a known origin, regardless of `reportsLaunches`.
 
 ### Show the state
 
@@ -126,6 +132,12 @@ final class SettingsViewController: UIViewController {
 ```
 
 The observation ends when ``UpdateObservation`` is deallocated or cancelled.
+
+### Understand local launch evidence
+
+On every activation, including a return from the background, the SDK writes a fresh nonsecret launch record when it knows the server origin from `pinnedOrigin` or a readable shared update credential. The nonsynchronizing, this-device-only generic-password item lives in the existing `dev.gotpkg.pkg.updates` shared keychain group, keyed by origin and hashed bundle identity. Its new random identifier, origin, team, bundle ID, version, build, launch time, and registered scheme or null describe a launch on this device; the item authorizes no operation. An app with access to the group can read or write it. Without a known origin, the SDK writes no record; scheme detection still proves presence, but not build.
+
+After pkg observes a positive presence query, it can use only a later record with a different identifier and matching origin, team, and bundle ID to identify the running build locally. A record already present at that observation or a server launch report cannot prove which build is installed now. pkg discards its derived observations at sign-out, although the SDK-owned record can remain; a later connection uses only records for its own origin. This local record does not change the SDK's existing network reporting cadence.
 
 ### Choose manual or automatic installation
 
