@@ -8,17 +8,23 @@ import type { RangeSource } from "../ipa/zip";
 import { assembleUpload } from "../uploads/assemble";
 import type { UploadRow } from "../uploads/records";
 
+/** An upload's inspection with its presence scheme read: null when the app does not register it. */
+export type UploadInspection = StoredInspection & { readonly presenceScheme: string | null };
+
 /**
  * Joins and verifies the upload's bytes, then reads the IPA's own metadata. The inspection is
- * kept on the upload, so a publication retried after a conflict does not read the IPA again.
+ * kept on the upload, so a publication retried after a conflict does not read the IPA again;
+ * one kept before the server read presence schemes is read again.
  */
 export async function inspectUpload(
     context: ServerContext,
     upload: UploadRow,
-): Promise<StoredInspection> {
+): Promise<UploadInspection> {
     await assembleUpload(context, upload);
     const now = context.clock.now();
-    const inspection = upload.inspection ?? (await inspectStoredIpa(context, upload, now));
+    const inspection = readsPresenceScheme(upload.inspection)
+        ? upload.inspection
+        : await inspectStoredIpa(context, upload, now);
     const profiles = [inspection, ...(inspection.extensions ?? [])];
     const expired = profiles.find(profile => new Date(profile.profileExpiresAt) <= now);
     if (expired) {
@@ -31,11 +37,15 @@ export async function inspectUpload(
     return inspection;
 }
 
+function readsPresenceScheme(inspection: StoredInspection | null): inspection is UploadInspection {
+    return inspection?.presenceScheme !== undefined;
+}
+
 async function inspectStoredIpa(
     context: ServerContext,
     upload: UploadRow,
     now: Date,
-): Promise<StoredInspection> {
+): Promise<UploadInspection> {
     const source: RangeSource = {
         size: upload.size,
         async read(range) {
@@ -48,7 +58,7 @@ async function inspectStoredIpa(
     const inspected = await inspectIpa(source, context.config.limits, now);
     const { signingCertificates, presenceScheme, ...rest } = inspected;
     // A stored inspection without certificates means none could be read; the artifact gets null.
-    const inspection: StoredInspection = {
+    const inspection: UploadInspection = {
         ...rest,
         ...(signingCertificates === null ? {} : { signingCertificates }),
         presenceScheme: presenceScheme ?? null,

@@ -2,9 +2,10 @@ import { eq, sql } from "drizzle-orm";
 
 import { auditStatement } from "../audit";
 import type { ServerContext } from "../context";
-import { apps, artifacts, type StoredInspection, uploads } from "../db/catalog";
+import { apps, artifacts, uploads } from "../db/catalog";
 import { commit, guard } from "../persistence/atomic";
 import type { AtomicStatement } from "../ports";
+import type { UploadInspection } from "../publication/stage";
 import { type Publisher, publisherActor } from "../publishing/publisher";
 import type { UploadRow } from "../uploads/records";
 import { discardUploadBytes } from "../uploads/uploads";
@@ -24,7 +25,7 @@ export async function replaceArtifactIpa(
     publisher: Publisher,
     upload: UploadRow,
     target: ReprovisionTarget,
-    inspection: StoredInspection,
+    inspection: UploadInspection,
 ): Promise<Replacement | null> {
     const { db } = context.persistence;
     const { app, artifact } = target;
@@ -54,12 +55,8 @@ export async function replaceArtifactIpa(
                 signingCertificates: inspection.signingCertificates ?? null,
                 profileExpiresAt: new Date(inspection.profileExpiresAt),
                 reprovisionedAt: now,
-                ...(inspection.presenceScheme === undefined
-                    ? {}
-                    : {
-                          presenceScheme: inspection.presenceScheme,
-                          presenceSchemeInspectedAt: now,
-                      }),
+                presenceScheme: inspection.presenceScheme,
+                presenceSchemeInspectedAt: now,
             })
             .where(eq(artifacts.id, artifact.id)),
         auditStatement(context, {

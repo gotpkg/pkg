@@ -1,6 +1,6 @@
-import type { StoredInspection } from "../db/catalog";
 import { ServerError } from "../errors";
 import { compatibilityChanges } from "../ipa/compatibility";
+import type { UploadInspection } from "../publication/stage";
 import type { ReprovisionTarget } from "./target";
 
 /**
@@ -8,7 +8,7 @@ import type { ReprovisionTarget } from "./target";
  * version, build, signing mode, extensions, presence scheme once inspected and compatibility
  * entitlements, with the app and every extension provisioned for the same devices.
  */
-export function refuseDifferences(target: ReprovisionTarget, inspection: StoredInspection): void {
+export function refuseDifferences(target: ReprovisionTarget, inspection: UploadInspection): void {
     const differences = identityDifferences(target, inspection);
     if (differences.length > 0) {
         throw new ServerError(
@@ -27,7 +27,7 @@ export function refuseDifferences(target: ReprovisionTarget, inspection: StoredI
  */
 function refuseCompatibilityChanges(
     { artifact }: ReprovisionTarget,
-    inspection: StoredInspection,
+    inspection: UploadInspection,
 ): void {
     const changes = compatibilityChanges(artifact.compatibility, inspection.compatibility);
     if (changes.length > 0) {
@@ -58,7 +58,7 @@ function refuseCompatibilityChanges(
     }
 }
 
-function refuseInconsistentDevices(inspection: StoredInspection): void {
+function refuseInconsistentDevices(inspection: UploadInspection): void {
     const upper = (udids: readonly string[]) => udids.map(udid => udid.toUpperCase());
     const appDevices = upper(inspection.provisionedDevices);
     const inconsistent = (inspection.extensions ?? [])
@@ -76,7 +76,7 @@ function refuseInconsistentDevices(inspection: StoredInspection): void {
 /** Which of the build's identity fields the IPA changes, by name. */
 function identityDifferences(
     { app, artifact }: ReprovisionTarget,
-    inspection: StoredInspection,
+    inspection: UploadInspection,
 ): string[] {
     const fields: [string, string, string][] = [
         ["teamId", app.teamId, inspection.teamId],
@@ -92,10 +92,9 @@ function identityDifferences(
     const before = artifact.extensions?.map(extension => extension.bundleId);
     const after = inspection.extensions?.map(extension => extension.bundleId);
     if (before && after && !sameMembers(before, after)) differences.push("extensions");
-    // Neither a build never inspected nor an inspection stored before schemes were read has one to compare.
+    // A build never inspected has no scheme to compare.
     if (
         artifact.presenceSchemeInspectedAt !== null &&
-        inspection.presenceScheme !== undefined &&
         inspection.presenceScheme !== artifact.presenceScheme
     )
         differences.push("presenceScheme");

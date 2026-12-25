@@ -1,6 +1,5 @@
 import type { ServerContext } from "../context";
-import type { StoredInspection } from "../db/catalog";
-import { inspectUpload } from "../publication/stage";
+import { inspectUpload, type UploadInspection } from "../publication/stage";
 import { type Publisher, requirePublisher } from "../publishing/publisher";
 import { findStagedUpload, findUpload, type UploadRow } from "../uploads/records";
 import { refuseDifferences } from "./differences";
@@ -53,7 +52,7 @@ async function replaceOnce(
     publisher: Publisher,
     upload: UploadRow,
     target: ReprovisionTarget,
-    inspection: StoredInspection,
+    inspection: UploadInspection,
 ): Promise<ReprovisionReceipt | null> {
     if (upload.sha256 === target.artifact.sha256) {
         const kept = await keepIdenticalIpa(context, upload, target.artifact.id);

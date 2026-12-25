@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { testContext } from "../../test/context";
 import { seedMember } from "../../test/members";
-import { boxieScheme, markUninspected } from "../../test/presence-schemes";
+import {
+    boxieScheme,
+    markInspectedBeforeSchemes,
+    markUninspected,
+} from "../../test/presence-schemes";
 import { asPublisher, boxie, publishFixture, stageIpa } from "../../test/publishing";
 import { getArtifact } from "../catalog/apps";
 import { buildFixtureIpa } from "../testing/fixtures/ipa";
@@ -60,6 +64,21 @@ describe("presence-scheme inspection at publication", () => {
     it("does not take the lowercased bundle identifier's scheme for the app's own", async () => {
         const { artifact, now } = await publishedScheme([[boxieScheme]], "com.Example.Boxie");
         expect(artifact).toMatchObject({ presenceScheme: null, presenceSchemeInspectedAt: now });
+    });
+
+    it("inspects an upload whose stored inspection predates presence schemes", async () => {
+        const { context, admin, publisher } = await server();
+        const uploadId = await stageIpa(
+            context,
+            publisher,
+            buildFixtureIpa({ ...boxie, urlSchemes: [[boxieScheme]] }),
+        );
+        await markInspectedBeforeSchemes(context, uploadId);
+        const receipt = await publishUpload(context, publisher, uploadId, input);
+        expect(await getArtifact(context, admin, receipt.artifact.id)).toMatchObject({
+            presenceScheme: boxieScheme,
+            presenceSchemeInspectedAt: context.clock.now(),
+        });
     });
 
     it("does not inspect an artifact published before the server did when publication is repeated", async () => {

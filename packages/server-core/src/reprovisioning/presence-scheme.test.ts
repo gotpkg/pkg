@@ -2,11 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { testContext } from "../../test/context";
 import { seedMember } from "../../test/members";
-import { boxieScheme, markUninspected } from "../../test/presence-schemes";
-import { asPublisher, publishFixture } from "../../test/publishing";
+import {
+    boxieScheme,
+    markInspectedBeforeSchemes,
+    markUninspected,
+} from "../../test/presence-schemes";
+import { asPublisher, boxie, publishFixture, stageIpa } from "../../test/publishing";
 import { reprovisionFixture } from "../../test/reprovisioning";
 import { getApp, getArtifact } from "../catalog/apps";
-import type { FixtureIpaOptions } from "../testing/fixtures/ipa";
+import { buildFixtureIpa, type FixtureIpaOptions } from "../testing/fixtures/ipa";
+import { reprovisionArtifact } from "./reprovision";
 
 const udidA = "00008110-000A1B2C3D4E5F6A";
 const udidB = "00008110-000B1B2C3D4E5F6B";
@@ -21,7 +26,13 @@ async function server(urlSchemes?: string[][]) {
     const resign = (options: Partial<FixtureIpaOptions>) =>
         reprovisionFixture(context, publisher, artifactId, { devices: [udidA, udidB], ...options });
     const artifact = () => getArtifact(context, admin, artifactId);
-    return { context, admin, receipt, artifactId, resign, artifact };
+    const resignInspectedBeforeSchemes = async (options: Partial<FixtureIpaOptions>) => {
+        const bytes = buildFixtureIpa({ ...boxie, devices: [udidA, udidB], ...options });
+        const uploadId = await stageIpa(context, publisher, bytes);
+        await markInspectedBeforeSchemes(context, uploadId);
+        return reprovisionArtifact(context, publisher, uploadId, { artifactId });
+    };
+    return { context, admin, receipt, artifactId, resign, resignInspectedBeforeSchemes, artifact };
 }
 
 async function refusal(promise: Promise<unknown>) {
@@ -74,6 +85,24 @@ describe("re-provisioning and presence schemes", () => {
         const { resign, artifact } = await server();
         expect(await refusal(resign({ urlSchemes: withScheme }))).toBe("reprovision.mismatch");
         expect(await artifact()).toMatchObject({ presenceScheme: null });
+    });
+
+    it("records the scheme from an upload whose stored inspection predates presence schemes", async () => {
+        const { context, artifactId, resignInspectedBeforeSchemes, artifact } =
+            await server(withScheme);
+        await markUninspected(context, artifactId);
+        context.clock.advance(60_000);
+        await resignInspectedBeforeSchemes({ urlSchemes: withScheme });
+        expect(await artifact()).toMatchObject({
+            presenceScheme: boxieScheme,
+            presenceSchemeInspectedAt: context.clock.now(),
+        });
+    });
+
+    it("refuses an upload whose stored inspection predates presence schemes and that lost the scheme", async () => {
+        const { resignInspectedBeforeSchemes, artifact } = await server(withScheme);
+        expect(await refusal(resignInspectedBeforeSchemes({}))).toBe("reprovision.mismatch");
+        expect(await artifact()).toMatchObject({ presenceScheme: boxieScheme });
     });
 
     it("lets an app say every release has the scheme once its only uninspected release is re-provisioned", async () => {
