@@ -45,6 +45,7 @@ export { inspectIpa, type InspectionLimits } from "./ipa/inspect";
 export type { RangeSource } from "./ipa/zip";
 
 export * from "./publishing/automation";
+export * from "./publishing/presence-schemes";
 export * from "./publishing/publisher";
 export type { Upload, UploadState } from "./uploads/records";
 export { createUpload, deleteUpload, getUpload } from "./uploads/uploads";

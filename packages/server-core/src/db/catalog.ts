@@ -78,6 +78,10 @@ export const artifacts = sqliteTable(
         publishedBy: text("published_by").notNull(),
         withdrawnAt: timestamp("withdrawn_at"),
         reprovisionedAt: timestamp("reprovisioned_at"),
+        /** The app's presence scheme when the build registers it; null when not, or never inspected. */
+        presenceScheme: text("presence_scheme"),
+        /** When the server last read the build's URL schemes; null for builds published before it did. */
+        presenceSchemeInspectedAt: timestamp("presence_scheme_inspected_at"),
     },
     table => [
         unique("artifacts_release_unique").on(table.appId, table.versionKey, table.buildKey),
@@ -157,6 +161,8 @@ export interface StoredInspection {
     /** Absent in inspections stored before extensions were read. */
     readonly extensions?: ExtensionProfile[];
     readonly signingCertificates?: string[];
+    /** Null when the app does not register its presence scheme; absent in inspections stored before it was read. */
+    readonly presenceScheme?: string | null;
 }
 
 /** An embedded app extension and the devices its own provisioning profile lists. */

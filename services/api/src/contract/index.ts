@@ -15,6 +15,7 @@ import { membershipCases } from "./cases/membership";
 import { notificationCases } from "./cases/notifications";
 import { oauthCases } from "./cases/oauth";
 import { passwordCases } from "./cases/passwords";
+import { presenceSchemeCases } from "./cases/presence-schemes";
 import { provisioningCases } from "./cases/provisioning";
 import { reprovisioningCases } from "./cases/reprovisioning";
 import { signInCases } from "./cases/sign-in";
@@ -63,6 +64,7 @@ export function contractSuite(name: string, factory: HarnessFactory): void {
         deviceCases(open);
         provisioningCases(open);
         reprovisioningCases(open);
+        presenceSchemeCases(open);
         webhookCases(open);
     });
 }

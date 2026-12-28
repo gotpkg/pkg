@@ -37,5 +37,5 @@ public struct KeychainUpdateCredentialSource: UpdateCredentialSource {
 
 extension KeychainUpdateCredentialSource {
     fileprivate static let account = "update-credential"
-    fileprivate static let service = "dev.gotpkg.pkg.updates"
+    static let service = "dev.gotpkg.pkg.updates"
 }

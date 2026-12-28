@@ -6,6 +6,7 @@ import {
     deleteUpload,
     getUpload,
     listAutomationCredentials,
+    listPresenceSchemes,
     preflightPublication,
     publishUpload,
     revokeAutomationCredential,
@@ -20,6 +21,7 @@ import { presentCredential, presentReceipt, presentUpload } from "../present-pub
 
 type PublishingOperations =
     | "preflightPublication"
+    | "listPresenceSchemes"
     | "createUpload"
     | "getUpload"
     | "deleteUpload"
@@ -39,6 +41,10 @@ export function publishingHandlers(
                 c.req.valid("json"),
             );
             return c.json(presentPreflight(verdict), 200);
+        },
+
+        async listPresenceSchemes(c) {
+            return c.json(await listPresenceSchemes(context, publisherOf(c)), 200);
         },
 
         async createUpload(c) {

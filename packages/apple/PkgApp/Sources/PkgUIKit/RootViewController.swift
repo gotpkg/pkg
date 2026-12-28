@@ -106,6 +106,16 @@ public final class RootViewController: UIViewController {
         show(makeContent())
     }
 
+    /// Re-observe this connection on every activation, including returns from another app.
+    public func refreshLocalState() {
+        guard let scope else { return }
+        let all = scope.localObservations?.accessibleApps
+        scope.localObservations?.refresh(
+            all ?? scope.catalog.apps,
+            catalogComplete: all != nil
+        )
+    }
+
     /// Shows the app a notification refers to, when it belongs to the signed-in server.
     public func open(_ reference: NotificationReference) {
         guard let appID = session.appID(for: reference) else { return }
@@ -113,6 +123,7 @@ public final class RootViewController: UIViewController {
     }
 
     private func makeContent() -> UIViewController {
+        scope?.localObservations?.stop()
         scope = nil
         switch session.state {
         case .notConnected:

@@ -187,36 +187,6 @@ export const zCompatibilityChange = z.object({
 export const zArtifactState = z.string();
 
 /**
- * One signed build: the only artifact for its app's version/build pair. Re-provisioning can replace its IPA in place with one signed for more devices, keeping its version, build, team, bundle identifier, signing mode and entitlements; its sha256, size, profileExpiresAt and provisionedDevices then change, and reprovisionedAt says when.
- */
-export const zArtifact = z.object({
-    id: zId,
-    appId: zId,
-    version: zVersion,
-    build: zVersion,
-    sha256: zSha256,
-    size: z.int().gte(1),
-    minimumOS: zOsVersion,
-    supportedDevices: z.array(z.string()),
-    signingMode: z.string(),
-    profileExpiresAt: zTimestamp,
-    publishedAt: zTimestamp,
-    withdrawnAt: zTimestamp.nullable(),
-    state: zArtifactState,
-    current: z.boolean(),
-    notes: z.string(),
-    compatibility: zCompatibility,
-    compatibilityChanges: z.array(zCompatibilityChange),
-    provisionedDevices: z.array(z.string()).nullable(),
-    reprovisionedAt: zTimestamp.nullish()
-});
-
-export const zArtifactPage = z.object({
-    items: z.array(zArtifact),
-    nextCursor: z.string().min(1).max(1024).nullable()
-});
-
-/**
  * What the server knows about the calling member and this app.
  */
 export const zCallerAppState = z.object({
@@ -338,6 +308,51 @@ export const zPreflightVerdict = z.object({
     compatibilityChanges: z.array(zCompatibilityChange),
     limits: zUploadLimits,
     problems: z.array(zPreflightProblem)
+});
+
+/**
+ * An app's presence URL scheme: pkg- followed by the lowercase hexadecimal SHA-256 of the exact UTF-8 bytes of its bundle identifier, which is neither normalized nor lowercased first. An app opts in by registering it in CFBundleURLTypes. pkg declares it, without ://, in LSApplicationQueriesSchemes to ask iOS whether an app that handles it is installed. Any app can register any scheme, so an answer is not evidence of an app's identity.
+ */
+export const zPresenceScheme = z.string().regex(/^pkg-[0-9a-f]{64}$/);
+
+/**
+ * One signed build: the only artifact for its app's version/build pair. Re-provisioning can replace its IPA in place with one signed for more devices, keeping its version, build, team, bundle identifier, signing mode, entitlements and presence scheme; its sha256, size, profileExpiresAt, provisionedDevices and presenceSchemeInspectedAt then change, and reprovisionedAt says when. Re-provisioning a build that was never inspected for its presence scheme records it.
+ */
+export const zArtifact = z.object({
+    id: zId,
+    appId: zId,
+    version: zVersion,
+    build: zVersion,
+    sha256: zSha256,
+    size: z.int().gte(1),
+    minimumOS: zOsVersion,
+    supportedDevices: z.array(z.string()),
+    signingMode: z.string(),
+    profileExpiresAt: zTimestamp,
+    publishedAt: zTimestamp,
+    withdrawnAt: zTimestamp.nullable(),
+    state: zArtifactState,
+    current: z.boolean(),
+    notes: z.string(),
+    compatibility: zCompatibility,
+    compatibilityChanges: z.array(zCompatibilityChange),
+    provisionedDevices: z.array(z.string()).nullable(),
+    reprovisionedAt: zTimestamp.nullish(),
+    presenceScheme: zPresenceScheme.nullish(),
+    presenceSchemeInspectedAt: zTimestamp.nullish()
+});
+
+export const zArtifactPage = z.object({
+    items: z.array(zArtifact),
+    nextCursor: z.string().min(1).max(1024).nullable()
+});
+
+/**
+ * The presence schemes for a build of pkg to declare. It names no app, ID, version or build.
+ */
+export const zPresenceSchemeList = z.object({
+    pkgScheme: zPresenceScheme,
+    schemes: z.array(zPresenceScheme)
 });
 
 export const zUploadCreate = z.object({
@@ -864,7 +879,9 @@ export const zApp = z.object({
     }).nullable(),
     groups: z.array(zGroupReference).nullable(),
     caller: zCallerAppState,
-    updatedAt: zTimestamp
+    updatedAt: zTimestamp,
+    presenceScheme: zPresenceScheme.nullish(),
+    allReleasesHavePresenceScheme: z.boolean().optional()
 });
 
 export const zAppPage = z.object({
@@ -1181,6 +1198,11 @@ export const zPreflightPublicationBody = zPreflightRequest;
  * The verdict.
  */
 export const zPreflightPublicationResponse = zPreflightVerdict;
+
+/**
+ * pkg's own presence scheme and the enabled ones.
+ */
+export const zListPresenceSchemesResponse = zPresenceSchemeList;
 
 export const zCreateUploadBody = zUploadCreate;
 

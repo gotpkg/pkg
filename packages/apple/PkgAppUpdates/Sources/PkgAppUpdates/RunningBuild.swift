@@ -20,12 +20,16 @@ public struct RunningBuild: Equatable, Sendable {
     let numericBuild: NumericVersion
     let numericVersion: NumericVersion
 
+    /// The app's presence scheme when its `CFBundleURLTypes` register it, or `nil`.
+    let presenceScheme: String?
+
     init(bundle: Bundle) throws(UpdateConfigurationError) {
         try self.init(
             bundleIdentifier: bundle.bundleIdentifier,
             version: bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
             build: bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
-            profileExpiresAt: EmbeddedProvisioningProfile.expirationDate(in: bundle)
+            profileExpiresAt: EmbeddedProvisioningProfile.expirationDate(in: bundle),
+            registeredURLSchemes: Self.registeredURLSchemes(in: bundle)
         )
     }
 
@@ -33,7 +37,8 @@ public struct RunningBuild: Equatable, Sendable {
         bundleIdentifier: String?,
         version: String?,
         build: String?,
-        profileExpiresAt: Date?
+        profileExpiresAt: Date?,
+        registeredURLSchemes: [String] = []
     ) throws(UpdateConfigurationError) {
         guard let bundleIdentifier, !bundleIdentifier.isEmpty else {
             throw .missingBundleIdentifier
@@ -48,8 +53,17 @@ public struct RunningBuild: Equatable, Sendable {
         self.build = build
         self.numericBuild = numericBuild
         self.numericVersion = numericVersion
+        self.presenceScheme = PresenceScheme.registered(
+            in: registeredURLSchemes,
+            bundleIdentifier: bundleIdentifier
+        )
         self.profileExpiresAt = profileExpiresAt
         self.version = version
+    }
+
+    private static func registeredURLSchemes(in bundle: Bundle) -> [String] {
+        let urlTypes = bundle.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]]
+        return (urlTypes ?? []).flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
     }
 
     func isOlder(than release: UpdateRelease) -> Bool {

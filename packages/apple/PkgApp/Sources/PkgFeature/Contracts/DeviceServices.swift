@@ -9,6 +9,25 @@ public protocol URLHandoff: AnyObject {
     func open(_ url: URL) async -> Bool
 }
 
+/// Exact installed-bundle metadata. An unavailable read never establishes absence.
+@MainActor
+public protocol InstalledBundleInventory: AnyObject {
+    func read() async -> InstalledBundleInventoryResult
+}
+
+/// Only schemes declared by this build can be queried for negative evidence.
+@MainActor
+public protocol PresenceSchemeChecking: AnyObject {
+    func check(_ scheme: String) -> PresenceSchemeResult
+    func open(_ url: URL) async -> Bool
+}
+
+/// Reads the SDK's nonsecret record for one server and app identity.
+@MainActor
+public protocol LocalLaunchRecordReading: AnyObject {
+    func read(origin: ServerOrigin, teamID: String, bundleID: String) -> LocalLaunchRecord?
+}
+
 /// iOS notification permission.
 @MainActor
 public protocol NotificationAuthorizing: AnyObject {

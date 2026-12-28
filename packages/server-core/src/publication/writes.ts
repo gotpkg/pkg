@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { assignGroups } from "../access/app-groups";
 import { auditStatement } from "../audit";
 import type { ServerContext } from "../context";
-import { apps, artifacts, type StoredInspection, uploads } from "../db/catalog";
+import { apps, artifacts, uploads } from "../db/catalog";
 import { ServerError } from "../errors";
 import { enqueuePublication, queuedRecipients } from "../notifications/enqueue";
 import { commit, guard } from "../persistence/atomic";
@@ -15,6 +15,7 @@ import { discardUploadBytes } from "../uploads/uploads";
 import type { PublicationInput } from "./publish";
 import { type PublicationReceipt, receiptFor } from "./receipt";
 import type { PublicationAssessment } from "./rules";
+import type { UploadInspection } from "./stage";
 
 // The atomic writes that end a publication. Each resolves null when a concurrent change made
 // its guards fail, so nothing was written and the caller decides again.
@@ -72,7 +73,7 @@ export async function publishNew(
     context: ServerContext,
     publisher: Publisher,
     upload: UploadRow,
-    inspection: StoredInspection,
+    inspection: UploadInspection,
     input: PublicationInput,
     decision: NewPublication,
 ): Promise<PublicationReceipt | null> {
@@ -153,7 +154,7 @@ export async function publishNew(
 function artifactValues(
     publisher: Publisher,
     upload: UploadRow,
-    inspection: StoredInspection,
+    inspection: UploadInspection,
     input: PublicationInput,
     decision: Pick<NewPublication, "assessment" | "version" | "build">,
     ids: { readonly appId: string; readonly artifactId: string; readonly now: Date },
@@ -181,5 +182,7 @@ function artifactValues(
         storageKey: upload.storageKey,
         publishedAt: ids.now,
         publishedBy: publisherActor(publisher),
+        presenceScheme: inspection.presenceScheme,
+        presenceSchemeInspectedAt: ids.now,
     };
 }

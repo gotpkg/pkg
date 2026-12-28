@@ -11,6 +11,7 @@ final class Harness {
     let configuration: UpdateConfiguration
     let credentials = StubCredentialSource(Fixtures.sharedItem())
     let handler = RecordingInstallationHandler()
+    let launchRecords = RecordingLaunchRecordStore()
     let loader = StubLoader()
     let promptStore: UserDefaultsUpdatePromptStore
     let suite: DefaultsSuite
@@ -22,6 +23,7 @@ final class Harness {
         reportsLaunches: Bool = false,
         pinnedOrigin: URL? = nil,
         runningBuild: RunningBuild = Fixtures.runningBuild(),
+        bundle: Bundle? = nil,
         operatingSystemVersion: OperatingSystemVersion = .init(
             majorVersion: 17,
             minorVersion: 0,
@@ -29,14 +31,24 @@ final class Harness {
         ),
         suite: DefaultsSuite = DefaultsSuite()
     ) {
-        configuration = try! UpdateConfiguration(
-            keychainAccessGroup: Fixtures.accessGroup,
-            pinnedOrigin: pinnedOrigin,
-            checkInterval: UpdateConfiguration.defaultCheckInterval,
-            installationMode: installationMode,
-            reportsLaunches: reportsLaunches,
-            runningBuild: runningBuild
-        )
+        if let bundle {
+            configuration = try! UpdateConfiguration(
+                keychainAccessGroup: Fixtures.accessGroup,
+                pinnedOrigin: pinnedOrigin,
+                installationMode: installationMode,
+                reportsLaunches: reportsLaunches,
+                bundle: bundle
+            )
+        } else {
+            configuration = try! UpdateConfiguration(
+                keychainAccessGroup: Fixtures.accessGroup,
+                pinnedOrigin: pinnedOrigin,
+                checkInterval: UpdateConfiguration.defaultCheckInterval,
+                installationMode: installationMode,
+                reportsLaunches: reportsLaunches,
+                runningBuild: runningBuild
+            )
+        }
         self.suite = suite
         operatingSystem = OperatingSystem(operatingSystemVersion)
         promptStore = UserDefaultsUpdatePromptStore(defaults: suite.defaults)
@@ -45,6 +57,7 @@ final class Harness {
             credentials: credentials,
             loader: loader,
             handler: handler,
+            launchRecords: launchRecords,
             promptStore: promptStore,
             clock: clock,
             activity: activity,
@@ -61,6 +74,7 @@ final class Harness {
             credentials: credentials,
             loader: loader,
             handler: handler,
+            launchRecords: launchRecords,
             promptStore: promptStore,
             clock: clock,
             activity: activity,
@@ -117,6 +131,7 @@ final class Harness {
         credentials: StubCredentialSource,
         loader: StubLoader,
         handler: RecordingInstallationHandler,
+        launchRecords: RecordingLaunchRecordStore,
         promptStore: UserDefaultsUpdatePromptStore,
         clock: ManualClock,
         activity: StubActivity,
@@ -132,7 +147,8 @@ final class Harness {
             clock: clock,
             activityObserver: activity,
             defaults: suite.defaults,
-            operatingSystem: operatingSystem
+            operatingSystem: operatingSystem,
+            launchRecordStore: launchRecords
         )
     }
 }

@@ -17,6 +17,7 @@ export function presentArtifact(artifact: Artifact): WireArtifact {
         publishedAt: artifact.publishedAt.toISOString(),
         withdrawnAt: artifact.withdrawnAt?.toISOString() ?? null,
         reprovisionedAt: artifact.reprovisionedAt?.toISOString() ?? null,
+        presenceSchemeInspectedAt: artifact.presenceSchemeInspectedAt?.toISOString() ?? null,
     };
 }
 
@@ -54,6 +55,8 @@ export function presentApp(origin: string, app: App): WireApp {
             updateAvailable,
         },
         updatedAt: app.updatedAt.toISOString(),
+        presenceScheme: app.presenceScheme,
+        allReleasesHavePresenceScheme: app.allReleasesHavePresenceScheme,
     };
 }
 

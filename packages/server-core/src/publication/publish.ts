@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { appGroupIds } from "../access/app-groups";
 import { ALL_MEMBERS } from "../access/rule";
 import type { ServerContext } from "../context";
-import { apps, artifacts, type StoredInspection } from "../db/catalog";
+import { apps, artifacts } from "../db/catalog";
 import { ServerError } from "../errors";
 import {
     mayPublishTo,
@@ -15,7 +15,7 @@ import { findUpload, stateOf, type UploadRow } from "../uploads/records";
 import { parseVersion } from "../versions/version";
 import { type PublicationReceipt, receiptFor } from "./receipt";
 import { type PublicationAssessment, publicationProblems } from "./rules";
-import { inspectUpload } from "./stage";
+import { inspectUpload, type UploadInspection } from "./stage";
 import { publishExisting, publishNew } from "./writes";
 
 export type { PublicationReceipt } from "./receipt";
@@ -86,7 +86,7 @@ async function publishInspected(
     context: ServerContext,
     publisher: Publisher,
     upload: UploadRow,
-    inspection: StoredInspection,
+    inspection: UploadInspection,
     input: PublicationInput,
 ): Promise<PublicationReceipt | null> {
     const { db } = context.persistence;

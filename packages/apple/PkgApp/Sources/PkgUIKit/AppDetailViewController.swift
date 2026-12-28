@@ -47,6 +47,7 @@ final class AppDetailViewController: UIViewController {
                 callbacks: AppDetailContent.Callbacks(
                     install: { [weak self] in self?.install() },
                     showHistory: { [weak self] in self?.showHistory() },
+                    openApp: { [weak self] in self?.openApp() },
                     scrolled: { [weak self] in
                         guard let self else { return }
                         Theme.setScrolled($0, on: navigationItem)
@@ -104,6 +105,18 @@ final class AppDetailViewController: UIViewController {
         Task { await model.install(current) }
     }
 
+    private func openApp() {
+        let model = model
+        Task { [weak self] in
+            guard !(await model.openApp()), let self else { return }
+            let alert = Controls.alert(
+                title: "Couldn't Open App",
+                message: "This iPhone couldn't open the app. Refresh its status and try again."
+            ) {}
+            self.present(alert, animated: true)
+        }
+    }
+
     private func showHistory() {
         navigationController?.pushViewController(
             ReleaseHistoryViewController(model: model, scope: scope),
@@ -129,8 +142,15 @@ struct DetailNavigationAction: View {
 
     var body: some View {
         if let app = model.app {
-            let installability = app.current.map(model.installability(of:))
-            let action = AppAction(app: app, installability: installability, handoff: model.handoff)
+            let installability =
+                model.currentReleaseKnown
+                ? app.current.map(model.installability(of:)) : nil
+            let action = AppAction(
+                app: app,
+                localState: model.localState,
+                installability: installability,
+                handoff: model.handoff
+            )
             if action != .unavailable {
                 ActionCapsule(action, perform: install)
             }

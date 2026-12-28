@@ -85,9 +85,8 @@ public struct BuildHistoryContent: View {
                         BuildRow(
                             artifact: artifact,
                             installability: model.installability(of: artifact),
-                            isYourCopy: model.app?.caller.lastReport.map {
-                                $0.version == artifact.version && $0.build == artifact.build
-                            } ?? false
+                            isYourCopy: model.localState.updateAvailability(for: artifact)
+                                == .reinstall
                         )
                         .padding(.horizontal, isWide ? 12 : 0)
                         .background(
@@ -142,7 +141,7 @@ public struct BuildHistoryContent: View {
 struct BuildRow: View {
     let artifact: Artifact
     let installability: Installability
-    /// The newest build the member's apps reported running.
+    /// Whether this exact build is currently observed on this iPhone.
     let isYourCopy: Bool
 
     var body: some View {
@@ -232,9 +231,7 @@ public struct BuildContent: View {
     @State private var confirmingEarlier = false
 
     private var isYourCopy: Bool {
-        model.app?.caller.lastReport.map {
-            $0.version == artifact.version && $0.build == artifact.build
-        } ?? false
+        model.localState.updateAvailability(for: artifact) == .reinstall
     }
 
     public init(
@@ -257,7 +254,8 @@ public struct BuildContent: View {
             build: artifact,
             of: model.app,
             installability: installability,
-            handoff: model.handoff
+            handoff: model.handoff,
+            localState: model.localState
         )
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {

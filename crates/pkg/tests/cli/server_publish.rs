@@ -411,6 +411,7 @@ const PKG_PROJECT: &str = include_str!("../../../../apps/apple/pkg-server.toml")
 #[test]
 fn a_project_file_without_a_team_takes_it_from_the_command_line() {
     let fixture = Fixture::seeded();
+    fixture.server().state().pkg_app = Some((TEAM.into(), BOXIE.into()));
     let project = fixture.path("apple");
     std::fs::create_dir(&project).unwrap();
     std::fs::write(project.join("pkg-server.toml"), PKG_PROJECT).unwrap();
@@ -426,6 +427,16 @@ fn a_project_file_without_a_team_takes_it_from_the_command_line() {
     assert_eq!(receipt["outcome"], "published");
     let tools = fixture.tool_calls();
     assert_eq!(tools[0], "tuist generate --no-open");
+    let pkg_scheme = crate::fake_server::presence_scheme(BOXIE);
+    assert_eq!(
+        receipt["presenceSchemes"],
+        serde_json::json!({ "included": [pkg_scheme], "omitted": [] }),
+        "pkg's own configuration declares the server's presence schemes"
+    );
+    assert!(
+        fixture.tool_env().contains(&format!("PKG_PRESENCE_SCHEMES={pkg_scheme}\n")),
+        "prepare received pkg's own scheme"
+    );
     let archive = calls(&fixture, "xcodebuild archive").pop().unwrap();
     let project = project.canonicalize().unwrap();
     assert!(

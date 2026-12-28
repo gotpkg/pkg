@@ -82,14 +82,19 @@ pub static COMMANDS: &[CommandSpec] = &[CommandSpec {
         may download it instead; --group \"All members\" stands alone, and naming it together \
         with a custom group is INVALID_ARGUMENT. Before anything is built or uploaded, --group is \
         PRECONDITION_FAILED for an app the server already has, whose groups only `pkg server \
-        apps access` changes, and PERMISSION_DENIED with an automation credential. The receipt \
-        names the app, release, digest, artwork, outcome, current build, the groups a new app \
-        was given, and notification state, never a download link. Only \
+        apps access` changes, and PERMISSION_DENIED with an automation credential. When \
+        `pkg-server.toml` sets `presence-schemes-from-server = true`, for building pkg itself, \
+        pkg reads the server's presence schemes before the preparation command and passes it, \
+        as PKG_PRESENCE_SCHEMES, pkg's own scheme first, then the server's without repeats, at \
+        most 25; xcodebuild never receives them. The receipt names the app, \
+        release, digest, artwork, outcome, current build, the groups a new app was given, the \
+        presence schemes included and left out over the limit, and notification state, never \
+        a download link. Only \
         --allow-provisioning-updates lets Xcode change provisioning profiles; pkg never \
         registers devices or edits project files. --dry-run reads the configuration, the build \
-        settings or the IPA, the groups, and the server's preflight, reports the build number \
-        and artwork it would use and what it cannot know before building, and builds, uploads, \
-        and publishes nothing.",
+        settings or the IPA, the groups, the presence schemes, and the server's preflight, \
+        reports the build number, artwork, and presence schemes it would use and what it cannot \
+        know before building, and prepares, builds, uploads, and publishes nothing.",
     arguments: &[
         text("ipa", "Publish this built and signed IPA instead of building with Xcode"),
         text("workspace", "The Xcode workspace to archive, instead of pkg-server.toml's"),
@@ -319,6 +324,14 @@ impl RenderOutput for PublishReceipt {
         if let Some(groups) = &self.groups {
             row("groups", names(groups));
         }
+        if let Some(schemes) = &self.presence_schemes {
+            for scheme in &schemes.included {
+                row("presence scheme", scheme.clone());
+            }
+            for scheme in &schemes.omitted {
+                row("over the limit", scheme.clone());
+            }
+        }
         if let Some(notifications) = &self.notifications {
             let state = match notifications.state.as_str() {
                 "queued" => format!(
@@ -368,6 +381,7 @@ impl RenderOutput for PublishReceipt {
             "provisioningUpdates": self.provisioning_updates,
             "compatibilityChanges": self.compatibility_changes,
             "groups": self.groups,
+            "presenceSchemes": self.presence_schemes,
             "unknown": self.unknown,
         })
     }

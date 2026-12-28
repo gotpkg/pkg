@@ -1,19 +1,22 @@
 //! `server_publish`: build with Xcode or take an IPA, check it, ask the server, upload, publish.
 
 mod checks;
+mod presence;
 mod project;
 mod request;
 pub(super) mod upload;
 pub(super) mod xcode;
 
+use std::collections::BTreeMap;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 pub use request::{
     AppleVerification, BuildNumberSource, CurrentBuild, ExpectedCurrent, ExportMethod,
-    ICloudEnvironment, Notifications, PublishReceipt, PublishRequest, PublishSource,
-    PublishSourceKind, PublishedApp, PublishedArtifact, PublishedArtwork, PublishedRelease,
-    XcodeInputs,
+    ICloudEnvironment, Notifications, PresenceSchemes, PublishReceipt, PublishRequest,
+    PublishSource, PublishSourceKind, PublishedApp, PublishedArtifact, PublishedArtwork,
+    PublishedRelease, XcodeInputs,
 };
 
 use self::checks::{Candidate, Verdict};
@@ -42,7 +45,8 @@ impl Client {
     /// `InvalidArgument` for malformed inputs, All members named together with a custom group, or
     /// an IPA the server would refuse; `NotFound` for a missing IPA or group; `PreconditionFailed`
     /// for a release that is not newer, a refused compatibility change, a missing iCloud
-    /// environment, a build number Xcode did not use, or groups for an app the server has;
+    /// environment, a build number Xcode did not use, groups for an app the server has, or a
+    /// server too old to list the presence schemes `pkg-server.toml` asks for;
     /// `Conflict` for reused version/build numbers or a current build that changed; `BuildFailed`
     /// when a tool fails; `PermissionDenied`, `Unauthenticated`, and `Unavailable` from the server.
     pub fn server_publish(
@@ -59,6 +63,7 @@ impl Client {
             groups,
             mode,
         } = request;
+        let tool_environment = tool_environment(&self.settings);
         let mut run = Run {
             settings: &self.settings,
             notes,
@@ -69,6 +74,8 @@ impl Client {
             dry_run: mode.is_dry_run(),
             warnings: Vec::new(),
             observed_current: None,
+            presence_schemes: None,
+            tool_environment: &tool_environment,
         };
         let receipt = match source {
             PublishSource::Ipa(path) => run.ipa(server.as_deref(), &path, progress)?,
@@ -93,6 +100,11 @@ struct Run<'a> {
     /// The current build the server reported when publishing began, before any build: what
     /// publication is conditional on unless the request names another.
     observed_current: Option<String>,
+    /// The presence schemes chosen for `prepare`, when the project asks for them.
+    presence_schemes: Option<PresenceSchemes>,
+    /// The environment every tool runs with: the child environment without
+    /// `PKG_PRESENCE_SCHEMES`, which only `prepare` gets, and only as chosen.
+    tool_environment: &'a BTreeMap<OsString, OsString>,
 }
 
 impl Run<'_> {
@@ -145,15 +157,24 @@ impl Run<'_> {
         progress: &mut dyn FnMut(Progress<'_>),
     ) -> Result<PublishReceipt, Error> {
         let project = project::resolve(inputs)?;
-        let tools = Tools::new(&self.settings.child_env);
+        let tools = Tools::new(self.tool_environment);
         let xcodebuild = tools.xcodebuild()?;
         let session = Session::open(self.settings, server)?;
         self.choose_groups(&session)?;
+        if project.presence_schemes_from_server {
+            self.presence_schemes = Some(presence::read(&session)?);
+        }
         if !self.dry_run
             && let Some(prepare) = &project.prepare
         {
             progress(Progress::Server(ServerStep::Prepare));
-            run_prepare(&tools, &project, prepare, progress)?;
+            run_prepare(
+                self.tool_environment,
+                &project,
+                prepare,
+                self.presence_schemes.as_ref(),
+                progress,
+            )?;
         }
         // A workspace that `prepare` generates does not exist before a dry run would run it.
         let settings =
@@ -307,7 +328,7 @@ impl Run<'_> {
         ipa: &Ipa,
         progress: &mut dyn FnMut(Progress<'_>),
     ) -> Result<Verification, Error> {
-        let tools = Tools::new(&self.settings.child_env);
+        let tools = Tools::new(self.tool_environment);
         if tools.find("codesign").is_none() || tools.find("security").is_none() {
             return Ok(Verification::NotRun(
                 "codesign and security are not available on this machine".into(),
@@ -484,6 +505,7 @@ impl Run<'_> {
             provisioning_updates,
             compatibility_changes: verdict.changes(),
             groups: self.groups.clone(),
+            presence_schemes: self.presence_schemes.take(),
             unknown: Vec::new(),
         })
     }
@@ -552,6 +574,7 @@ impl Run<'_> {
             provisioning_updates,
             compatibility_changes: verdict.changes(),
             groups: self.groups.clone(),
+            presence_schemes: self.presence_schemes.take(),
             unknown,
         }
     }
@@ -559,7 +582,7 @@ impl Run<'_> {
     /// A dry run that cannot read the app's identity because `prepare` has not generated the
     /// project yet.
     fn unknown_app_dry_run(
-        &self,
+        &mut self,
         session: &Session,
         project: &Project,
         inputs: &XcodeInputs,
@@ -609,6 +632,7 @@ impl Run<'_> {
             provisioning_updates: inputs.allow_provisioning_updates,
             compatibility_changes: Vec::new(),
             groups: self.groups.clone(),
+            presence_schemes: self.presence_schemes.take(),
             unknown,
         })
     }
@@ -643,12 +667,27 @@ fn published_artwork(artwork: &Artwork) -> PublishedArtwork {
     }
 }
 
+fn tool_environment(settings: &Settings) -> BTreeMap<OsString, OsString> {
+    let mut environment = settings.child_env.clone();
+    environment.remove(OsStr::new(presence::VARIABLE));
+    environment
+}
+
+/// Runs `prepare` with the tool environment, plus `PKG_PRESENCE_SCHEMES` holding the chosen
+/// schemes when there are any.
 fn run_prepare(
-    tools: &Tools<'_>,
+    tool_environment: &BTreeMap<OsString, OsString>,
     project: &Project,
     prepare: &[String],
+    presence_schemes: Option<&PresenceSchemes>,
     progress: &mut dyn FnMut(Progress<'_>),
 ) -> Result<(), Error> {
+    let environment = presence_schemes.map(|schemes| {
+        let mut environment = tool_environment.clone();
+        environment.insert(presence::VARIABLE.into(), schemes.included.join(",").into());
+        environment
+    });
+    let tools = Tools::new(environment.as_ref().unwrap_or(tool_environment));
     let (program, arguments) =
         prepare.split_first().ok_or_else(|| Error::invalid_argument("prepare names no program"))?;
     let path = Path::new(program);

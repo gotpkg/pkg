@@ -41,6 +41,7 @@ const OPERATIONS: &[&str] = &[
     "listReleases",
     "setAppGroups",
     "preflightPublication",
+    "listPresenceSchemes",
     "createUpload",
     "getUpload",
     "putUploadPart",

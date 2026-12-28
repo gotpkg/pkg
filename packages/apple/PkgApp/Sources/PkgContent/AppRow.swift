@@ -9,23 +9,32 @@ public struct AppRow: View {
     let artwork: Data?
     let action: AppAction
     let installability: Installability?
+    let localState: LocalAppState
+    let currentReleaseKnown: Bool
     let showsSeparator: Bool
     let perform: () -> Void
+    let open: (() -> Void)?
 
     public init(
         app: CatalogApp,
         artwork: Data?,
         action: AppAction,
         installability: Installability?,
+        localState: LocalAppState = .unknown,
+        currentReleaseKnown: Bool = true,
         showsSeparator: Bool = true,
-        perform: @escaping () -> Void
+        perform: @escaping () -> Void,
+        open: (() -> Void)? = nil
     ) {
         self.app = app
         self.artwork = artwork
         self.action = action
         self.installability = installability
+        self.localState = localState
+        self.currentReleaseKnown = currentReleaseKnown
         self.showsSeparator = showsSeparator
         self.perform = perform
+        self.open = open
     }
 
     /// Around the icon as well as the text, so a row with little text is still taller than its
@@ -49,6 +58,12 @@ public struct AppRow: View {
                             .lineLimit(1)
                     }
                     status
+                    if localState.openURL != nil, let open {
+                        Button("Open", action: open)
+                            .font(.footnote.weight(.semibold))
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Open \(app.name)")
+                    }
                 }
                 Spacer(minLength: 4)
                 if app.current != nil {
@@ -67,7 +82,12 @@ public struct AppRow: View {
     }
 
     @ViewBuilder private var status: some View {
-        let status = RowStatus(app: app, installability: installability)
+        let status = RowStatus(
+            app: app,
+            localState: localState,
+            installability: installability,
+            currentReleaseKnown: currentReleaseKnown
+        )
         HStack(spacing: 5) {
             if let symbol = status.symbol {
                 Image(systemName: symbol).imageScale(.small).accessibilityHidden(true)
@@ -97,37 +117,51 @@ public struct RowStatus: Equatable {
     public let symbol: String?
     public let tone: Tone
 
-    public init(app: CatalogApp, installability: Installability?) {
-        guard let current = app.current else {
-            (text, shortText, symbol, tone) = ("No build offered", "No build", nil, .plain)
-            return
+    public init(
+        app: CatalogApp,
+        localState: LocalAppState = .unknown,
+        installability: Installability?,
+        currentReleaseKnown: Bool = true
+    ) {
+        let date =
+            localState.observedAt.map {
+                " · Checked \($0.formatted(.relative(presentation: .named)))"
+            } ?? ""
+        let copy: String
+        switch localState.presence {
+        case .unknown:
+            copy = "Unknown on this iPhone"
+        case .notInstalled:
+            copy = "Not installed"
+        case .installed:
+            switch localState.build {
+            case .unknown:
+                copy = "Installed · Build unknown"
+            case .localLaunch(let version, let build):
+                copy = "Installed · Last ran \(version) (\(build))"
+            case .exact(let installedVersion, let installedBuild):
+                let relation = localState.updateAvailability(
+                    for: currentReleaseKnown ? app.current : nil
+                )
+                let suffix = relation == .downgrade ? " · Installing is a downgrade" : ""
+                copy = "Installed \(installedVersion) (\(installedBuild))\(suffix)"
+            }
         }
-        let version = "Version \(current.version)"
-        if let installability, let reason = PkgCopy.shortInstallability(installability) {
-            (text, shortText, symbol, tone) = (
-                reason, reason, "exclamationmark.triangle.fill", .warning
-            )
-        } else if app.caller.updateAvailable, let report = app.caller.lastReport {
-            // Builds of one version differ only in their build numbers.
-            let (new, old) =
-                report.version == current.version
-                ? ("\(current.version) (\(current.build))", "\(report.version) (\(report.build))")
-                : (current.version, report.version)
-            (text, shortText, symbol, tone) = (
-                "Version \(old) → \(new)", "\(old) → \(new)", "arrow.down.circle.fill", .accent
-            )
-        } else if let report = app.caller.lastReport {
-            let ran = report.lastSeenAt.formatted(.relative(presentation: .named))
-            (text, shortText, symbol, tone) = ("\(version) · Ran \(ran)", "Ran \(ran)", nil, .plain)
-        } else if let request = app.caller.lastRequest {
-            let requested = request.requestedAt.formatted(.relative(presentation: .named))
-            (text, shortText, symbol, tone) = (
-                "\(version) · Requested \(requested)", "Requested \(requested)", nil, .plain
-            )
-        } else {
-            let size = PkgCopy.size(current.size)
-            (text, shortText, symbol, tone) = ("\(version) · \(size)", version, nil, .plain)
-        }
+        let reason =
+            currentReleaseKnown
+            ? (installability.flatMap(PkgCopy.shortInstallability)
+                ?? (app.current == nil ? "No build offered" : nil))
+            : "Current build unavailable"
+        let update =
+            currentReleaseKnown
+            && localState.updateAvailability(for: app.current) == .update && reason == nil
+        (text, shortText, symbol, tone) = (
+            copy + date + (reason.map { " · \($0)" } ?? ""), copy,
+            reason != nil
+                ? "exclamationmark.triangle.fill"
+                : update ? "arrow.down.circle.fill" : nil,
+            reason != nil ? .warning : update ? .accent : .plain
+        )
     }
 
     public var color: Color {

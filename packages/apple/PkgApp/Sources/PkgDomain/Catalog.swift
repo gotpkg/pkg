@@ -13,6 +13,8 @@ public struct CatalogApp: Identifiable, Equatable, Sendable {
     public let caller: CallerAppState
     /// Who may download the app; the server tells administrators only, so `nil` for members.
     public let audience: Audience?
+    public let presenceScheme: String?
+    public let allReleasesHavePresenceScheme: Bool
 
     public init(
         id: String,
@@ -23,7 +25,9 @@ public struct CatalogApp: Identifiable, Equatable, Sendable {
         hasArtwork: Bool,
         current: Artifact?,
         caller: CallerAppState,
-        audience: Audience? = nil
+        audience: Audience? = nil,
+        presenceScheme: String? = nil,
+        allReleasesHavePresenceScheme: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -34,6 +38,8 @@ public struct CatalogApp: Identifiable, Equatable, Sendable {
         self.current = current
         self.caller = caller
         self.audience = audience
+        self.presenceScheme = presenceScheme
+        self.allReleasesHavePresenceScheme = allReleasesHavePresenceScheme
     }
 }
 

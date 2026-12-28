@@ -64,7 +64,12 @@ final class Composition {
                     pushEnvironment: EmbeddedProfile.pushEnvironment(in: .main),
                     pushTopic: configuration.bundleID,
                     osVersion: configuration.osVersion,
-                    imageEncoder: ImageIOProfileImageEncoder()
+                    imageEncoder: ImageIOProfileImageEncoder(),
+                    inventory: UnavailableInstalledBundleInventory(),
+                    presenceSchemes: ApplicationPresenceSchemes(),
+                    launchRecords: KeychainLocalLaunchRecords(
+                        accessGroup: configuration.updatesKeychainGroup
+                    )
                 ),
                 selfUpdate: selfUpdate,
                 openSystemSettings: {

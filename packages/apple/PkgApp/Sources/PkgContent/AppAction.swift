@@ -5,9 +5,9 @@ import SwiftUI
 
 /// The one action an app's row or header offers for its current build, and how loudly.
 public enum AppAction: Equatable, Sendable {
-    /// Never ran on the member's devices: a prominent Install.
+    /// Unknown presence or build, or a missing copy: Install without claiming an upgrade.
     case install
-    /// The current build already ran: a quiet Reinstall that replaces the copy.
+    /// The current build matches this iPhone's known build.
     case reinstall
     /// An earlier build from the history: a quiet Install.
     case installEarlier
@@ -17,7 +17,12 @@ public enum AppAction: Equatable, Sendable {
     /// No current build, or this iPhone can't install it: a disabled Install.
     case unavailable
 
-    public init(app: CatalogApp, installability: Installability?, handoff: HandoffState) {
+    public init(
+        app: CatalogApp,
+        localState: LocalAppState = .unknown,
+        installability: Installability?,
+        handoff: HandoffState
+    ) {
         guard let current = app.current, installability == .installable else {
             self = .unavailable
             return
@@ -28,40 +33,40 @@ public enum AppAction: Equatable, Sendable {
         case .requested(let id, _) where id == current.id:
             self = .requested
         default:
-            if app.caller.updateAvailable {
-                self = .update
-            } else if app.caller.lastReport != nil {
-                self = .reinstall
-            } else {
-                self = .install
+            switch localState.updateAvailability(for: current) {
+            case .update: self = .update
+            case .reinstall: self = .reinstall
+            case .unknown, .downgrade: self = .install
             }
         }
     }
 
-    /// The action for one build from the history, named for its relation to the member's copy:
-    /// the current build's is the app's own; the build that ran is a Reinstall.
+    /// A historical build offers Reinstall only when it matches this iPhone's known build.
     public init(
         build artifact: Artifact,
         of app: CatalogApp?,
         installability: Installability,
-        handoff: HandoffState
+        handoff: HandoffState,
+        localState: LocalAppState = .unknown
     ) {
         if artifact.isCurrent, let app {
-            self.init(app: app, installability: installability, handoff: handoff)
+            self.init(
+                app: app,
+                localState: localState,
+                installability: installability,
+                handoff: handoff
+            )
             return
         }
         guard installability == .installable else {
             self = .unavailable
             return
         }
-        let ran =
-            app?.caller.lastReport.map {
-                $0.version == artifact.version && $0.build == artifact.build
-            } ?? false
+        let installed = localState.updateAvailability(for: artifact) == .reinstall
         switch handoff {
         case .requestingGrant(let id) where id == artifact.id: self = .requesting
         case .requested(let id, _) where id == artifact.id: self = .requested
-        default: self = ran ? .reinstall : artifact.isCurrent ? .install : .installEarlier
+        default: self = installed ? .reinstall : artifact.isCurrent ? .install : .installEarlier
         }
     }
 

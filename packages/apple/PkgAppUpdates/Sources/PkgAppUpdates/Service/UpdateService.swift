@@ -70,6 +70,15 @@ struct UpdateService: Sendable {
         }
     }
 
+    /// The server a launch belongs to: the pinned origin, or else the origin of a readable shared item, even an
+    /// expired one.
+    func knownOrigin() async -> ServerOrigin? {
+        switch await resolveCredential() {
+        case .usable(let credential): credential.origin
+        case .unusable(_, let knownOrigin): knownOrigin
+        }
+    }
+
     private var checkRequest: CheckRequest {
         CheckRequest(
             teamId: configuration.teamIdentifier,

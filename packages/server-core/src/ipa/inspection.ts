@@ -23,6 +23,8 @@ export interface InspectedIpa {
      * when it lists none, or one the server cannot read.
      */
     readonly signingCertificates: string[] | null;
+    /** The app's presence scheme, when its CFBundleURLTypes register exactly it; absent otherwise. */
+    readonly presenceScheme?: string;
 }
 
 /** An embedded app extension, what its own provisioning profile says and how it is signed. */

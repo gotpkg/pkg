@@ -181,8 +181,25 @@
 //! the first preflight observed, before any build; an outcome the client cannot observe is
 //! resolved by reading the upload before trying again. Subprocesses run in the request's
 //! directory or the build directory with the child environment, stdin closed. A dry run makes only
-//! the preflight request and the read-only `xcodebuild -showBuildSettings`, and reports what it
-//! cannot know before building.
+//! the preflight request, the presence-scheme read below, and the read-only
+//! `xcodebuild -showBuildSettings`, and reports what it cannot know before building.
+//!
+//! A presence scheme is `pkg-` followed by the lowercase hexadecimal SHA-256 of a bundle
+//! identifier's exact UTF-8 bytes. When `pkg-server.toml` sets `presence-schemes-from-server =
+//! true`, a boolean only the file sets and that is `InvalidArgument` without `prepare`,
+//! `server_publish` reads `GET /publishing/presence-schemes` with the publishing credential before
+//! `prepare` runs, or in a dry run before the build settings are read. The server's refusals map as
+//! every other request's do (`PermissionDenied` for an account or credential that may not publish
+//! the server's pkg app, `Unauthenticated` for a rejected login), a server without the operation is
+//! `PreconditionFailed`, and an answer whose entries are not presence schemes is `Unavailable`.
+//! The selection is `pkgScheme`, the server's pkg app's own scheme, which the answer always
+//! carries even when pkg's current build registers none, then `schemes` in the order given,
+//! without repeats, capped at 25, Apple's limit for `LSApplicationQueriesSchemes`.
+//! `PublishReceipt::presence_schemes` reports the included schemes, `pkgScheme` first, and those
+//! the cap omitted, in a dry run too; it is `None` when the file does not ask for them or the
+//! request publishes an IPA. The included schemes, comma-separated, reach only the `prepare`
+//! child, as `PKG_PRESENCE_SCHEMES` replacing any inherited value; `xcodebuild` never receives
+//! them, and a dry run runs no `prepare` and writes nothing.
 //!
 //! `server_devices` reads one page of every member's enrolled devices (administrators only), or,
 //! with `pending`, only enabled devices that a current build misses.

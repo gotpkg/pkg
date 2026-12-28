@@ -14,6 +14,10 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/App`.
         package struct App: Codable, Hashable, Sendable {
+            /// Whether every build the server holds for this app, withdrawn and expired ones included and whether or not one is current, was inspected and registers the presence scheme. Only then does an installed copy necessarily answer to the scheme; otherwise a copy of an older build may be installed without it. Servers before presence-scheme inspection omit it; treat that as false.
+            ///
+            /// - Remark: Generated from `#/components/schemas/App/allReleasesHavePresenceScheme`.
+            package var allReleasesHavePresenceScheme: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/App/artworkUrl`.
             package var artworkUrl: Components.Schemas.Url?
             /// - Remark: Generated from `#/components/schemas/App/bundleId`.
@@ -55,6 +59,8 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/App/newestRelease`.
             package var newestRelease: Components.Schemas.App.NewestReleasePayload?
+            /// - Remark: Generated from `#/components/schemas/App/presenceScheme`.
+            package var presenceScheme: Components.Schemas.PresenceScheme?
             /// - Remark: Generated from `#/components/schemas/App/teamId`.
             package var teamId: Components.Schemas.TeamId
             /// - Remark: Generated from `#/components/schemas/App/updatedAt`.
@@ -62,6 +68,7 @@ extension Components {
             /// Creates a new `App`.
             ///
             /// - Parameters:
+            ///   - allReleasesHavePresenceScheme: Whether every build the server holds for this app, withdrawn and expired ones included and whether or not one is current, was inspected and registers the presence scheme. Only then does an installed copy necessarily answer to the scheme; otherwise a copy of an older build may be installed without it. Servers before presence-scheme inspection omit it; treat that as false.
             ///   - artworkUrl:
             ///   - bundleId:
             ///   - caller:
@@ -71,9 +78,11 @@ extension Components {
             ///   - id:
             ///   - name:
             ///   - newestRelease:
+            ///   - presenceScheme:
             ///   - teamId:
             ///   - updatedAt:
             package init(
+                allReleasesHavePresenceScheme: Swift.Bool? = nil,
                 artworkUrl: Components.Schemas.Url? = nil,
                 bundleId: Components.Schemas.BundleId,
                 caller: Components.Schemas.CallerAppState,
@@ -83,9 +92,11 @@ extension Components {
                 id: Components.Schemas.Id,
                 name: Swift.String,
                 newestRelease: Components.Schemas.App.NewestReleasePayload? = nil,
+                presenceScheme: Components.Schemas.PresenceScheme? = nil,
                 teamId: Components.Schemas.TeamId,
                 updatedAt: Components.Schemas.Timestamp
             ) {
+                self.allReleasesHavePresenceScheme = allReleasesHavePresenceScheme
                 self.artworkUrl = artworkUrl
                 self.bundleId = bundleId
                 self.caller = caller
@@ -95,10 +106,12 @@ extension Components {
                 self.id = id
                 self.name = name
                 self.newestRelease = newestRelease
+                self.presenceScheme = presenceScheme
                 self.teamId = teamId
                 self.updatedAt = updatedAt
             }
             package enum CodingKeys: String, CodingKey {
+                case allReleasesHavePresenceScheme
                 case artworkUrl
                 case bundleId
                 case caller
@@ -108,6 +121,7 @@ extension Components {
                 case id
                 case name
                 case newestRelease
+                case presenceScheme
                 case teamId
                 case updatedAt
             }
@@ -137,7 +151,7 @@ extension Components {
                 case nextCursor
             }
         }
-        /// One signed build: the only artifact for its app's version/build pair. Re-provisioning can replace its IPA in place with one signed for more devices, keeping its version, build, team, bundle identifier, signing mode and entitlements; its sha256, size, profileExpiresAt and provisionedDevices then change, and reprovisionedAt says when.
+        /// One signed build: the only artifact for its app's version/build pair. Re-provisioning can replace its IPA in place with one signed for more devices, keeping its version, build, team, bundle identifier, signing mode, entitlements and presence scheme; its sha256, size, profileExpiresAt, provisionedDevices and presenceSchemeInspectedAt then change, and reprovisionedAt says when. Re-provisioning a build that was never inspected for its presence scheme records it.
         ///
         /// - Remark: Generated from `#/components/schemas/Artifact`.
         package struct Artifact: Codable, Hashable, Sendable {
@@ -163,6 +177,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Artifact/notes`.
             package var notes: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Artifact/presenceScheme`.
+            package var presenceScheme: Components.Schemas.PresenceScheme?
+            /// - Remark: Generated from `#/components/schemas/Artifact/presenceSchemeInspectedAt`.
+            package var presenceSchemeInspectedAt: Components.Schemas.Timestamp?
             /// - Remark: Generated from `#/components/schemas/Artifact/profileExpiresAt`.
             package var profileExpiresAt: Components.Schemas.Timestamp
             /// The device identifiers the embedded provisioning profile covers. Administrators only; null for other members.
@@ -204,6 +222,8 @@ extension Components {
             ///   - id:
             ///   - minimumOS:
             ///   - notes: Release notes; may be empty.
+            ///   - presenceScheme:
+            ///   - presenceSchemeInspectedAt:
             ///   - profileExpiresAt:
             ///   - provisionedDevices: The device identifiers the embedded provisioning profile covers. Administrators only; null for other members.
             ///   - publishedAt:
@@ -224,6 +244,8 @@ extension Components {
                 id: Components.Schemas.Id,
                 minimumOS: Components.Schemas.OSVersion,
                 notes: Swift.String,
+                presenceScheme: Components.Schemas.PresenceScheme? = nil,
+                presenceSchemeInspectedAt: Components.Schemas.Timestamp? = nil,
                 profileExpiresAt: Components.Schemas.Timestamp,
                 provisionedDevices: [Swift.String]? = nil,
                 publishedAt: Components.Schemas.Timestamp,
@@ -244,6 +266,8 @@ extension Components {
                 self.id = id
                 self.minimumOS = minimumOS
                 self.notes = notes
+                self.presenceScheme = presenceScheme
+                self.presenceSchemeInspectedAt = presenceSchemeInspectedAt
                 self.profileExpiresAt = profileExpiresAt
                 self.provisionedDevices = provisionedDevices
                 self.publishedAt = publishedAt
@@ -265,6 +289,8 @@ extension Components {
                 case id
                 case minimumOS
                 case notes
+                case presenceScheme
+                case presenceSchemeInspectedAt
                 case profileExpiresAt
                 case provisionedDevices
                 case publishedAt
@@ -866,6 +892,10 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/OSVersion`.
         package typealias OSVersion = Swift.String
+        /// An app's presence URL scheme: pkg- followed by the lowercase hexadecimal SHA-256 of the exact UTF-8 bytes of its bundle identifier, which is neither normalized nor lowercased first. An app opts in by registering it in CFBundleURLTypes. pkg declares it, without ://, in LSApplicationQueriesSchemes to ask iOS whether an app that handles it is installed. Any app can register any scheme, so an answer is not evidence of an app's identity.
+        ///
+        /// - Remark: Generated from `#/components/schemas/PresenceScheme`.
+        package typealias PresenceScheme = Swift.String
         /// RFC 9457 problem details (application/problem+json). Clients ignore members they do not know. Problems never contain credentials, capability URLs or the values a request submitted.
         ///
         /// - Remark: Generated from `#/components/schemas/Problem`.

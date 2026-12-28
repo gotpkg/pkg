@@ -20,9 +20,14 @@ public final class AppDetailModel {
     @ObservationIgnored private let urlHandoff: any URLHandoff
     @ObservationIgnored private let osVersion: NumericVersion
     @ObservationIgnored private let now: @Sendable () -> Date
+    @ObservationIgnored private let localObservations: LocalObservations?
+    @ObservationIgnored private let accessibleApps: @MainActor () -> ([CatalogApp], Bool)
     @ObservationIgnored private let latestLoad = LatestTask<(CatalogApp, Data?)>()
     @ObservationIgnored private let latestHistory = LatestTask<Page<Artifact>>()
     @ObservationIgnored private var historyCursor: String?
+    /// The catalog revision `app` was requested at, or `nil` for the list's entry.
+    @ObservationIgnored private var appRevision: Int?
+    @ObservationIgnored private var handoffObservationTask: Task<Void, Never>?
 
     public init(
         appID: String,
@@ -30,6 +35,8 @@ public final class AppDetailModel {
         api: any ServerAPI,
         urlHandoff: any URLHandoff,
         osVersion: NumericVersion,
+        localObservations: LocalObservations? = nil,
+        accessibleApps: @escaping @MainActor () -> ([CatalogApp], Bool) = { ([], false) },
         now: @escaping @Sendable () -> Date = { .now }
     ) {
         self.appID = appID
@@ -37,6 +44,8 @@ public final class AppDetailModel {
         self.api = api
         self.urlHandoff = urlHandoff
         self.osVersion = osVersion
+        self.localObservations = localObservations
+        self.accessibleApps = accessibleApps
         self.now = now
     }
 
@@ -56,15 +65,34 @@ public final class AppDetailModel {
         if historyStatus == .loading { historyStatus = .idle }
     }
 
+    public func refreshLocalObservation() {
+        guard let app else { return }
+        let (apps, complete) = observedApps(with: app)
+        localObservations?.refresh(apps, catalogComplete: complete)
+    }
+
+    /// The accessible catalog with this screen's app in place of its entry, unless the catalog
+    /// loaded after the app was requested and so lists a fresher one.
+    private func observedApps(with app: CatalogApp) -> ([CatalogApp], Bool) {
+        let (others, complete) = accessibleApps()
+        let fetchedSinceCatalog =
+            appRevision != nil && appRevision == localObservations?.catalogRevision
+        if !fetchedSinceCatalog, others.contains(where: { $0.id == app.id }) {
+            return (others, complete)
+        }
+        return (others.filter { $0.id != app.id } + [app], complete)
+    }
+
     public func refresh() {
         status = .loading
+        let revision = localObservations?.catalogRevision
         latestLoad.run { [api, appID] in
             let app = try await api.app(appID)
             // Artwork is decoration: without it the screen shows a generic icon.
             let artwork = app.hasArtwork ? try? await api.artwork(of: appID) : nil
             return (app, artwork)
         } completion: { [weak self] result in
-            self?.finishLoad(result)
+            self?.finishLoad(result, requestedAt: revision)
         }
     }
 
@@ -83,6 +111,19 @@ public final class AppDetailModel {
     }
 
     public var hasMoreHistory: Bool { historyStatus == .loaded && historyCursor != nil }
+
+    /// A failed fetch leaves the last app visible, but does not validate its current release.
+    public var currentReleaseKnown: Bool { status == .loaded }
+
+    public var localState: LocalAppState {
+        guard let app else { return .unknown }
+        return localObservations?.state(for: app) ?? .unknown
+    }
+
+    public func openApp() async -> Bool {
+        guard let app else { return false }
+        return await localObservations?.open(app) ?? false
+    }
 
     public func installability(of artifact: Artifact) -> Installability {
         artifact.installability(onOS: osVersion, at: now())
@@ -108,10 +149,33 @@ public final class AppDetailModel {
             return
         }
         if await urlHandoff.open(grant.itmsServicesURL) {
+            handoffObservationTask?.cancel()
             handoff = .requested(artifactID: artifact.id, at: now())
             refresh()
+            observeAfterHandoff()
         } else {
             handoff = .failed(artifactID: artifact.id, .handlerUnavailable)
+        }
+    }
+
+    private func observeAfterHandoff() {
+        guard let localObservations, let app else { return }
+        let prior = localObservations.state(for: app)
+        let (apps, complete) = observedApps(with: app)
+        handoffObservationTask = Task { [weak self] in
+            for _ in 0..<6 {
+                guard !Task.isCancelled, let self,
+                    case .requested = self.handoff
+                else { return }
+                localObservations.refresh(apps, catalogComplete: complete)
+                try? await Task.sleep(for: .seconds(5))
+                let latest = localObservations.state(for: app)
+                if latest.presence != prior.presence || latest.build != prior.build {
+                    self.handoff = .idle
+                    return
+                }
+            }
+            if !Task.isCancelled { self?.handoff = .idle }
         }
     }
 
@@ -128,12 +192,23 @@ public final class AppDetailModel {
         }
     }
 
-    private func finishLoad(_ result: Result<(CatalogApp, Data?), any Error>) {
+    private func finishLoad(
+        _ result: Result<(CatalogApp, Data?), any Error>,
+        requestedAt revision: Int?
+    ) {
         switch result {
         case .success(let (app, artwork)):
+            // The catalog loaded during the request, so its entry may be newer than this answer.
+            guard revision == localObservations?.catalogRevision else {
+                refresh()
+                return
+            }
             self.app = app
             self.artwork = artwork
+            appRevision = revision
             status = .loaded
+            localObservations?.adopt(app)
+            refreshLocalObservation()
         case .failure(let error):
             status = .failed(LoadFailure(error))
         }

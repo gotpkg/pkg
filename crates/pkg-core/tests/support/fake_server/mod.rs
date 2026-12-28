@@ -73,6 +73,8 @@ pub(crate) struct Artifact {
     pub(crate) extensions: Vec<String>,
     /// Its IPA, for builds a test gave one; the others cannot be downloaded.
     pub(crate) ipa: Option<Vec<u8>>,
+    /// The app's presence scheme, when this build registers it.
+    pub(crate) presence_scheme: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -157,6 +159,11 @@ pub(crate) struct Faults {
     /// List All members as if it were a custom group, so that only the server's own refusal stops
     /// a client from naming it together with a custom group.
     pub(crate) all_members_listed_as_custom: bool,
+    /// Answer the presence-scheme list with 404 `resource.not-found`, as a server from before it
+    /// does.
+    pub(crate) presence_schemes_unsupported: bool,
+    /// Answer the presence-scheme list with this body instead of the server's own list.
+    pub(crate) presence_schemes_answer: Option<Value>,
 }
 
 struct Grant {
@@ -410,11 +417,21 @@ impl State {
             provisioned: vec![DEVICE.into()],
             extensions: Vec::new(),
             ipa: None,
+            presence_scheme: None,
         };
         let app = self.app_mut(app).expect("a known app");
         app.artifacts.push(artifact);
         app.current = Some(id.clone());
         id
+    }
+
+    /// Makes the app's current build one that registers its presence scheme.
+    pub(crate) fn register_presence_scheme(&mut self, app: &str) {
+        let app = self.app_mut(app).expect("a known app");
+        let scheme = presence_scheme(&app.bundle_id);
+        let current = app.current.clone().expect("a current build");
+        let artifact = app.artifacts.iter_mut().find(|artifact| artifact.id == current);
+        artifact.expect("the current build").presence_scheme = Some(scheme);
     }
 
     /// Answers one request; `None` closes the connection without an answer.
@@ -435,6 +452,7 @@ impl State {
             ("POST", ["auth", "oauth2", "token"]) => Some(self.token(&request)),
             ("POST", ["auth", "oauth2", "revoke"]) => Some(self.revoke(&request)),
             ("POST", ["publishing", "preflight"]) => Some(self.preflight(&request)),
+            ("GET", ["publishing", "presence-schemes"]) => Some(self.presence_schemes(&request)),
             ("POST", ["uploads", _, "reprovisioning"]) => {
                 Some(self.reprovision(&request, words[1]))
             }
@@ -451,6 +469,12 @@ impl State {
             _ => Some(self.catalog(&request, &words)),
         }
     }
+}
+
+/// A bundle identifier's presence scheme: `pkg-` and the lowercase hexadecimal SHA-256 of its
+/// exact UTF-8 bytes.
+pub(crate) fn presence_scheme(bundle_id: &str) -> String {
+    format!("pkg-{}", publishing::hex(bundle_id.as_bytes()))
 }
 
 /// Every compatibility entitlement empty: an app that uses none.
