@@ -4,7 +4,7 @@
     {
       "identity" : "cider",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/markmals/Cider",
+      "location" : "https://github.com/proj-theseus/Cider",
       "state" : {
         "revision" : "c8a47b37a0665e9cce8ee9ca66c2c43c3cb1c2e0",
         "version" : "0.1.0"
